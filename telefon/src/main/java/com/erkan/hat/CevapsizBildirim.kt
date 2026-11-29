@@ -114,16 +114,17 @@ internal object CevapsizBildirim {
             val alanlar = arrayOf(Calls._ID, Calls.NUMBER, Calls.NUMBER_PRESENTATION, Calls.DATE, Calls.LAST_MODIFIED)
             c.contentResolver.query(uri, alanlar, SORGU, null, "${Calls.DATE} DESC, ${Calls._ID} DESC")?.use { imlec ->
                 if (imlec.count > KAYIT_SINIRI) return@use null
-                buildList {
-                    while (imlec.moveToNext()) {
-                        val numara = imlec.getString(1)?.takeIf { imlec.getInt(2) == Calls.PRESENTATION_ALLOWED }
-                            ?.let(::aranabilirNumara)
-                        val anahtar = numara?.let {
-                            PhoneNumberUtils.formatNumberToE164(it, ulke) ?: PhoneNumberUtils.normalizeNumber(it)
-                        }
-                        add(CevapsizKayit(imlec.getLong(0), numara, imlec.getLong(3), anahtar, imlec.getLong(4)))
+                val kayitlar = ArrayList<CevapsizKayit>(imlec.count)
+                while (imlec.moveToNext()) {
+                    val numara = if (imlec.getInt(2) == Calls.PRESENTATION_ALLOWED) {
+                        imlec.getString(1)?.let(::aranabilirNumara)
+                    } else null
+                    val anahtar = numara?.let {
+                        PhoneNumberUtils.formatNumberToE164(it, ulke) ?: PhoneNumberUtils.normalizeNumber(it)
                     }
+                    kayitlar.add(CevapsizKayit(imlec.getLong(0), numara, imlec.getLong(3), anahtar, imlec.getLong(4)))
                 }
+                kayitlar
             }
         }.getOrNull()
     }
