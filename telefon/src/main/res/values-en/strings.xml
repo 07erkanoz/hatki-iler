@@ -217,6 +217,8 @@
     <string name="oto_hoparlor_aciklama">During a call the speaker turns on when you move the phone away from your ear and off when you bring it back. Not used with headphones or Bluetooth.</string>
     <string name="kanal_sms">Messages</string>
     <string name="cevapsiz_sayi">%d missed calls</string>
+    <string name="cevapsiz_ayrintilar">Expand to see callers</string>
+    <string name="cevapsiz_diger">+%d more callers</string>
     <string name="okundu">Mark read</string>
     <string name="yanitla">Reply</string>
     <string name="kisi_ekle">Add contact</string>

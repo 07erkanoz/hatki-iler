@@ -48,6 +48,8 @@ object Telefon {
     private var servis: HatServisi? = null
     private val oturumlar = CagriOturumlari<Call>(::aramaHali)
 
+    internal fun bildirimTemasiniGuncelle() { servis?.bildirimTemasiniGuncelle() }
+
     fun baslat(c: Context) {
         val a = c.applicationContext
         ctx = a

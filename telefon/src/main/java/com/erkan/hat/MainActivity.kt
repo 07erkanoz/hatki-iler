@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 import com.erkan.hat.ui.sure
 import com.erkan.hat.ui.yazi
+import com.erkan.hat.ui.mesajGonder
 import kotlinx.coroutines.delay
 import com.erkan.hat.ui.AramalarEkrani
 import com.erkan.hat.ui.AyarlarEkrani
@@ -93,11 +94,15 @@ class MainActivity : ComponentActivity() {
     private fun isle(i: Intent?) {
         when (i?.action) {
             Bildirim.EYLEM_GERI_ARA -> {
-                Bildirim.cevapsizlariSil(this)
+                CevapsizBildirim.okundu(applicationContext, i)
                 i.getStringExtra(Bildirim.EK_NUMARA)?.let { if (it.isNotBlank()) Telefon.ara(it) }
             }
+            CevapsizBildirim.EYLEM_MESAJ -> CevapsizBildirim.numara(this, i)?.let { mesajGonder(this, it) }
             Bildirim.EYLEM_SOHBET -> i.getStringExtra(Bildirim.EK_NUMARA)?.let { if (it.isNotBlank()) acilacakSohbet.value = it }
-            Bildirim.EYLEM_CEVAPSIZLAR -> { Bildirim.cevapsizlariSil(this); acilacakAramalar.value = true }
+            Bildirim.EYLEM_CEVAPSIZLAR -> {
+                CevapsizBildirim.okundu(applicationContext, i)
+                acilacakAramalar.value = true
+            }
             EYLEM_ARAMA_EKLE -> aramaEkleIstegi.value = true
             Intent.ACTION_DIAL, Intent.ACTION_VIEW -> cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
             Intent.ACTION_CALL -> i.data?.schemeSpecificPart?.let { if (it.isNotBlank()) Telefon.ara(it) }

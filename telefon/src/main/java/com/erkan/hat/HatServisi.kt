@@ -199,6 +199,8 @@ class HatServisi : InCallService() {
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }
     }
 
+    internal fun bildirimTemasiniGuncelle() = bildir()
+
     private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean =
         runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)) }.isSuccess
 }

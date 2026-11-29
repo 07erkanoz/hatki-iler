@@ -219,6 +219,8 @@
     <string name="oto_hoparlor_aciklama">Görüşmede telefonu kulağından uzaklaştırınca hoparlör açılır, kulağına götürünce kapanır. Kulaklık ya da Bluetooth takılıyken çalışmaz.</string>
     <string name="kanal_sms">Mesajlar</string>
     <string name="cevapsiz_sayi">%d cevapsız arama</string>
+    <string name="cevapsiz_ayrintilar">Arayanları görmek için genişlet</string>
+    <string name="cevapsiz_diger">+%d arayan daha</string>
     <string name="okundu">Okundu</string>
     <string name="yanitla">Yanıtla</string>
     <string name="kisi_ekle">Kişi ekle</string>
