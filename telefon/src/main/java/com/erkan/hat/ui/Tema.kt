@@ -95,6 +95,8 @@ object Gorunum {
     private val _vurgu = mutableIntStateOf(0)
     private val _otoHoparlor = mutableStateOf(false)
     private val _baglaninca = mutableStateOf(true)
+    private val rehberListesi = mutableStateOf(ListeGorunumu())
+    private val aramalarListesi = mutableStateOf(ListeGorunumu())
 
     fun baslat() {
         _tema.intValue = Tercih.sayi("tema", 0).coerceIn(0, Temalar.size - 1)
@@ -108,6 +110,20 @@ object Gorunum {
         _vurgu.intValue = Tercih.sayi("vurgu", 0).coerceIn(0, VurguRenkleri.size - 1)
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
         _baglaninca.value = Tercih.sayi("baglaninca_titres", 1) == 1
+        rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
+        aramalarListesi.value = ListeGorunumu.oku(ListeTuru.ARAMALAR)
+    }
+
+    private fun listeDurumu(tur: ListeTuru) = when (tur) {
+        ListeTuru.REHBER -> rehberListesi
+        ListeTuru.ARAMALAR -> aramalarListesi
+    }
+
+    internal fun liste(tur: ListeTuru): ListeGorunumu = listeDurumu(tur).value
+
+    internal fun listeGuncelle(tur: ListeTuru, gorunum: ListeGorunumu) {
+        listeDurumu(tur).value = gorunum
+        gorunum.kaydet(tur)
     }
 
     var tema: Int

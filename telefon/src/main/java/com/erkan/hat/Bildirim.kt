@@ -34,6 +34,7 @@ object Bildirim {
     const val KANAL_SMS = "sms"
 
     const val NO_ARAMA = 2
+    const val NO_GELEN = 3
     const val NO_HATIRLAT = 4
     const val NO_CEVAPSIZ = 5
 
@@ -67,11 +68,12 @@ object Bildirim {
             NotificationManager.IMPORTANCE_HIGH))
     }
 
-    private fun ekran(c: Context, eylem: String?, istek: Int): PendingIntent =
-        PendingIntent.getActivity(c, istek, Intent(c, GelenActivity::class.java).apply {
-            action = eylem
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION
-        }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun ekran(c: Context, kimlik: String, eylem: String?, istek: Int): PendingIntent =
+        PendingIntent.getActivity(c, istek, GelenActivity.niyet(c, kimlik, eylem), PendingIntent.FLAG_IMMUTABLE)
+
+    private fun cagriYayini(c: Context, kimlik: String, eylem: String): PendingIntent =
+        PendingIntent.getBroadcast(c, 0, Intent(c, BildirimAlici::class.java).setAction(eylem)
+            .setData(cagriUri(kimlik)), PendingIntent.FLAG_IMMUTABLE)
 
     private fun acilis(c: Context, eylem: String? = null, istek: Int = 0, numara: String = ""): PendingIntent =
         PendingIntent.getActivity(c, istek, Intent(c, MainActivity::class.java).apply {
@@ -126,29 +128,29 @@ object Bildirim {
             .apply { bilgi.hat?.let { setSubText(it) } }
 
     /** [sessiz]: arama ekranımız zaten açık; bildirim üstte belirmez, yalnız çekmecede durur. */
-    internal fun gelen(c: Context, numara: String, sessiz: Boolean, bilgi: BildirimKisisi, guncelleme: Boolean) {
-        val tamEkran = ekran(c, null, 10)
+    internal fun gelen(c: Context, kimlik: String, numara: String, sessiz: Boolean, bilgi: BildirimKisisi, guncelleme: Boolean) {
+        val tamEkran = ekran(c, kimlik, null, 10)
         val n = cagriKarti(c, if (sessiz) KANAL_GELEN_SESSIZ else KANAL_GELEN, bilgi)
             .setSmallIcon(R.drawable.ic_bildirim)
             .setStyle(Notification.CallStyle.forIncomingCall(kisi(c, numara, bilgi),
-                yayin(c, EYLEM_REDDET, 11), ekran(c, EYLEM_CEVAPLA, 12))
+                cagriYayini(c, kimlik, EYLEM_REDDET), ekran(c, kimlik, EYLEM_CEVAPLA, 12))
                 .setAnswerButtonColorHint(Renk.Nane.toArgb())
                 .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
             .setFullScreenIntent(tamEkran, true)
             .setContentIntent(tamEkran)
             .setOnlyAlertOnce(guncelleme)
             .build()
-        c.getSystemService(NotificationManager::class.java).notify(NO_ARAMA, n)
+        c.getSystemService(NotificationManager::class.java).notify(NO_GELEN, n)
     }
 
     /** [tamEkran]: ön plan hizmeti kurulamazsa CallStyle ancak tam ekran amacıyla gösterilebilir. */
-    internal fun gorusme(c: Context, numara: String, baslangic: Long, bilgi: BildirimKisisi, tamEkran: Boolean = false): Notification =
+    internal fun gorusme(c: Context, kimlik: String, numara: String, baslangic: Long, bilgi: BildirimKisisi, tamEkran: Boolean = false): Notification =
         cagriKarti(c, KANAL_GORUSME, bilgi)
             .setSmallIcon(R.drawable.ic_bildirim_gorusme)
-            .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara, bilgi), yayin(c, EYLEM_KAPAT, 13))
+            .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara, bilgi), cagriYayini(c, kimlik, EYLEM_KAPAT))
                 .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
-            .setContentIntent(ekran(c, null, 14))
-            .apply { if (tamEkran) setFullScreenIntent(ekran(c, null, 17), false) }
+            .setContentIntent(ekran(c, kimlik, null, 14))
+            .apply { if (tamEkran) setFullScreenIntent(ekran(c, kimlik, null, 17), false) }
             .apply { if (baslangic > 0) setUsesChronometer(true).setWhen(baslangic) else setShowWhen(false) }
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
@@ -244,6 +246,7 @@ object Bildirim {
     fun goster(c: Context, n: Notification) = c.getSystemService(NotificationManager::class.java).notify(NO_ARAMA, n)
 
     fun aramaKaldir(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NO_ARAMA)
+    fun gelenKaldir(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NO_GELEN)
 
     /** "Hatırlat": 10 dakika sonra geri arama bildirimi. Kesin olmayan alarm; ek izin istemez. */
     fun hatirlatKur(c: Context, numara: String) {
@@ -274,7 +277,8 @@ object Bildirim {
 class BildirimAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            Bildirim.EYLEM_REDDET, Bildirim.EYLEM_KAPAT -> Telefon.kapat()
+            Bildirim.EYLEM_REDDET -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.REDDET)
+            Bildirim.EYLEM_KAPAT -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.KAPAT)
             Bildirim.EYLEM_HATIRLAT -> Bildirim.hatirlat(c, i.getStringExtra(Bildirim.EK_NUMARA).orEmpty())
             Bildirim.EYLEM_CEVAPSIZ_SIL -> Bildirim.cevapsizlariSil(c)
             Bildirim.EYLEM_OKUNDU -> i.getStringExtra(Bildirim.EK_NUMARA)?.let { n ->

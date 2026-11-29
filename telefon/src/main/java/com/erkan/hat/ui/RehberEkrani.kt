@@ -1,6 +1,7 @@
 package com.erkan.hat.ui
 
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -64,6 +65,7 @@ fun basHarf(ad: String): String {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
+    val gorunum = Gorunum.liste(ListeTuru.REHBER)
     var sorgu by rememberSaveable { mutableStateOf("") }
     val siralı = remember(rehber) {
         val k = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }
@@ -111,7 +113,7 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
                             .padding(start = 26.dp, top = 14.dp, bottom = 6.dp))
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
-                    RehberSatiri(k, { kisiAc(k.numara) }, { ara(k.numara) })
+                    RehberSatiri(k, gorunum, { kisiAc(k.numara) }, { ara(k.numara) })
                 }
             }
         }
@@ -159,20 +161,24 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
 }
 
 @Composable
-private fun RehberSatiri(k: Kisi, ac: () -> Unit, ara: () -> Unit) {
+private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = ac).padding(start = 22.dp, end = 34.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = ac).heightIn(min = 48.dp)
+            .padding(start = 22.dp, end = 34.dp, top = gorunum.dikeyBosluk, bottom = gorunum.dikeyBosluk),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Avatar(k.ad, 44.dp, yaziBoyutu = 15.sp, numara = k.numara)
+        Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(k.ad, style = yazi(16.sp, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(numaraBicimi(k.numara), style = yazi(13.sp, 500, Renk.Soluk), maxLines = 1)
+            Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
-            Modifier.size(38.dp).clip(CircleShape).background(Renk.Yuzey2).basinca(0.9f, ara, stringResource(R.string.ara)),
+            Modifier.size(48.dp).basinca(0.9f, ara, stringResource(R.string.ara)),
             contentAlignment = Alignment.Center
-        ) { Ikon(Simge.TELEFON, Renk.Nane, 17.dp, dolu = true) }
-        Spacer(Modifier.width(0.dp))
+        ) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(Renk.Yuzey2), contentAlignment = Alignment.Center) {
+                Ikon(Simge.TELEFON, Renk.Nane, 17.dp, dolu = true)
+            }
+        }
     }
 }

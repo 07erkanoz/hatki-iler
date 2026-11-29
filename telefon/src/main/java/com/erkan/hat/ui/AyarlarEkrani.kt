@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -168,6 +169,8 @@ fun AyarlarEkrani(surum: String, onizle: (Int) -> Unit) {
             }
         }
 
+        ListeAyarlari()
+
         Baslik(stringResource(R.string.gelen_arama))
         Kart(Modifier.yuksel(180)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -224,6 +227,35 @@ fun AyarlarEkrani(surum: String, onizle: (Int) -> Unit) {
 
         Text(stringResource(R.string.surum, surum), style = yazi(12.sp, 600, Renk.Soluk2), textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
+    }
+}
+
+@Composable
+private fun ListeAyarlari() {
+    var tur by rememberSaveable { mutableStateOf(ListeTuru.REHBER) }
+    val gorunum = Gorunum.liste(tur)
+    Baslik(stringResource(R.string.liste_duzeni))
+    Kart {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Secim(stringResource(R.string.liste_sec), ListeTuru.entries.map { it.baslik }, tur.ordinal) {
+                tur = ListeTuru.entries[it]
+            }
+            Secim(stringResource(R.string.liste_font), ListeFontu.entries.map { it.baslik }, gorunum.font.ordinal) {
+                Gorunum.listeGuncelle(tur, gorunum.copy(font = ListeFontu.entries[it]))
+            }
+            Secim(stringResource(R.string.liste_boyut), ListeBoyutu.entries.map { it.baslik }, gorunum.boyut.ordinal) {
+                Gorunum.listeGuncelle(tur, gorunum.copy(boyut = ListeBoyutu.entries[it]))
+            }
+            Secim(stringResource(R.string.liste_yogunluk), ListeYogunlugu.entries.map { it.baslik }, gorunum.yogunluk.ordinal) {
+                Gorunum.listeGuncelle(tur, gorunum.copy(yogunluk = ListeYogunlugu.entries[it]))
+            }
+            Column(Modifier.fillMaxWidth().clip(Yuvarlak16).background(Renk.Yuzey2)
+                .padding(horizontal = 14.dp, vertical = gorunum.dikeyBosluk)) {
+                Text(stringResource(R.string.liste_ornek_ad), style = gorunum.adStili())
+                Text(if (tur == ListeTuru.REHBER) numaraBicimi("05550000000") else stringResource(R.string.cevapsiz),
+                    style = gorunum.ayrintiStili())
+            }
+        }
     }
 }
 

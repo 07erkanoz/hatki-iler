@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -128,6 +129,7 @@ fun AramalarEkrani(
     kisiAc: (String) -> Unit, ayarlarAc: () -> Unit, rehberAc: () -> Unit,
 ) {
     val liste = rememberLazyListState()
+    val gorunum = Gorunum.liste(ListeTuru.ARAMALAR)
     val cevapsizSayi = remember(gecmis) {
         val bugun = LocalDate.now()
         gecmis.count { it.tur == KayitTuru.CEVAPSIZ &&
@@ -182,12 +184,13 @@ fun AramalarEkrani(
                 item { Text(stringResource(R.string.rehber).uppercase(), style = BolumBasligi,
                     modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 4.dp)) }
                 items(kisiler, key = { "r${it.kisiId}-${it.numara}" }) { k ->
-                    Row(Modifier.fillMaxWidth().clickable { kisiAc(k.numara) }.padding(horizontal = 22.dp, vertical = 8.dp),
+                    Row(Modifier.fillMaxWidth().clickable { kisiAc(k.numara) }.heightIn(min = 48.dp)
+                        .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Avatar(k.ad, 46.dp, yaziBoyutu = 16.sp, numara = k.numara)
+                        Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(k.ad, style = yazi(16.sp, 700))
-                            Text(numaraBicimi(k.numara), style = yazi(13.sp, 500, Renk.Soluk))
+                            Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili())
                         }
                     }
                 }
@@ -221,7 +224,7 @@ fun AramalarEkrani(
             }
             items(satirlar, key = { "${it.first.zaman}-${it.first.numara}" }) { (k, adet) ->
                 val sira = remember(k) { n++ }
-                AramaSatiri(k, adet, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
+                AramaSatiri(k, adet, gorunum, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
             }
         }
     }
@@ -251,26 +254,26 @@ private fun Segment(ad: String, secili: Boolean, seciliZemin: Color, seciliYazi:
 }
 
 @Composable
-private fun AramaSatiri(k: Kayit, adet: Int, gecikme: Int, tikla: () -> Unit) {
-    val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara }
+private fun AramaSatiri(k: Kayit, adet: Int, gorunum: ListeGorunumu, gecikme: Int, tikla: () -> Unit) {
+    val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
     val cevapsiz = k.tur == KayitTuru.CEVAPSIZ
     val meta = turAdi(k.tur) + (if (!cevapsiz && k.sure > 0) " · " + sureMetni(k.sure) else "") +
         if (adet > 1) "  ·  " + stringResource(R.string.kez, adet) else ""
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = tikla).padding(horizontal = 22.dp, vertical = 10.dp)
+        Modifier.fillMaxWidth().clickable(onClick = tikla).heightIn(min = 48.dp)
+            .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk)
             .yuksel(gecikme, sureMs = 450),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Avatar(ad, 46.dp, yaziBoyutu = 16.sp, numara = k.numara)
+        Avatar(ad, gorunum.avatarBoyutu, numara = k.numara)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(ad, style = yazi(16.sp, 700, if (cevapsiz) Renk.KirmiziAcik else Renk.Metin),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ad, style = gorunum.adStili(if (cevapsiz) Renk.KirmiziAcik else Renk.Metin),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TurSimgesi(k.tur)
-                Text(meta, style = yazi(13.sp, 500, Renk.Soluk))
+                Text(meta, style = gorunum.ayrintiStili())
             }
         }
-        Text(saat(k.zaman), style = yazi(13.sp, 600, Renk.Soluk2))
-        Spacer(Modifier.width(0.dp).size(0.dp))
+        Text(saat(k.zaman), style = gorunum.ayrintiStili(Renk.Soluk))
     }
 }

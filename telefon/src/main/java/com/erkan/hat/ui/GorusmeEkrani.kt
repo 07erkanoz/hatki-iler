@@ -69,6 +69,7 @@ fun GorusmeEkrani(
     sessizDegistir: () -> Unit, hoparlorDegistir: () -> Unit, tusGonder: ((Char) -> Unit)?, bitir: () -> Unit,
     ek: com.erkan.hat.Ek = com.erkan.hat.Ek(), beklet: (() -> Unit)? = null, aramaEkle: (() -> Unit)? = null,
     degistir: (() -> Unit)? = null, birlestir: (() -> Unit)? = null,
+    tusIstegi: Int = 0, tusIstegiTamamlandi: () -> Unit = {},
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -83,6 +84,12 @@ fun GorusmeEkrani(
     }
     var tuslar by remember { mutableStateOf(false) }
     var basilan by remember { mutableStateOf("") }
+    LaunchedEffect(tusIstegi) {
+        if (tusIstegi != 0) {
+            tuslar = true
+            tusIstegiTamamlandi()
+        }
+    }
     BackHandler(tuslar) { tuslar = false }
 
     val sonsuz = rememberInfiniteTransition(label = "gorusme")

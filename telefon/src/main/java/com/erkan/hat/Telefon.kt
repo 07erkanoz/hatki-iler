@@ -38,16 +38,15 @@ object Telefon {
     val sessiz: StateFlow<Boolean> = _sessiz
     private val _hoparlor = MutableStateFlow(false)
     val hoparlor: StateFlow<Boolean> = _hoparlor
-    /** Görüşmenin bağlandığı an (System.currentTimeMillis); süre buradan sayılır. */
-    private val _baglanma = MutableStateFlow(0L)
-    val baglanma: StateFlow<Long> = _baglanma
+    private val _gorusme = MutableStateFlow<Arama?>(null)
+    val gorusme: StateFlow<Arama?> = _gorusme
 
     /** En son aranan numara (giden arama numarası Telecom'dan gecikirse ekranda bu görünür). */
     var sonAranan = ""
         private set
 
-    @Volatile var servis: HatServisi? = null
-    private val cagrilar = ArrayList<Call>()
+    private var servis: HatServisi? = null
+    private val oturumlar = CagriOturumlari<Call>(::aramaHali)
 
     fun baslat(c: Context) {
         val a = c.applicationContext
@@ -226,25 +225,21 @@ object Telefon {
         }
     }
 
-    internal fun asil(): Call? = synchronized(cagrilar) {
-        cagrilar.firstOrNull { it.details.state == Call.STATE_RINGING }
-            ?: cagrilar.firstOrNull { it.details.state == Call.STATE_ACTIVE }
-            ?: cagrilar.firstOrNull { it.details.state != Call.STATE_DISCONNECTED }
-    }
+    internal fun cagri(kimlik: String?): Call? = oturumlar.bul(kimlik)
 
-    private fun calan(): Call? = synchronized(cagrilar) { cagrilar.firstOrNull { it.details.state == Call.STATE_RINGING } }
+    internal fun cagriEylemi(kimlik: String?, eylem: CagriEylemi): Boolean = runCatching {
+        oturumlar.uygula(kimlik, eylem) { cagri ->
+            when (eylem) {
+                CagriEylemi.CEVAPLA -> cagri.answer(VideoProfile.STATE_AUDIO_ONLY)
+                CagriEylemi.REDDET -> cagri.reject(false, null)
+                CagriEylemi.KAPAT -> cagri.disconnect()
+            }
+        }
+    }.onFailure { android.util.Log.w("Hat", "Çağrı eylemi gönderilemedi", it) }.getOrDefault(false)
 
-    fun cevapla() { calan()?.answer(VideoProfile.STATE_AUDIO_ONLY) }
-
-    /** Çalıyorsa reddeder, değilse kapatır. */
-    fun kapat() {
-        val c = asil() ?: return
-        if (c.details.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()
-    }
-
-    fun tus(c: Char) {
+    fun tus(kimlik: String?, c: Char) {
         if (!(c.isDigit() || c == '*' || c == '#')) return
-        val call = synchronized(cagrilar) { cagrilar.firstOrNull { it.details.state == Call.STATE_ACTIVE } } ?: return
+        val call = cagri(kimlik)?.takeIf { it.details.state == Call.STATE_ACTIVE } ?: return
         call.playDtmfTone(c)
         ana.postDelayed({ call.stopDtmfTone() }, 160)
     }
@@ -252,14 +247,14 @@ object Telefon {
     private val _ek = MutableStateFlow(Ek())
     val ek: StateFlow<Ek> = _ek
 
-    private fun acik(): List<Call> = synchronized(cagrilar) {
-        cagrilar.filter { it.details.state != Call.STATE_DISCONNECTED && it.details.state != Call.STATE_DISCONNECTING &&
-            it.details.state != Call.STATE_RINGING && it.parent == null }
+    private fun acik(): List<Call> = oturumlar.cagrilar.filter {
+        val hal = aramaHali(it)
+        (hal == AramaHali.GORUSMEDE || hal == AramaHali.ARANIYOR) && it.parent == null
     }
 
     /** Asıl aramayı bekletir ya da bekletmeden alır. */
-    fun beklet() {
-        val c = asil() ?: return
+    fun beklet(kimlik: String?) {
+        val c = cagri(kimlik)?.takeIf { aramaHali(it) == AramaHali.GORUSMEDE } ?: return
         if (c.details.state == Call.STATE_HOLDING) c.unhold() else c.hold()
     }
 
@@ -277,9 +272,8 @@ object Telefon {
     /** Görüşmedeyken yeni numara çevirmek için tuş takımını açar; Telecom süreni kendisi bekletir. */
     fun aramaEkle() {
         val c = ctx ?: return
-        MainActivity.aramaEkle.value = true
         runCatching {
-            c.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL).setClass(c, MainActivity::class.java)
+            c.startActivity(android.content.Intent(c, MainActivity::class.java).setAction(MainActivity.EYLEM_ARAMA_EKLE)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
     }
@@ -361,37 +355,66 @@ object Telefon {
 
     // --- Servisten gelenler ---
 
-    internal fun eklendi(c: Call) { synchronized(cagrilar) { cagrilar += c }; durumYaz() }
-    internal fun cikti(c: Call) { synchronized(cagrilar) { cagrilar -= c }; durumYaz(); yenile() }
-    internal fun degisti() = durumYaz()
+    internal fun servisBasladi(s: HatServisi) {
+        oturumlar.temizle()
+        servis = s
+        durumYaz()
+    }
+
+    internal fun servisBitti(s: HatServisi) {
+        if (servis !== s) return
+        oturumlar.temizle()
+        servis = null
+        durumYaz()
+    }
+
+    internal fun eklendi(c: Call) { oturumlar.ekle(c); durumYaz() }
+    internal fun cikti(c: Call) { oturumlar.kaldir(c); durumYaz(); yenile() }
+    internal fun degisti(c: Call) { if (oturumlar.kimlik(c) != null) durumYaz() }
 
     internal fun ses(s: CallAudioState) {
         _sessiz.value = s.isMuted
         _hoparlor.value = s.route == CallAudioState.ROUTE_SPEAKER
     }
 
-    private fun durumYaz() {
-        val c = asil()
-        if (c == null) { _arama.value = Arama(AramaHali.BOSTA); _baglanma.value = 0; return }
-        val hal = when (c.details.state) {
+    private fun aramaHali(c: Call) =
+        when (c.details.state) {
             Call.STATE_RINGING -> AramaHali.CALIYOR
             Call.STATE_ACTIVE, Call.STATE_HOLDING -> AramaHali.GORUSMEDE
-            Call.STATE_DISCONNECTED, Call.STATE_DISCONNECTING -> if (_arama.value.hal == AramaHali.BOSTA) AramaHali.BOSTA else _arama.value.hal
+            Call.STATE_DISCONNECTED, Call.STATE_DISCONNECTING -> AramaHali.BOSTA
             else -> AramaHali.ARANIYOR
         }
-        val numara = c.details.handle?.schemeSpecificPart.orEmpty()
+    private fun aramaBilgisi(c: Call): Arama {
+        val ayrinti = c.details
+        val numara = if (ayrinti.handlePresentation == TelecomManager.PRESENTATION_ALLOWED) {
+            ayrinti.handle?.schemeSpecificPart.orEmpty()
+        } else ""
+        val gosterilen = numara.ifBlank {
+            if (ayrinti.callDirection == Call.Details.DIRECTION_OUTGOING) sonAranan else ""
+        }
+        return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis)
+    }
+
+    private fun durumYaz() {
         val l = acik()
-        val diger = l.firstOrNull { it !== c }
-        _ek.value = Ek(
-            beklemede = c.details.state == Call.STATE_HOLDING,
-            diger = diger?.let { it.details.handle?.schemeSpecificPart.orEmpty() },
-            birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
-            bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
-        )
-        // Giden arama açıldı (çevriliyor → görüşmede): istenirse kısa titreşim.
-        if (hal == AramaHali.GORUSMEDE && _arama.value.hal == AramaHali.ARANIYOR && com.erkan.hat.ui.Gorunum.baglanincaTitres) titret()
-        if (hal == AramaHali.GORUSMEDE && _baglanma.value == 0L)
-            _baglanma.value = c.details.connectTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
-        _arama.value = Arama(hal, numara)
+        val c = l.firstOrNull { it.details.state == Call.STATE_ACTIVE }
+            ?: l.firstOrNull { aramaHali(it) == AramaHali.ARANIYOR }
+            ?: l.firstOrNull()
+        _ek.value = if (c == null) Ek() else {
+            val diger = l.firstOrNull { it !== c }
+            Ek(
+                beklemede = c.details.state == Call.STATE_HOLDING,
+                diger = diger?.let { aramaBilgisi(it).numara },
+                birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
+                bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
+            )
+        }
+        val gorusme = c?.let(::aramaBilgisi)
+        val onceki = _gorusme.value
+        if (gorusme?.hal == AramaHali.GORUSMEDE && onceki?.hal == AramaHali.ARANIYOR &&
+            gorusme.kimlik == onceki.kimlik && com.erkan.hat.ui.Gorunum.baglanincaTitres) titret()
+        _gorusme.value = gorusme
+        val calan = oturumlar.cagrilar.firstOrNull { aramaHali(it) == AramaHali.CALIYOR }
+        _arama.value = calan?.let(::aramaBilgisi) ?: gorusme ?: Arama(AramaHali.BOSTA)
     }
 }
