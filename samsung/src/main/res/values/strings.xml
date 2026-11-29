@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hat Telefon</string>
+    <string name="kanal_arama">Aramalar</string>
+    <string name="bilinmeyen">Bilinmeyen numara</string>
+    <string name="caliyor">Gelen arama</string>
+    <string name="araniyor">Aranıyor…</string>
+    <string name="bekletmede">Beklemede</string>
+    <string name="bitti">Arama bitti</string>
+    <string name="cevapla">Cevapla</string>
+    <string name="reddet">Reddet</string>
+    <string name="kapat">Kapat</string>
+    <string name="sessiz">Sessiz</string>
+    <string name="hoparlor">Hoparlör</string>
+    <string name="tuslar">Tuşlar</string>
+    <string name="ara">Ara</string>
+    <string name="sil">Sil</string>
+    <string name="rehber">Rehber</string>
+    <string name="numara_gir">Numara girin</string>
+    <string name="nubia_bagli">Aramalar Nubia\'da</string>
+</resources>

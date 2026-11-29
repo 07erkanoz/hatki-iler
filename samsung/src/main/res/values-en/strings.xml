@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hat Phone</string>
+    <string name="kanal_arama">Calls</string>
+    <string name="bilinmeyen">Unknown number</string>
+    <string name="caliyor">Incoming call</string>
+    <string name="araniyor">Calling…</string>
+    <string name="bekletmede">On hold</string>
+    <string name="bitti">Call ended</string>
+    <string name="cevapla">Answer</string>
+    <string name="reddet">Decline</string>
+    <string name="kapat">Hang up</string>
+    <string name="sessiz">Mute</string>
+    <string name="hoparlor">Speaker</string>
+    <string name="tuslar">Keypad</string>
+    <string name="ara">Call</string>
+    <string name="sil">Delete</string>
+    <string name="rehber">Contacts</string>
+    <string name="numara_gir">Enter a number</string>
+    <string name="nubia_bagli">Calls are on the Nubia</string>
+</resources>

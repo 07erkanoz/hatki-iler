@@ -1,0 +1,228 @@
+package com.erkan.hat.ui
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.erkan.hat.Kisi
+import com.erkan.hat.R
+
+private val harfler = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO",
+    '7' to "PQRS", '8' to "TUV", '9' to "WXYZ", '0' to "+")
+
+private val t9Harf: Map<Char, Char> = buildMap { harfler.forEach { (d, l) -> if (d != '0') l.lowercase().forEach { put(it, d) } } }
+
+/** Adın her sözcüğünün (ve bütününün) tuş karşılığı; Türkçe harfler sade() ile Latin'e iner. */
+private fun t9(ad: String): List<String> {
+    val s = com.erkan.hat.sade(ad)
+    val kelimeler = s.split(' ', '-', '.').filter { it.isNotBlank() }.map { w -> w.mapNotNull { t9Harf[it] ?: it.takeIf { c -> c.isDigit() } }.joinToString("") }
+    return kelimeler + kelimeler.joinToString("")
+}
+
+/** 0500 000 00 00 biçimi. */
+fun numaraBicimi(ham: String): String {
+    val d = ham.filter { !it.isWhitespace() }
+    if (d.startsWith("+") || d.any { it == '*' || it == '#' }) return d
+    return listOf(d.take(4), d.drop(4).take(3), d.drop(7).take(2), d.drop(9).take(2), d.drop(11))
+        .filter { it.isNotEmpty() }.joinToString(" ")
+}
+
+/**
+ * Alttan açılan küçük tuş takımı: arkadaki sayfa görünür kalır. Boşluğa dokununca, geri tuşuyla ya da
+ * tutamaktan aşağı kaydırınca kapanır. Yazdıkça eşleşen kişiler numaranın üstünde çıkar.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit, rehberAc: () -> Unit) {
+    var numara by rememberSaveable(ilk) { mutableStateOf(ilk.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }) }
+    val dokunma = LocalHapticFeedback.current
+    // Tuş karşılıkları rehber değişince bir kez hesaplanır; her tuşta yeniden değil.
+    val t9ler = remember(rehber) { rehber.associateWith { t9(it.ad) } }
+    val eslesenler = remember(numara, rehber) {
+        val q = numara.filter { it.isDigit() }
+        // Numarada geçen rakamlar ya da adın tuş harfleri (T9: 5-4-6 → "Ali").
+        if (q.length < 2) emptyList() else rehber.asSequence().filter {
+            (q.length >= 3 && it.numara.filter { c -> c.isDigit() }.contains(q)) || t9ler[it].orEmpty().any { k -> k.startsWith(q) }
+        }
+            .distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(3).toList()
+    }
+    val yogunluk = LocalDensity.current
+    val kapsam = rememberCoroutineScope()
+    val asagi = remember { Animatable(0f) }
+    val kapatEsik = with(yogunluk) { 110.dp.toPx() }
+    val surukle = rememberDraggableState { d -> kapsam.launch { asagi.snapTo((asagi.value + d).coerceAtLeast(0f)) } }
+
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * (1f - (asagi.value / (kapatEsik * 3)).coerceIn(0f, 1f))))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = geri))
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .animateEnterExit(enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(240)) { it })
+                .graphicsLayer { translationY = asagi.value }
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Renk.Kart)
+                .border(1.dp, Renk.Cizgi2, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .navigationBarsPadding().padding(bottom = 18.dp)
+        ) {
+            // Tutamak ve numara: aşağı sürükleyince kapanır.
+            Column(
+                Modifier.fillMaxWidth().draggable(surukle, Orientation.Vertical, onDragStopped = {
+                    if (asagi.value > kapatEsik) geri() else kapsam.launch { asagi.animateTo(0f, spring(dampingRatio = 0.7f)) }
+                }),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Renk.Cizgi))
+                eslesenler.forEach { k ->
+                    Row(
+                        Modifier.padding(horizontal = 18.dp, vertical = 2.dp).fillMaxWidth().clip(Yuvarlak16)
+                            .basinca(0.98f, { kisiAc(k.numara) }, k.ad).padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Avatar(k.ad, 36.dp, yaziBoyutu = 13.sp, kalinlik = 800, numara = k.numara)
+                        Column(Modifier.weight(1f)) {
+                            Text(k.ad, style = yazi(15.sp, 700), maxLines = 1)
+                            Text(numaraBicimi(k.numara), style = yazi(12.sp, 600, Renk.Soluk), maxLines = 1)
+                        }
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Yuzey2)
+                            .basinca(0.9f, { ara(k.numara) }, stringResource(R.string.ara)), contentAlignment = Alignment.Center) {
+                            Ikon(Simge.TELEFON, Renk.Nane, 16.dp, dolu = true)
+                        }
+                    }
+                }
+                Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (numara.isEmpty()) stringResource(R.string.numara_gir) else numaraBicimi(numara),
+                        style = yazi(if (numara.length > 13) 26.sp else 32.sp, 700, if (numara.isEmpty()) Renk.Soluk2 else Renk.Metin, (-0.4).sp),
+                        textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 44.dp)
+                    )
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .combinedClickable(onClick = { numara = numara.dropLast(1) }, onLongClick = { numara = "" })
+                            .semantics { contentDescription = "Sil" },
+                        contentAlignment = Alignment.Center
+                    ) { if (numara.isNotEmpty()) Ikon(Simge.SIL, Renk.Soluk, 24.dp) }
+                }
+            }
+
+            val tuslar = listOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#')
+            Column(Modifier.padding(horizontal = 34.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tuslar.chunked(3).forEach { s ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        s.forEach { d ->
+                            Tus(d, harfler[d].orEmpty(), Modifier.weight(1f),
+                                bas = { dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (numara.length < 16) numara += d },
+                                uzun = {
+                                    // Boşken: 1 sesli mesaj, 2–9 sıradaki favoriyi arar (hızlı arama). 0'a uzun basış "+".
+                                    val fav = if (numara.isEmpty() && d in '2'..'9') com.erkan.hat.Telefon.favoriler().getOrNull(d - '2') else null
+                                    when {
+                                        d == '0' -> numara += '+'
+                                        d == '1' && numara.isEmpty() -> { geri(); com.erkan.hat.Telefon.sesliMesaj() }
+                                        fav != null -> ara(fav)
+                                        else -> numara += d
+                                    }
+                                })
+                        }
+                    }
+                }
+            }
+
+            Row(Modifier.padding(start = 34.dp, end = 34.dp, top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    // Yazılan numara rehberde yoksa bu düğme "Kişi ekle" olur.
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val yeni = remember(numara, rehber) { numara.length >= 3 && rehber.none { com.erkan.hat.ayniNumara(it.numara, numara) } }
+                    Box(Modifier.size(52.dp).clip(CircleShape).basinca(0.9f,
+                        { if (yeni) com.erkan.hat.Kisiler.yeni(ctx, numara) else rehberAc() },
+                        stringResource(if (yeni) R.string.kisi_ekle else R.string.rehber)),
+                        contentAlignment = Alignment.Center) { Ikon(if (yeni) Simge.KISI_EKLE else Simge.KISI, if (yeni) Renk.Nane else Renk.Soluk, 22.dp) }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(66.dp).shadow(20.dp, CircleShape, ambientColor = Renk.Nane, spotColor = Renk.Nane)
+                            .clip(CircleShape).background(Renk.Nane)
+                            .basinca(0.94f, { if (numara.isNotEmpty()) ara(numara) }, stringResource(R.string.ara)),
+                        contentAlignment = Alignment.Center
+                    ) { Ikon(Simge.TELEFON, Renk.NaneKoyu, 26.dp, dolu = true) }
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).basinca(0.9f, geri, stringResource(R.string.kapat)),
+                        contentAlignment = Alignment.Center) { Ikon(Simge.GERI, Renk.Soluk, 22.dp, modifier = Modifier.graphicsLayer { rotationZ = -90f }) }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Tus(d: Char, l: String, modifier: Modifier, bas: () -> Unit, uzun: () -> Unit) {
+    val k = remember { MutableInteractionSource() }
+    val basili by k.collectIsPressedAsState()
+    Column(
+        modifier.height(58.dp).graphicsLayer { val s = if (basili) 0.92f else 1f; scaleX = s; scaleY = s }
+            .clip(if (Gorunum.yuvarlak) RoundedCornerShape(29.dp) else RoundedCornerShape(16.dp)).background(if (basili) Renk.Basili else Renk.Yuzey)
+            .combinedClickable(interactionSource = k, indication = null, onClick = bas, onLongClick = uzun)
+            .semantics { contentDescription = d.toString() },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Text(d.toString(), style = yazi(25.sp, 600))
+        Text(l, style = yazi(9.sp, 700, Renk.Soluk2, 1.6.sp), modifier = Modifier.heightIn(min = 10.dp))
+    }
+}

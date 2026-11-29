@@ -1,0 +1,95 @@
+package com.erkan.hat
+
+import android.content.Context
+import java.io.File
+
+enum class AramaHali { BOSTA, CALIYOR, ARANIYOR, GORUSMEDE }
+
+data class Arama(val hal: AramaHali, val numara: String = "")
+
+/**
+ * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);
+ * [birlesebilir] iki arama konferansa alınabilir; [bekletilebilir] şebeke bekletmeyi destekliyor.
+ */
+data class Ek(val beklemede: Boolean = false, val diger: String? = null, val birlesebilir: Boolean = false, val bekletilebilir: Boolean = false)
+
+/** Rehberdeki bir numara. [kisiId] rehberdeki kişi numarası, [foto] kişinin fotoğrafı var mı. */
+/** [yildiz] rehberde yıldızlı (favori). */
+data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val foto: Boolean = false, val yildiz: Boolean = false)
+
+enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN }
+
+/** Arama geçmişinden bir satır. [zaman] milisaniye, [sure] saniye. */
+data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int)
+
+/** Karşılaştırma için numaranın son 10 rakamı (+90, 0 öneki fark etmez). */
+fun numaraAnahtari(n: String): String = n.filter { it.isDigit() }.takeLast(10)
+
+/** Ayarlar ve son okunan rehber/geçmiş; uygulama açılınca beklemeden görünsün diye diskte tutulur. */
+object Tercih {
+    private lateinit var ctx: Context
+    private val sp by lazy { ctx.getSharedPreferences("hat", Context.MODE_PRIVATE) }
+
+    fun baslat(c: Context) { ctx = c.applicationContext }
+
+    var favoriler: List<String>
+        get() = (sp.getString("favoriler", "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("favoriler", v.joinToString("\n")).apply()
+
+    /** Favorilerin kullanıcının dizdiği sırası (numaralar). */
+    var favoriSira: List<String>
+        get() = (sp.getString("favori_sira", "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("favori_sira", v.joinToString("\n")).apply()
+
+    fun favoriMi(numara: String) = favoriler.any { numaraAnahtari(it) == numaraAnahtari(numara) }
+
+    fun favoriDegistir(numara: String) {
+        val k = numaraAnahtari(numara)
+        favoriler = if (favoriMi(numara)) favoriler.filter { numaraAnahtari(it) != k } else favoriler + numara
+    }
+
+    fun sayi(ad: String, varsayilan: Int) = sp.getInt(ad, varsayilan)
+    fun sayiYaz(ad: String, v: Int) = sp.edit().putInt(ad, v).apply()
+
+    private fun dosya(ad: String) = File(ctx.filesDir, ad)
+
+    fun rehberYaz(l: List<Kisi>) = dosya("rehber.tsv").writeText(l.joinToString("\n") { "${it.ad}\t${it.numara}\t${it.kisiId}\t${if (it.foto) 1 else 0}\t${if (it.yildiz) 1 else 0}" })
+
+    fun rehberOku(): List<Kisi> = runCatching {
+        dosya("rehber.tsv").readLines().mapNotNull { s ->
+            val p = s.split('\t')
+            if (p.size < 2) null else Kisi(p[0], p[1], p.getOrNull(2)?.toLongOrNull() ?: 0, p.getOrNull(3) == "1", p.getOrNull(4) == "1")
+        }
+    }.getOrDefault(emptyList())
+
+    fun gecmisYaz(l: List<Kayit>) = dosya("gecmis.tsv").writeText(
+        l.joinToString("\n") { "${it.numara}\t${it.ad}\t${it.tur.name}\t${it.zaman}\t${it.sure}" })
+
+    fun gecmisOku(): List<Kayit> = runCatching {
+        dosya("gecmis.tsv").readLines().mapNotNull { s ->
+            val p = s.split('\t')
+            if (p.size != 5) null else Kayit(p[0], p[1], KayitTuru.valueOf(p[2]), p[3].toLong(), p[4].toInt())
+        }
+    }.getOrDefault(emptyList())
+}
+
+/**
+ * Aramada karşılaştırma için sadeleştirilmiş metin: büyük/küçük harf ve Türkçe harf farkı yok
+ * ("ışık", "IŞIK", "isik" aynı). Aksanlar da atılır.
+ */
+fun sade(s: String): String {
+    val k = s.lowercase(java.util.Locale.forLanguageTag("tr"))
+    val b = StringBuilder(k.length)
+    for (c in java.text.Normalizer.normalize(k, java.text.Normalizer.Form.NFD)) {
+        if (Character.getType(c) == Character.NON_SPACING_MARK.toInt()) continue
+        b.append(when (c) { 'ı' -> 'i'; 'ş' -> 's'; 'ç' -> 'c'; 'ğ' -> 'g'; 'ö' -> 'o'; 'ü' -> 'u'; else -> c })
+    }
+    return b.toString()
+}
+
+/** İki numara aynı kişi mi: rakamlıysa son 10 hane, rakamsızsa (ör. "TEKNOSA" gibi gönderen adı) birebir ad. */
+fun ayniNumara(a: String, b: String): Boolean {
+    val ka = numaraAnahtari(a)
+    val kb = numaraAnahtari(b)
+    return if (ka.isNotEmpty() || kb.isNotEmpty()) ka == kb else a.trim().equals(b.trim(), ignoreCase = true)
+}

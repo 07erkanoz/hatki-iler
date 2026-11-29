@@ -1,0 +1,159 @@
+package com.erkan.hat.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.erkan.hat.Kisi
+import com.erkan.hat.R
+import kotlinx.coroutines.launch
+import java.text.Collator
+import java.util.Locale
+
+private val TR = Locale.forLanguageTag("tr")
+
+/** Rehberde baş harf: Türkçe büyük harf; harf değilse "#". */
+fun basHarf(ad: String): String {
+    val c = ad.trimStart().firstOrNull() ?: return "#"
+    return if (c.isLetter()) c.toString().uppercase(TR) else "#"
+}
+
+/** Samsung rehberi: Türkçe sıralı, baş harfe göre bölümlü, yan harf diziniyle hızlı kayan liste. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
+    var sorgu by rememberSaveable { mutableStateOf("") }
+    val siralı = remember(rehber) {
+        val k = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }
+        // Aynı kişinin birden çok numarası tek satır; ilk numara açılır.
+        rehber.distinctBy { if (it.kisiId > 0) "id${it.kisiId}" else it.ad + it.numara }
+            .sortedWith { a, b -> k.compare(a.ad, b.ad) }
+    }
+    val suzulmus = remember(siralı, sorgu) {
+        val q = sorgu.trim().lowercase(TR)
+        val rakam = q.filter { it.isDigit() }
+        if (q.isEmpty()) siralı else siralı.filter {
+            it.ad.lowercase(TR).contains(q) || (rakam.length >= 3 && it.numara.filter(Char::isDigit).contains(rakam))
+        }
+    }
+    val gruplar = remember(suzulmus) { suzulmus.groupBy { basHarf(it.ad) } }
+    // Her harfin listedeki satır sırası (harf dizininden atlamak için).
+    val baslar = remember(gruplar) {
+        var i = 1 // 0: üst bilgi
+        gruplar.map { (h, l) -> (h to i).also { i += l.size + 1 } }
+    }
+    val liste = rememberLazyListState()
+    val kapsam = rememberCoroutineScope()
+
+    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+        LazyColumn(state = liste, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+            item {
+                Column(Modifier.statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        YuvarlakDugme(Simge.GERI, stringResource(R.string.geri), tikla = geri)
+                    }
+                    Row(Modifier.padding(top = 14.dp, start = 6.dp), verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.rehber), style = yazi(34.sp, 800, Renk.Metin, (-1).sp), modifier = Modifier.yuksel())
+                        Text(stringResource(R.string.kisi_sayisi, siralı.size), style = yazi(14.sp, 600, Renk.Soluk),
+                            modifier = Modifier.padding(bottom = 7.dp).yuksel(40))
+                    }
+                    AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 18.dp, start = 6.dp, end = 0.dp).yuksel(60))
+                    if (rehber.isEmpty()) Text(stringResource(R.string.rehber_bos), style = yazi(14.sp, 500, Renk.Soluk),
+                        modifier = Modifier.padding(top = 30.dp, start = 6.dp))
+                }
+            }
+            gruplar.forEach { (harf, kisiler) ->
+                stickyHeader(key = "h$harf") {
+                    Text(harf, style = yazi(13.sp, 800, Renk.Nane, 1.sp),
+                        modifier = Modifier.fillMaxWidth().background(Renk.Zemin.copy(alpha = 0.94f))
+                            .padding(start = 26.dp, top = 14.dp, bottom = 6.dp))
+                }
+                items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
+                    RehberSatiri(k, { kisiAc(k.numara) }, { ara(k.numara) })
+                }
+            }
+        }
+
+        // Sağdaki harf dizini: dokununca ya da sürükleyince o harfe atlar.
+        if (sorgu.isBlank() && baslar.size > 4) {
+            val dokunma = LocalHapticFeedback.current
+            var yukseklik by remember { mutableStateOf(1) }
+            var son by remember { mutableStateOf("") }
+            fun git(y: Float) {
+                val i = (y / yukseklik * baslar.size).toInt().coerceIn(0, baslar.size - 1)
+                val (h, sira) = baslar[i]
+                if (h != son) {
+                    son = h
+                    dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    kapsam.launch { liste.scrollToItem(sira) }
+                }
+            }
+            Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).width(24.dp).fillMaxHeight(0.62f)
+                    .onSizeChanged { yukseklik = it.height.coerceAtLeast(1) }
+                    .pointerInput(baslar) { detectTapGestures { git(it.y) } }
+                    .pointerInput(baslar) { detectVerticalDragGestures(onDragEnd = { son = "" }) { c, _ -> git(c.position.y) } },
+                verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                baslar.forEach { (h, _) -> Text(h, style = yazi(10.sp, 800, Renk.Soluk)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RehberSatiri(k: Kisi, ac: () -> Unit, ara: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = ac).padding(start = 22.dp, end = 34.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Avatar(k.ad, 44.dp, yaziBoyutu = 15.sp, numara = k.numara)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(k.ad, style = yazi(16.sp, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(numaraBicimi(k.numara), style = yazi(13.sp, 500, Renk.Soluk), maxLines = 1)
+        }
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(Renk.Yuzey2).basinca(0.9f, ara, stringResource(R.string.ara)),
+            contentAlignment = Alignment.Center
+        ) { Ikon(Simge.TELEFON, Renk.Nane, 17.dp, dolu = true) }
+        Spacer(Modifier.width(0.dp))
+    }
+}

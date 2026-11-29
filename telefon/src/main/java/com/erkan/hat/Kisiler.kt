@@ -1,0 +1,87 @@
+package com.erkan.hat
+
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.ContactsContract
+
+/** Kişinin WhatsApp satırları (rehberde WhatsApp'ın eklediği veri). Bulunamayan eylem null'dır. */
+data class WhatsApp(val mesaj: Intent?, val sesli: Intent?, val goruntulu: Intent?) {
+    val varMi get() = mesaj != null || sesli != null || goruntulu != null
+}
+
+/** Rehber düzenleme ve WhatsApp yönlendirmeleri. Kişiyi Google Kişiler düzenler (hesap seçimi orada yapılır). */
+object Kisiler {
+    private val paketler = listOf("com.whatsapp", "com.whatsapp.w4b")
+    private const val GOOGLE_KISILER = "com.google.android.contacts"
+
+    private fun yuklu(c: Context, p: String) = runCatching { c.packageManager.getPackageInfo(p, 0); true }.getOrDefault(false)
+
+    /** Arka planda çağrılmalı: rehber sorgusu yapar. */
+    fun whatsapp(c: Context, numara: String, kisiId: Long): WhatsApp {
+        val paket = paketler.firstOrNull { yuklu(c, it) } ?: return WhatsApp(null, null, null)
+        val bulunan = HashMap<String, Intent>()
+        if (kisiId > 0) runCatching {
+            c.contentResolver.query(ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
+                ContactsContract.Data.CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " LIKE 'vnd.android.cursor.item/vnd.com.whatsapp%'",
+                arrayOf(kisiId.toString()), null)?.use { k ->
+                while (k.moveToNext()) {
+                    val tur = k.getString(1).orEmpty()
+                    // Birden çok numaralı kişide yalnız bu numaranın satırı alınır.
+                    val veri = k.getString(2).orEmpty().substringBefore('@')
+                    if (veri.isNotBlank() && !ayniNumara(veri, numara)) continue
+                    val ad = when {
+                        tur.endsWith(".profile") -> "mesaj"
+                        tur.endsWith(".voip.call") -> "sesli"
+                        tur.endsWith(".video.call") -> "goruntulu"
+                        else -> continue
+                    }
+                    val pk = if (tur.contains(".w4b")) "com.whatsapp.w4b" else "com.whatsapp"
+                    bulunan[ad] = Intent(Intent.ACTION_VIEW).setDataAndType(
+                        ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, k.getLong(0)), tur).setPackage(pk)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+        }
+        // Rehberde WhatsApp satırı yoksa mesaj yine numarayla açılabilir (wa.me).
+        val mesaj = bulunan["mesaj"] ?: uluslararasi(numara)?.let {
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$it")).setPackage(paket).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return WhatsApp(mesaj, bulunan["sesli"], bulunan["goruntulu"])
+    }
+
+    /** 0532… → 90532…; +90… → 90…; başka biçimde null. */
+    private fun uluslararasi(numara: String): String? {
+        val r = numara.filter { it.isDigit() }
+        return when {
+            numara.trim().startsWith("+") && r.length >= 10 -> r
+            r.startsWith("00") && r.length > 11 -> r.drop(2)
+            r.length == 11 && r.startsWith("0") -> "9$r"
+            r.length == 10 && r.startsWith("5") -> "90$r"
+            r.length == 12 && r.startsWith("90") -> r
+            else -> null
+        }
+    }
+
+    private fun googleIle(c: Context, i: Intent): Intent =
+        if (yuklu(c, GOOGLE_KISILER) && i.setPackage(GOOGLE_KISILER).resolveActivity(c.packageManager) != null) i else i.setPackage(null)
+
+    /** Rehberdeki kişiyi düzenleme ekranı. */
+    fun duzenle(c: Context, kisiId: Long) {
+        val i = Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, kisiId))
+            .putExtra("finishActivityOnSaveCompleted", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { c.startActivity(googleIle(c, i)) }
+    }
+
+    /** Yeni kişi (numara dolu gelir); Google Kişiler hangi hesaba kaydedileceğini sorar. */
+    fun yeni(c: Context, numara: String = "") {
+        val i = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
+            .apply { if (numara.isNotBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, numara) }
+            .putExtra("finishActivityOnSaveCompleted", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { c.startActivity(googleIle(c, i)) }
+    }
+
+    fun ac(c: Context, i: Intent?) { if (i != null) runCatching { c.startActivity(i) } }
+}
