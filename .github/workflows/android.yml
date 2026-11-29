@@ -1,0 +1,79 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: APK türü
+        type: choice
+        options:
+          - debug
+          - release
+        default: debug
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APK_VARIANT: ${{ inputs.variant || 'debug' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: JDK ve Android SDK
+        run: |
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_17_X64" >> "$GITHUB_PATH"
+          JAVA_HOME="$JAVA_HOME_17_X64" sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Hat APK'sını derle
+        run: |
+          case "$APK_VARIANT" in
+            debug) ./gradlew --no-daemon :telefon:assembleDebug ;;
+            release)
+              if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+                echo '::error::İmzalı yayın APK’sı yalnızca main dalından üretilir.'
+                exit 1
+              fi
+              ./gradlew --no-daemon :telefon:assembleRelease ;;
+          esac
+
+      - name: Yayın APK'sını imzala
+        if: ${{ inputs.variant == 'release' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          : "${ANDROID_KEYSTORE_BASE64:?ANDROID_KEYSTORE_BASE64 eksik}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD eksik}"
+          : "${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS eksik}"
+          : "${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD eksik}"
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/hat-keystore.XXXXXX")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out telefon/build/outputs/apk/release/telefon-release.apk \
+            telefon/build/outputs/apk/release/telefon-release-unsigned.apk
+
+      - name: APK imzasını doğrula
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+            "telefon/build/outputs/apk/$APK_VARIANT/telefon-$APK_VARIANT.apk"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hat-${{ env.APK_VARIANT }}
+          path: telefon/build/outputs/apk/${{ env.APK_VARIANT }}/telefon-${{ env.APK_VARIANT }}.apk
+          if-no-files-found: error
