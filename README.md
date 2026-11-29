@@ -4,6 +4,10 @@ Hat, cihazın kendi SIM aramalarını Android Telecom üzerinden yöneten bir va
 
 Aktif uygulama `telefon/` dizinindeki `:telefon` modülüdür (`com.erkan.hat.telefon`). Telefonlar arası hat köprüsü iptal edildi. `app/` ve `samsung/` dizinleri eski deneme kodunu içerir ve Gradle projesine dahil edilmez.
 
+## Geliştirme planı
+
+İş sırası, kabul ölçütleri ve cihaz testleri [Hat Android Geliştirme Planı](docs/GELISTIRME-PLANI.md) dosyasında yer alır.
+
 ## Derleme
 
 ```sh
