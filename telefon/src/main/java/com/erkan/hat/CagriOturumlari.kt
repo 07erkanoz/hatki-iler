@@ -6,7 +6,7 @@ internal enum class CagriEylemi { CEVAPLA, REDDET, KAPAT }
 
 /** Telecom geri çağrıları ve arayüz eylemleri bu oturumlara ana iş parçacığından erişir. */
 internal class CagriOturumlari<T : Any>(private val hal: (T) -> AramaHali) {
-    private class Oturum<T>(val kimlik: String, val cagri: T, var islemde: AramaHali? = null)
+    private class Oturum<T>(val kimlik: String, val cagri: T, var islemde: CagriEylemi? = null)
 
     private val oturumlar = LinkedHashMap<String, Oturum<T>>()
     val cagrilar: List<T> get() = oturumlar.values.map { it.cagri }
@@ -31,12 +31,14 @@ internal class CagriOturumlari<T : Any>(private val hal: (T) -> AramaHali) {
             CagriEylemi.CEVAPLA, CagriEylemi.REDDET -> durum == AramaHali.CALIYOR
             CagriEylemi.KAPAT -> durum == AramaHali.ARANIYOR || durum == AramaHali.GORUSMEDE
         }
-        if (!uygun || oturum.islemde == durum) return false
-        oturum.islemde = durum
+        if (!uygun || oturum.islemde == CagriEylemi.KAPAT ||
+            (durum == AramaHali.CALIYOR && oturum.islemde != null)) return false
+        val onceki = oturum.islemde
+        oturum.islemde = eylem
         try {
             islem(oturum.cagri)
         } catch (hata: RuntimeException) {
-            oturum.islemde = null
+            oturum.islemde = onceki
             throw hata
         }
         return true

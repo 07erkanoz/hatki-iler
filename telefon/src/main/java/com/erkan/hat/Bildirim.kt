@@ -68,8 +68,8 @@ object Bildirim {
             NotificationManager.IMPORTANCE_HIGH))
     }
 
-    private fun ekran(c: Context, kimlik: String, eylem: String?, istek: Int): PendingIntent =
-        PendingIntent.getActivity(c, istek, GelenActivity.niyet(c, kimlik, eylem), PendingIntent.FLAG_IMMUTABLE)
+    private fun ekran(c: Context, kimlik: String, eylem: String?, istek: Int, gorusme: Boolean = false): PendingIntent =
+        PendingIntent.getActivity(c, istek, GelenActivity.niyet(c, kimlik, eylem, gorusme = gorusme), PendingIntent.FLAG_IMMUTABLE)
 
     private fun cagriYayini(c: Context, kimlik: String, eylem: String): PendingIntent =
         PendingIntent.getBroadcast(c, 0, Intent(c, BildirimAlici::class.java).setAction(eylem)
@@ -149,8 +149,8 @@ object Bildirim {
             .setSmallIcon(R.drawable.ic_bildirim_gorusme)
             .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara, bilgi), cagriYayini(c, kimlik, EYLEM_KAPAT))
                 .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
-            .setContentIntent(ekran(c, kimlik, null, 14))
-            .apply { if (tamEkran) setFullScreenIntent(ekran(c, kimlik, null, 17), false) }
+            .setContentIntent(ekran(c, kimlik, null, 14, gorusme = true))
+            .apply { if (tamEkran) setFullScreenIntent(ekran(c, kimlik, null, 17, gorusme = true), false) }
             .apply { if (baslangic > 0) setUsesChronometer(true).setWhen(baslangic) else setShowWhen(false) }
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

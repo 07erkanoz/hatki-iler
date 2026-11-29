@@ -74,7 +74,9 @@ class HatServisi : InCallService() {
     }
 
     override fun onBringToForeground(showDialpad: Boolean) {
-        Telefon.arama.value.kimlik?.let { ac(it, showDialpad) }
+        val gorusme = Telefon.gorusme.value
+        val arama = gorusme ?: Telefon.arama.value
+        arama.kimlik?.let { ac(it, showDialpad, gorusme = gorusme != null) }
     }
 
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
@@ -197,6 +199,6 @@ class HatServisi : InCallService() {
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }
     }
 
-    private fun ac(kimlik: String, tuslar: Boolean = false): Boolean =
-        runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar)) }.isSuccess
+    private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean =
+        runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)) }.isSuccess
 }

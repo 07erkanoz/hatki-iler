@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.erkan.hat.ui.AramaKatmani
 import kotlinx.coroutines.flow.combine
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 class GelenActivity : ComponentActivity() {
     private var yakinlik: PowerManager.WakeLock? = null
     private val tusIstegi = mutableIntStateOf(0)
+    private val seciliGorusme = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
@@ -43,21 +45,23 @@ class GelenActivity : ComponentActivity() {
                 } }
         }
         setContent {
-            AramaKatmani(tusIstegi.intValue, tusIstegiTamamlandi = { tusIstegi.intValue = 0 }, bos = { if (it) finish() })
+            AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
+                tusIstegiTamamlandi = { tusIstegi.intValue = 0 }, bos = { if (it) finish() })
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        isle(intent, true)
+        if (isle(intent, true)) setIntent(intent)
     }
 
     private fun isle(i: Intent, yeni: Boolean): Boolean {
         val kimlik = i.cagriKimligi()
-        if (!yeni) return Telefon.arama.value.kimlik != null
-        if (Telefon.cagri(kimlik) == null) return false
-        if (i.action == Bildirim.EYLEM_CEVAPLA) Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA)
-        if (i.getBooleanExtra(EK_TUSLAR, false)) tusIstegi.intValue++
+        if (yeni && Telefon.cagri(kimlik) == null) return false
+        if (Telefon.arama.value.kimlik == null) return false
+        seciliGorusme.value = kimlik.takeIf { i.getBooleanExtra(EK_GORUSME, false) }
+        if (yeni && i.action == Bildirim.EYLEM_CEVAPLA) Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA)
+        if (yeni && i.getBooleanExtra(EK_TUSLAR, false)) tusIstegi.intValue++
         return true
     }
 
@@ -68,10 +72,14 @@ class GelenActivity : ComponentActivity() {
 
     companion object {
         private const val EK_TUSLAR = "gorusme_tuslari"
+        private const val EK_GORUSME = "gorusmeye_don"
 
-        internal fun niyet(c: Context, kimlik: String, eylem: String? = null, tuslar: Boolean = false) =
+        internal fun niyet(
+            c: Context, kimlik: String, eylem: String? = null, tuslar: Boolean = false, gorusme: Boolean = false,
+        ) =
             Intent(c, GelenActivity::class.java).setAction(eylem).setData(cagriUri(kimlik))
                 .putExtra(EK_TUSLAR, tuslar)
+                .putExtra(EK_GORUSME, gorusme)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }
 }

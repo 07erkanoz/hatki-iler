@@ -313,6 +313,6 @@ private fun GorusmeyeDon(arama: Arama) {
         else stringResource(R.string.gorusmeye_don)
     Text(baslik, style = yazi(15.sp, 700, Renk.NaneKoyu),
         modifier = Modifier.fillMaxWidth().background(Renk.Nane).clickable(role = Role.Button) {
-            if (Telefon.cagri(kimlik) != null) ctx.startActivity(GelenActivity.niyet(ctx, kimlik))
+            if (Telefon.cagri(kimlik) != null) ctx.startActivity(GelenActivity.niyet(ctx, kimlik, gorusme = true))
         }.padding(horizontal = 20.dp, vertical = 14.dp))
 }

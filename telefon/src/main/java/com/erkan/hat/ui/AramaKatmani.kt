@@ -25,9 +25,11 @@ import kotlinx.coroutines.delay
 
 /** GelenActivity'nin tek çağrı katmanı. Geçişte çıkan ekran kendi çağrı kimliğini korur. */
 @Composable
-internal fun AramaKatmani(tusIstegi: Int, tusIstegiTamamlandi: () -> Unit, bos: (Boolean) -> Unit) {
+internal fun AramaKatmani(seciliGorusme: String?, tusIstegi: Int, tusIstegiTamamlandi: () -> Unit, bos: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    val arama by Telefon.arama.collectAsStateWithLifecycle()
+    val asilArama by Telefon.arama.collectAsStateWithLifecycle()
+    val gorusme by Telefon.gorusme.collectAsStateWithLifecycle()
+    val arama = gorusme?.takeIf { it.kimlik == seciliGorusme } ?: asilArama
     val rehber by Telefon.rehber.collectAsStateWithLifecycle()
     val gecmis by Telefon.gecmis.collectAsStateWithLifecycle()
     val sessiz by Telefon.sessiz.collectAsStateWithLifecycle()

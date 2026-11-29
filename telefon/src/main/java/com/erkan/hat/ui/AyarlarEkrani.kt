@@ -26,10 +26,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
@@ -52,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -305,7 +309,7 @@ private fun Secim(baslik: String, secenekler: List<Int>, secili: Int, sec: (Int)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(baslik, style = yazi(13.sp, 700, Renk.Soluk))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey)
+            Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey)
                 .border(1.dp, Renk.Cizgi2, RoundedCornerShape(14.dp)).padding(3.dp)
         ) {
             secenekler.forEachIndexed { i, r ->
@@ -313,10 +317,11 @@ private fun Secim(baslik: String, secenekler: List<Int>, secili: Int, sec: (Int)
                 val ad = stringResource(r)
                 val zemin by animateColorAsState(if (on) Renk.Nane else Color.Transparent, label = "sz")
                 Box(
-                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(zemin)
-                        .basinca(0.96f, { sec(i) }, ad),
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(11.dp)).background(zemin)
+                        .selectable(selected = on, role = Role.RadioButton, onClick = { sec(i) })
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
-                ) { Text(ad, style = yazi(13.sp, 800, if (on) Renk.NaneKoyu else Renk.Metin2), maxLines = 1) }
+                ) { Text(ad, style = yazi(13.sp, 800, if (on) Renk.NaneKoyu else Renk.Metin2), textAlign = TextAlign.Center) }
             }
         }
     }

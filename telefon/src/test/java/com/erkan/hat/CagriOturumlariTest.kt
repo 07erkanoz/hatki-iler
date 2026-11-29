@@ -63,4 +63,15 @@ class CagriOturumlariTest {
         assertFalse(gelenEkraniDogrudanAc(etkilesimli = true, tamEkranTercihi = false, tamEkranIzni = true))
         assertTrue(gelenEkraniDogrudanAc(etkilesimli = true, tamEkranTercihi = true, tamEkranIzni = true))
     }
+
+    @Test
+    fun kapatmaBeklenirkenCagriBaglansaBileKapatmaTekrarlanmaz() {
+        val oturumlar = CagriOturumlari<Cagri> { it.hal }
+        val giden = Cagri(AramaHali.ARANIYOR)
+        oturumlar.ekle(giden)
+        val kimlik = oturumlar.kimlik(giden)
+        assertTrue(oturumlar.uygula(kimlik, CagriEylemi.KAPAT) {})
+        giden.hal = AramaHali.GORUSMEDE
+        assertFalse(oturumlar.uygula(kimlik, CagriEylemi.KAPAT) { error("Kapatma zaten gönderildi") })
+    }
 }
