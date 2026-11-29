@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -204,95 +205,96 @@ private fun Uygulama() {
         }
     }
 
+    val icerik: @Composable BoxScope.() -> Unit = {
+        // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
+        CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+          HorizontalPager(sayfa, Modifier.fillMaxSize().then(
+              if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+          ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
+            when (Sayfalar[i]) {
+                Sekme.FAVORILER -> {
+                    val favoriler = remember(rehber, gecmis, favoriSurum) {
+                        Telefon.favoriler().map { n ->
+                            Favori(adBul(n), n, gecmis.firstOrNull { ayniNumara(it.numara, n) })
+                        }
+                    }
+                    FavorilerEkrani(favoriler, gecmis, ::adBul, kisiAc = { kisi = it }, ara = ara,
+                        cikar = { Telefon.favoriDegistir(it); favoriSurum++ },
+                        tasi = { n, yon -> Telefon.favoriTasi(n, yon); favoriSurum++ },
+                        tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
+                }
+                Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
+                    sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
+                    ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, rehberAc = { rehberAcik = true })
+                Sekme.MESAJLAR -> MesajlarEkrani(konusmalar, smsIzni,
+                    izinIste = { smsIste.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.SEND_SMS)) },
+                    ac = { sohbet = it })
+                else -> {}
+            }
+          }
+        }
+
+        // Ayarlar kaydırmayla gelmez: çubuktan açılır, geri ya da başka sekmeyle kapanır.
+        AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
+            exit = fadeOut(tween(180))) {
+            CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                    AyarlarEkrani(BuildConfig.VERSION_NAME) { onizleme = it }
+                }
+            }
+        }
+
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)) {
+            GezinmeCubugu(sekme, konusmalar.sumOf { it.okunmamis }, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) })
+            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.TopCenter).offset(y = (-22).dp))
+        }
+
+        AnimatedVisibility(rehberAcik && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
+            CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+                RehberEkrani(rehber, geri = { rehberAcik = false }, kisiAc = { kisi = it }, ara = ara)
+            }
+        }
+
+        AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
+            TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
+                ara = { tuslariKapat(); ara(it) },
+                rehberAc = { rehberAcik = true; aramaEkle = false })
+        }
+
+        AnimatedVisibility(kisi != null && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
+            val n = kisi ?: return@AnimatedVisibility
+            val k = numaraAnahtari(n)
+            @Suppress("UNUSED_EXPRESSION") favoriSurum
+            CompositionLocalProvider(LocalAcilis provides remember(n) { SystemClock.uptimeMillis() }) {
+            KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) }, Telefon.favoriMi(n),
+                geri = { kisi = null }, ara = { ara(n) }, mesaj = { sohbet = n },
+                favoriDegistir = { Telefon.favoriDegistir(n); favoriSurum++ })
+            }
+        }
+
+        AnimatedVisibility(sohbet != null && !aramaEkle, enter = slideInHorizontally(tween(320)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(240)) { it } + fadeOut()) {
+            val n = sohbet ?: return@AnimatedVisibility
+            com.erkan.hat.ui.KonusmaEkrani(n, mesajlar, geri = { sohbet = null }, ara = { ara(n) })
+        }
+
+        // Ayarlar'daki önizleme: seçilen görünümle örnek bir arama; düğmeler yalnızca önizlemeyi kapatır.
+        AnimatedVisibility(onizleme != 0 && !aramaEkle, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
+            val ornek = stringResource(R.string.ornek_kisi)
+            if (onizleme == 1) GelenEkrani(ad = ornek, numara = "05550000000", kacinciArama = 1, sessiz = false,
+                sessizDegistir = {}, mesaj = null, hatirlat = {}, cevapla = {}, reddet = {},
+                gorusmeyeGec = { onizleme = 2 }, kapandi = { onizleme = 0 })
+            else GorusmeEkrani(ad = ornek, numara = "05550000000", baglandi = true, baglanma = remember { System.currentTimeMillis() },
+                sessiz = false, hoparlor = false, sessizDegistir = {}, hoparlorDegistir = {}, tusGonder = {}, bitir = { onizleme = 0 })
+        }
+    }
     Column(Modifier.fillMaxSize().background(Renk.Zemin).then(
         if (devamEden != null) Modifier.statusBarsPadding() else Modifier
     )) {
         if (devamEden != null) GorusmeyeDon(devamEden)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
-            CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-              HorizontalPager(sayfa, Modifier.fillMaxSize().then(
-                  if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
-              ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
-                when (Sayfalar[i]) {
-                    Sekme.FAVORILER -> {
-                        val favoriler = remember(rehber, gecmis, favoriSurum) {
-                            Telefon.favoriler().map { n ->
-                                Favori(adBul(n), n, gecmis.firstOrNull { ayniNumara(it.numara, n) })
-                            }
-                        }
-                        FavorilerEkrani(favoriler, gecmis, ::adBul, kisiAc = { kisi = it }, ara = ara,
-                            cikar = { Telefon.favoriDegistir(it); favoriSurum++ },
-                            tasi = { n, yon -> Telefon.favoriTasi(n, yon); favoriSurum++ },
-                            tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
-                    }
-                    Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
-                        sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
-                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, rehberAc = { rehberAcik = true })
-                    Sekme.MESAJLAR -> MesajlarEkrani(konusmalar, smsIzni,
-                        izinIste = { smsIste.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.SEND_SMS)) },
-                        ac = { sohbet = it })
-                    else -> {}
-                }
-              }
-            }
-
-            // Ayarlar kaydırmayla gelmez: çubuktan açılır, geri ya da başka sekmeyle kapanır.
-            AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
-                exit = fadeOut(tween(180))) {
-                CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-                        AyarlarEkrani(BuildConfig.VERSION_NAME) { onizleme = it }
-                    }
-                }
-            }
-
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)) {
-                GezinmeCubugu(sekme, konusmalar.sumOf { it.okunmamis }, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) })
-                TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.TopCenter).offset(y = (-22).dp))
-            }
-
-            AnimatedVisibility(rehberAcik && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
-                exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
-                CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                    RehberEkrani(rehber, geri = { rehberAcik = false }, kisiAc = { kisi = it }, ara = ara)
-                }
-            }
-
-            AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
-                TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
-                    ara = { tuslariKapat(); ara(it) },
-                    rehberAc = { rehberAcik = true; aramaEkle = false })
-            }
-
-            AnimatedVisibility(kisi != null && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
-                exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
-                val n = kisi ?: return@AnimatedVisibility
-                val k = numaraAnahtari(n)
-                @Suppress("UNUSED_EXPRESSION") favoriSurum
-                CompositionLocalProvider(LocalAcilis provides remember(n) { SystemClock.uptimeMillis() }) {
-                KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) }, Telefon.favoriMi(n),
-                    geri = { kisi = null }, ara = { ara(n) }, mesaj = { sohbet = n },
-                    favoriDegistir = { Telefon.favoriDegistir(n); favoriSurum++ })
-                }
-            }
-
-            AnimatedVisibility(sohbet != null && !aramaEkle, enter = slideInHorizontally(tween(320)) { it } + fadeIn(),
-                exit = slideOutHorizontally(tween(240)) { it } + fadeOut()) {
-                val n = sohbet ?: return@AnimatedVisibility
-                com.erkan.hat.ui.KonusmaEkrani(n, mesajlar, geri = { sohbet = null }, ara = { ara(n) })
-            }
-
-            // Ayarlar'daki önizleme: seçilen görünümle örnek bir arama; düğmeler yalnızca önizlemeyi kapatır.
-            AnimatedVisibility(onizleme != 0 && !aramaEkle, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
-                val ornek = stringResource(R.string.ornek_kisi)
-                if (onizleme == 1) GelenEkrani(ad = ornek, numara = "05550000000", kacinciArama = 1, sessiz = false,
-                    sessizDegistir = {}, mesaj = null, hatirlat = {}, cevapla = {}, reddet = {},
-                    gorusmeyeGec = { onizleme = 2 }, kapandi = { onizleme = 0 })
-                else GorusmeEkrani(ad = ornek, numara = "05550000000", baglandi = true, baglanma = remember { System.currentTimeMillis() },
-                    sessiz = false, hoparlor = false, sessizDegistir = {}, hoparlorDegistir = {}, tusGonder = {}, bitir = { onizleme = 0 })
-            }
-        }
+        Box(Modifier.weight(1f).fillMaxWidth(), content = icerik)
     }
 }
 
