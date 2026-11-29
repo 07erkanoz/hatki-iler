@@ -88,7 +88,7 @@ fun GorusmeEkrani(
     val sonsuz = rememberInfiniteTransition(label = "gorusme")
     val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "n")
     // Görüşme sürerken avatar ve ışıma yavaşça nefes alır; mikrofon kapalıyken durgunlaşır.
-    val seviye = if (!baglandi) 0f else (if (sessiz) 0.06f else 0.18f) * (1f + sin(nefes * 2 * PI.toFloat()))
+    fun seviye() = if (!baglandi) 0f else (if (sessiz) 0.06f else 0.18f) * (1f + sin(nefes * 2 * PI.toFloat()))
 
     // Son 48 değer; dalga sağdan akar.
     val dalga = remember { mutableStateListOf<Float>().apply { repeat(48) { add(0f) } } }
@@ -104,6 +104,7 @@ fun GorusmeEkrani(
 
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         if (isik != null) Canvas(Modifier.fillMaxWidth().height(520.dp)) {
+            val seviye = seviye()
             val c = Offset(size.width / 2, 250.dp.toPx())
             val r = 230.dp.toPx() * (1f + 0.25f * seviye)
             drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.22f + 0.2f * seviye), Color.Transparent), c, r), r, c)
@@ -128,10 +129,10 @@ fun GorusmeEkrani(
                 Box(contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(avatar + 48.dp)) {
                         val a = 0.5f * (1f - nefes)
-                        drawCircle((isik ?: renk).copy(alpha = a * (0.4f + seviye)), radius = size.minDimension / 2 * (0.8f + 0.2f * nefes),
+                        drawCircle((isik ?: renk).copy(alpha = a * (0.4f + seviye())), radius = size.minDimension / 2 * (0.8f + 0.2f * nefes),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                     }
-                    Box(Modifier.size(avatar).graphicsLayer { val s = 1f + 0.05f * seviye; scaleX = s; scaleY = s }
+                    Box(Modifier.size(avatar).graphicsLayer { val s = 1f + 0.05f * seviye(); scaleX = s; scaleY = s }
                         .shadow(30.dp, CircleShape, ambientColor = isik ?: renk, spotColor = isik ?: renk).clip(CircleShape)) {
                         Avatar(ad, avatar, yaziBoyutu = (avatar.value * 0.31f).sp, yaziRengi = Color(0xFF0A1A24), kalinlik = 900, numara = numara)
                     }

@@ -50,6 +50,10 @@ jobs:
               ./gradlew --no-daemon :telefon:assembleRelease ;;
           esac
 
+      - name: Hat birim testlerini çalıştır
+        if: ${{ env.APK_VARIANT == 'debug' }}
+        run: ./gradlew --no-daemon :telefon:testDebugUnitTest
+
       - name: Yayın APK'sını imzala
         if: ${{ inputs.variant == 'release' }}
         env:

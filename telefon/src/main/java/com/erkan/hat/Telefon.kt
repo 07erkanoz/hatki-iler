@@ -52,8 +52,11 @@ object Telefon {
     fun baslat(c: Context) {
         val a = c.applicationContext
         ctx = a
-        _rehber.value = Tercih.rehberOku()
-        _gecmis.value = Tercih.gecmisOku()
+        // Önbelleği ve sağlayıcı sorgularını aynı işçi sırayla çalıştırır.
+        isci.execute {
+            if (izin(Manifest.permission.READ_CONTACTS)) _rehber.value = Tercih.rehberOku()
+            if (izin(Manifest.permission.READ_CALL_LOG)) _gecmis.value = Tercih.gecmisOku()
+        }
         val gozcu = object : ContentObserver(ana) {
             override fun onChange(selfChange: Boolean) { yenile() }
         }
@@ -223,7 +226,7 @@ object Telefon {
         }
     }
 
-    private fun asil(): Call? = synchronized(cagrilar) {
+    internal fun asil(): Call? = synchronized(cagrilar) {
         cagrilar.firstOrNull { it.details.state == Call.STATE_RINGING }
             ?: cagrilar.firstOrNull { it.details.state == Call.STATE_ACTIVE }
             ?: cagrilar.firstOrNull { it.details.state != Call.STATE_DISCONNECTED }

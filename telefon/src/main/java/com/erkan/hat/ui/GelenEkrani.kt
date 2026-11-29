@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -121,14 +123,18 @@ fun GelenEkrani(
     val sonsuz = rememberInfiniteTransition(label = "gelen")
     val flas by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "flas")
 
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+    Box(Modifier.fillMaxSize().background(Renk.Zemin).then(
+        if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+    )) {
         // Zil vuruşunda kısa renk parlaması ve sürükleme yönünün rengi.
-        val parlama = when {
-            flas < 0.08f -> flas / 0.08f * 0.14f
-            flas < 0.20f -> (0.20f - flas) / 0.12f * 0.14f
-            else -> 0f
-        }
-        Box(Modifier.fillMaxSize().background(renk.copy(alpha = parlama)))
+        Box(Modifier.fillMaxSize().drawBehind {
+            val parlama = when {
+                flas < 0.08f -> flas / 0.08f * 0.14f
+                flas < 0.20f -> (0.20f - flas) / 0.12f * 0.14f
+                else -> 0f
+            }
+            drawRect(renk.copy(alpha = parlama))
+        })
         Box(Modifier.fillMaxSize().background(yon.copy(alpha = 0.16f * k)))
 
         val arka = Gorunum.gelenArka

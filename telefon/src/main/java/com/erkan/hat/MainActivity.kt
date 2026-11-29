@@ -62,6 +62,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.preferredFrameRate
 import com.erkan.hat.ui.izinEksik
 
 class MainActivity : ComponentActivity() {
@@ -135,6 +137,8 @@ private fun Uygulama() {
     var hazir by remember { mutableStateOf(true) }
     var onizleme by remember { mutableIntStateOf(0) }
     var ilkNumara by remember { mutableStateOf("") }
+    var sadeceCevapsiz by rememberSaveable { mutableStateOf(false) }
+    var gecmisSorgusu by rememberSaveable { mutableStateOf("") }
     LifecycleResumeEffect(Unit) {
         eksik = izinEksik(ctx); hazir = varsayilanMi(ctx); smsIzni = Mesajlar.izinVar(); Telefon.yenile(); Mesajlar.yenile()
         onPauseOrDispose { }
@@ -147,7 +151,17 @@ private fun Uygulama() {
     }
     val aramalarIstegi = MainActivity.acilacakAramalar.value
     LaunchedEffect(aramalarIstegi) {
-        if (aramalarIstegi) { sohbet = null; kisi = null; sekmeyeGit(Sekme.ARAMALAR); MainActivity.acilacakAramalar.value = false }
+        if (aramalarIstegi) {
+            sohbet = null
+            kisi = null
+            tuslar = false
+            rehberAcik = false
+            onizleme = 0
+            sadeceCevapsiz = true
+            gecmisSorgusu = ""
+            sekmeyeGit(Sekme.ARAMALAR)
+            MainActivity.acilacakAramalar.value = false
+        }
     }
 
     fun adBul(n: String) = Telefon.kisiAdi(n) ?: gecmis.firstOrNull { numaraAnahtari(it.numara) == numaraAnahtari(n) && it.ad.isNotBlank() }?.ad
@@ -164,20 +178,23 @@ private fun Uygulama() {
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-          HorizontalPager(sayfa, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
+          HorizontalPager(sayfa, Modifier.fillMaxSize().then(
+              if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+          ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
             when (Sayfalar[i]) {
                 Sekme.FAVORILER -> {
-                    @Suppress("UNUSED_EXPRESSION") favoriSurum
-                    val favoriler = Telefon.favoriler().map { n ->
-                        val k = numaraAnahtari(n)
-                        Favori(adBul(n), n, gecmis.firstOrNull { ayniNumara(it.numara, n) })
+                    val favoriler = remember(rehber, gecmis, favoriSurum) {
+                        Telefon.favoriler().map { n ->
+                            Favori(adBul(n), n, gecmis.firstOrNull { ayniNumara(it.numara, n) })
+                        }
                     }
                     FavorilerEkrani(favoriler, gecmis, ::adBul, kisiAc = { kisi = it }, ara = ara,
                         cikar = { Telefon.favoriDegistir(it); favoriSurum++ },
                         tasi = { n, yon -> Telefon.favoriTasi(n, yon); favoriSurum++ },
                         tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
                 }
-                Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik, kisiAc = { kisi = it },
+                Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
+                    sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
                     ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, rehberAc = { rehberAcik = true })
                 Sekme.MESAJLAR -> MesajlarEkrani(konusmalar, smsIzni,
                     izinIste = { smsIste.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.SEND_SMS)) },

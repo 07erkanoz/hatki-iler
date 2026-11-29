@@ -27,9 +27,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,19 +124,19 @@ fun TurSimgesi(t: KayitTuru, boyut: androidx.compose.ui.unit.Dp = 14.dp) = when 
 @Composable
 fun AramalarEkrani(
     gecmis: List<Kayit>, rehber: List<com.erkan.hat.Kisi>, hazir: Boolean, eksikIzin: Boolean,
+    sadeceCevapsiz: Boolean, filtreDegistir: (Boolean) -> Unit, arama: String, aramaDegistir: (String) -> Unit,
     kisiAc: (String) -> Unit, ayarlarAc: () -> Unit, rehberAc: () -> Unit,
 ) {
-    var suzgec by rememberSaveable { mutableStateOf(0) } // 0 tümü, 1 cevapsız
-    var arama by rememberSaveable { mutableStateOf("") }
+    val liste = rememberLazyListState()
     val cevapsizSayi = remember(gecmis) {
         val bugun = LocalDate.now()
         gecmis.count { it.tur == KayitTuru.CEVAPSIZ &&
             Instant.ofEpochMilli(it.zaman).atZone(ZoneId.systemDefault()).toLocalDate() == bugun }
     }
-    val suzulmus = remember(gecmis, suzgec, arama) {
+    val suzulmus = remember(gecmis, rehber, sadeceCevapsiz, arama) {
         val q = com.erkan.hat.sade(arama.trim())
         // Art arda aynı numaradan aynı türde aramalar tek satır: "Cevapsız (2)".
-        val l = gecmis.filter { (suzgec == 0 || it.tur == KayitTuru.CEVAPSIZ) &&
+        val l = gecmis.filter { (!sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ) &&
             (q.isEmpty() || com.erkan.hat.sade(it.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(it.numara).orEmpty() }).contains(q) ||
                 (q.any(Char::isDigit) && it.numara.filter(Char::isDigit).contains(q.filter(Char::isDigit)))) }
         val birlesik = ArrayList<Pair<Kayit, Int>>()
@@ -149,10 +150,12 @@ fun AramalarEkrani(
         }
         birlesik
     }
-    val gruplar = suzulmus.groupBy { Instant.ofEpochMilli(it.first.zaman).atZone(ZoneId.systemDefault()).toLocalDate() }
+    val gruplar = remember(suzulmus) { suzulmus.groupBy { gun(it.first.zaman) } }
 
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin), contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin).then(
+        if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+    ), state = liste, contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {
         item {
             Row(
                 Modifier.statusBarsPadding().padding(top = 18.dp, start = 22.dp, end = 22.dp).fillMaxWidth().yuksel(),
@@ -166,7 +169,7 @@ fun AramalarEkrani(
         }
         if (eksikIzin) item { Spacer(Modifier.height(16.dp)); EksikIzinSeridi(ayarlarAc) }
         item {
-            AramaKutusu(arama, { arama = it }, Modifier.padding(top = 20.dp, start = 22.dp, end = 22.dp).yuksel(50))
+            AramaKutusu(arama, aramaDegistir, Modifier.padding(top = 20.dp, start = 22.dp, end = 22.dp).yuksel(50))
         }
         // Yazınca rehberdeki kişiler de çıkar (en fazla 6).
         val q = com.erkan.hat.sade(arama.trim())
@@ -200,9 +203,9 @@ fun AramalarEkrani(
                     Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Yuzey)
                         .border(1.dp, Renk.Cizgi2, RoundedCornerShape(12.dp)).padding(3.dp)
                 ) {
-                    Segment(stringResource(R.string.tumu), suzgec == 0, Renk.Basili, Renk.Metin) { suzgec = 0 }
+                    Segment(stringResource(R.string.tumu), !sadeceCevapsiz, Renk.Basili, Renk.Metin) { filtreDegistir(false) }
                     Segment(stringResource(R.string.cevapsiz) + if (cevapsizSayi > 0) " · $cevapsizSayi" else "",
-                        suzgec == 1, Color(0xFF3A1416), Renk.KirmiziAcik) { suzgec = 1 }
+                        sadeceCevapsiz, Color(0xFF3A1416), Renk.KirmiziAcik) { filtreDegistir(true) }
                 }
             }
         }

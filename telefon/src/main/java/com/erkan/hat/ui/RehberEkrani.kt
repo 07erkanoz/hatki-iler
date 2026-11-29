@@ -32,6 +32,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.FrameRateCategory
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +88,9 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
     val kapsam = rememberCoroutineScope()
 
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-        LazyColumn(state = liste, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp)) {
+        LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
+            if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+        ), contentPadding = PaddingValues(bottom = 110.dp)) {
             item {
                 Column(Modifier.statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 22.dp)) {
                     Row(Modifier.padding(top = 30.dp, start = 6.dp), verticalAlignment = Alignment.Bottom,

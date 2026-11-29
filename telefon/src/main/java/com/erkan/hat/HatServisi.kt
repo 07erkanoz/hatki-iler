@@ -1,18 +1,35 @@
 package com.erkan.hat
 
 import android.content.Intent
+import android.telecom.TelecomManager
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import android.telecom.PhoneAccountHandle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Telecom'un arama arayüzü hizmeti: Hat varsayılan telefon uygulaması olunca her arama buraya gelir.
  * Aramayı [Telefon]'a bildirir, arama bildirimini (tam ekran) gösterir ve arama ekranını açar.
  */
 class HatServisi : InCallService() {
+    private val bildirimKapsami = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var kisiIsi: Job? = null
+    private var bildirimKisiAnahtari: Triple<Call, String, PhoneAccountHandle?>? = null
+    private var bildirimKisisi = BildirimKisisi()
+    private var bildirilenCalanCagri: Call? = null
+
     private val geri = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) { Telefon.degisti(); bildir() }
-        override fun onDetailsChanged(call: Call, details: Call.Details) { Telefon.degisti() }
+        override fun onDetailsChanged(call: Call, details: Call.Details) {
+            Telefon.degisti()
+            if (bildirimKisiAnahtari != bildirimKisiAnahtari()) bildir()
+        }
     }
 
     override fun onCreate() {
@@ -21,11 +38,24 @@ class HatServisi : InCallService() {
     }
 
     override fun onDestroy() {
+        bildirimKapsami.cancel()
         if (Telefon.servis === this) Telefon.servis = null
         sensor?.let { getSystemService(android.hardware.SensorManager::class.java).unregisterListener(it) }
         ana.removeCallbacks(uygula)
         Bildirim.aramaKaldir(this)
         super.onDestroy()
+    }
+
+    private fun bildirimKisiAnahtari(): Triple<Call, String, PhoneAccountHandle?>? {
+        val cagri = Telefon.asil() ?: return null
+        val ayrinti = cagri.details
+        val numara = if (ayrinti.handlePresentation == TelecomManager.PRESENTATION_ALLOWED) {
+            ayrinti.handle?.schemeSpecificPart.orEmpty()
+        } else ""
+        val gosterilecekNumara = numara.ifBlank {
+            if (ayrinti.callDirection == Call.Details.DIRECTION_OUTGOING) Telefon.sonAranan else ""
+        }
+        return Triple(cagri, gosterilecekNumara, ayrinti.accountHandle)
     }
 
     override fun onCallAdded(call: Call) {
@@ -106,6 +136,24 @@ class HatServisi : InCallService() {
      */
     private fun bildir() {
         val a = Telefon.arama.value
+        val anahtar = if (a.hal == AramaHali.BOSTA) null else bildirimKisiAnahtari()
+        if (anahtar != bildirimKisiAnahtari) {
+            bildirimKisiAnahtari = anahtar
+            bildirimKisisi = BildirimKisisi()
+            kisiIsi?.cancel()
+            kisiIsi = anahtar?.let { (_, numara, hesap) ->
+                bildirimKapsami.launch {
+                    val kisi = Bildirim.kisiYukle(this@HatServisi, numara, hesap)
+                    if (kisi != bildirimKisisi) {
+                        bildirimKisisi = kisi
+                        bildir()
+                    }
+                }
+            }
+        }
+        val numara = anahtar?.second.orEmpty()
+        val calanCagri = anahtar?.first?.takeIf { a.hal == AramaHali.CALIYOR }
+        val gelenGuncellemesi = calanCagri != null && calanCagri === bildirilenCalanCagri
         runCatching { yakinlikGuncelle() }
         runCatching {
             when (a.hal) {
@@ -113,19 +161,19 @@ class HatServisi : InCallService() {
                     if (onPlanda) { stopForeground(STOP_FOREGROUND_REMOVE); onPlanda = false }
                     Bildirim.aramaKaldir(this)
                 }
-                AramaHali.CALIYOR -> Bildirim.gelen(this, a.numara, gelenSessiz)
+                AramaHali.CALIYOR -> Bildirim.gelen(this, numara, gelenSessiz, bildirimKisisi, gelenGuncellemesi)
                 else -> {
-                    val numara = a.numara.ifBlank { Telefon.sonAranan }
                     runCatching {
-                        startForeground(Bildirim.NO_ARAMA, Bildirim.gorusme(this, numara, Telefon.baglanma.value),
+                        startForeground(Bildirim.NO_ARAMA, Bildirim.gorusme(this, numara, Telefon.baglanma.value, bildirimKisisi),
                             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
                         onPlanda = true
                     }.onFailure {
                         android.util.Log.w("Hat", "ön plan kurulamadı", it)
-                        Bildirim.goster(this, Bildirim.gorusme(this, numara, Telefon.baglanma.value, tamEkran = true))
+                        Bildirim.goster(this, Bildirim.gorusme(this, numara, Telefon.baglanma.value, bildirimKisisi, tamEkran = true))
                     }
                 }
             }
+            bildirilenCalanCagri = calanCagri
         }.onFailure { android.util.Log.w("Hat", "bildirim gösterilemedi", it) }
     }
 

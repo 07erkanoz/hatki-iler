@@ -8,6 +8,21 @@ import android.app.Person
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.provider.ContactsContract.PhoneLookup
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import com.erkan.hat.ui.Renk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal data class BildirimKisisi(val ad: String? = null, val foto: Icon? = null, val hat: String? = null)
 
 /** Arama bildirimleri. Zili Telecom çalar; bildirim kanalları sessizdir. */
 object Bildirim {
@@ -39,7 +54,6 @@ object Bildirim {
             NotificationManager.IMPORTANCE_HIGH).apply {
             description = c.getString(R.string.kanal_gelen_aciklama)
             setSound(null, null); enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         nm.createNotificationChannel(NotificationChannel(KANAL_GORUSME, c.getString(R.string.kanal_gorusme),
             NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
@@ -70,67 +84,137 @@ object Bildirim {
         PendingIntent.getBroadcast(c, istek, Intent(c, BildirimAlici::class.java).setAction(eylem)
             .putExtra(EK_NUMARA, numara), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    private fun kisi(c: Context, numara: String): Person {
-        val ad = Telefon.kisiAdi(numara) ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
-        return Person.Builder().setName(ad).setImportant(true).build()
+    internal suspend fun kisiYukle(c: Context, numara: String, hesap: PhoneAccountHandle? = null): BildirimKisisi =
+        withContext(Dispatchers.IO) {
+            val hat = hesap?.let {
+                runCatching { c.getSystemService(TelecomManager::class.java).getPhoneAccount(it)?.label?.toString() }
+                    .getOrNull()?.takeIf(String::isNotBlank)
+            }
+            if (numara.isBlank()) return@withContext BildirimKisisi(hat = hat)
+            val uri = PhoneLookup.CONTENT_FILTER_URI.buildUpon().appendPath(numara).build()
+            val eslesme = runCatching {
+                c.contentResolver.query(uri, arrayOf(PhoneLookup.DISPLAY_NAME, PhoneLookup.PHOTO_THUMBNAIL_URI),
+                    null, null, null)?.use { k ->
+                    if (k.moveToFirst()) k.getString(0) to k.getString(1) else null
+                }
+            }.getOrNull()
+            val foto = eslesme?.second?.let {
+                runCatching {
+                    c.contentResolver.openInputStream(Uri.parse(it))?.use { akis ->
+                        BitmapFactory.decodeStream(akis)?.let(Icon::createWithBitmap)
+                    }
+                }.getOrNull()
+            }
+            BildirimKisisi(eslesme?.first?.takeIf(String::isNotBlank), foto, hat)
+        }
+
+    private fun avatar(c: Context, kisi: BildirimKisisi) =
+        kisi.foto ?: Icon.createWithResource(c, R.drawable.ic_bildirim_kisi)
+
+    private fun kisi(c: Context, numara: String, bilgi: BildirimKisisi): Person {
+        val ad = bilgi.ad ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
+        return Person.Builder().setName(ad).setIcon(avatar(c, bilgi)).setImportant(true).build()
     }
 
+    private fun cagriKarti(c: Context, kanal: String, bilgi: BildirimKisisi) =
+        Notification.Builder(c, kanal)
+            .setColor(lerp(Renk.Yuzey, Renk.Nane, 0.22f).toArgb())
+            .setColorized(true)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setOngoing(true)
+            .apply { bilgi.hat?.let { setSubText(it) } }
+
     /** [sessiz]: arama ekranımız zaten açık; bildirim üstte belirmez, yalnız çekmecede durur. */
-    fun gelen(c: Context, numara: String, sessiz: Boolean = false) {
+    internal fun gelen(c: Context, numara: String, sessiz: Boolean, bilgi: BildirimKisisi, guncelleme: Boolean) {
         val tamEkran = ekran(c, null, 10)
-        val n = Notification.Builder(c, if (sessiz) KANAL_GELEN_SESSIZ else KANAL_GELEN)
+        val n = cagriKarti(c, if (sessiz) KANAL_GELEN_SESSIZ else KANAL_GELEN, bilgi)
             .setSmallIcon(R.drawable.ic_bildirim)
-            .setStyle(Notification.CallStyle.forIncomingCall(kisi(c, numara),
-                yayin(c, EYLEM_REDDET, 11), ekran(c, EYLEM_CEVAPLA, 12)))
+            .setStyle(Notification.CallStyle.forIncomingCall(kisi(c, numara, bilgi),
+                yayin(c, EYLEM_REDDET, 11), ekran(c, EYLEM_CEVAPLA, 12))
+                .setAnswerButtonColorHint(Renk.Nane.toArgb())
+                .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
             .setFullScreenIntent(tamEkran, true)
             .setContentIntent(tamEkran)
-            .setCategory(Notification.CATEGORY_CALL)
-            .setOngoing(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(guncelleme)
             .build()
         c.getSystemService(NotificationManager::class.java).notify(NO_ARAMA, n)
     }
 
     /** [tamEkran]: ön plan hizmeti kurulamazsa CallStyle ancak tam ekran amacıyla gösterilebilir. */
-    fun gorusme(c: Context, numara: String, baslangic: Long, tamEkran: Boolean = false): Notification =
-        Notification.Builder(c, KANAL_GORUSME)
-            .setSmallIcon(R.drawable.ic_bildirim)
-            .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara), yayin(c, EYLEM_KAPAT, 13)))
+    internal fun gorusme(c: Context, numara: String, baslangic: Long, bilgi: BildirimKisisi, tamEkran: Boolean = false): Notification =
+        cagriKarti(c, KANAL_GORUSME, bilgi)
+            .setSmallIcon(R.drawable.ic_bildirim_gorusme)
+            .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara, bilgi), yayin(c, EYLEM_KAPAT, 13))
+                .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
             .setContentIntent(ekran(c, null, 14))
             .apply { if (tamEkran) setFullScreenIntent(ekran(c, null, 17), false) }
             .apply { if (baslangic > 0) setUsesChronometer(true).setWhen(baslangic) else setShowWhen(false) }
-            .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_CALL)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
     /** Telecom'un bildirdiği cevapsız aramalar (varsayılan telefon uygulaması olduğumuz için sistem değil biz gösteririz). */
-    fun cevapsiz(c: Context, sayi: Int, numara: String) {
+    private var cevapsizSurum = 0L
+
+    internal fun cevapsiz(c: Context, sayi: Int, bildirilenNumara: String, alici: CevapsizAlici) {
+        val surum = ++cevapsizSurum
         val nm = c.getSystemService(NotificationManager::class.java)
-        if (sayi <= 0) { nm.cancel(NO_CEVAPSIZ); return }
-        val ad = if (numara.isBlank()) c.getString(R.string.bilinmeyen) else Telefon.kisiAdi(numara) ?: numara
+        if (sayi <= 0) {
+            nm.cancel(NO_CEVAPSIZ)
+            return
+        }
+        val numara = bildirilenNumara.takeIf { sayi == 1 && it.any(Char::isDigit) }.orEmpty()
+        val zaman = System.currentTimeMillis()
+        nm.notify(NO_CEVAPSIZ, cevapsizKart(c, sayi, numara, zaman, BildirimKisisi()))
+        if (numara.isBlank()) return
+        val sonuc = alici.goAsync()
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                val kisi = kisiYukle(c, numara)
+                if ((kisi.ad != null || kisi.foto != null) && surum == cevapsizSurum &&
+                    nm.activeNotifications.any { it.id == NO_CEVAPSIZ }) {
+                    nm.notify(NO_CEVAPSIZ, cevapsizKart(c, sayi, numara, zaman, kisi, guncelleme = true))
+                }
+            } finally {
+                sonuc.finish()
+            }
+        }
+    }
+
+    private fun cevapsizKart(
+        c: Context, sayi: Int, numara: String, zaman: Long, kisi: BildirimKisisi, guncelleme: Boolean = false,
+    ): Notification {
+        val ad = kisi.ad ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
         val n = Notification.Builder(c, KANAL_CEVAPSIZ)
-            .setSmallIcon(R.drawable.ic_bildirim)
+            .setSmallIcon(R.drawable.ic_bildirim_cevapsiz)
+            .setColor(Renk.Nane.toArgb())
+            .setWhen(zaman)
+            .setShowWhen(true)
             .setContentTitle(if (sayi > 1) c.getString(R.string.cevapsiz_sayi, sayi) else c.getString(R.string.cevapsiz_baslik))
-            .setContentText(ad)
             .setNumber(sayi)
             .setContentIntent(acilis(c, EYLEM_CEVAPSIZLAR, 20))
             .setDeleteIntent(yayin(c, EYLEM_CEVAPSIZ_SIL, 21))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(guncelleme)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(Notification.CATEGORY_MISSED_CALL)
             .apply {
+                if (sayi == 1) {
+                    setContentText(ad)
+                    setLargeIcon(avatar(c, kisi))
+                }
                 if (numara.isNotBlank()) {
                     addAction(Notification.Action.Builder(null, c.getString(R.string.geri_ara), acilis(c, EYLEM_GERI_ARA, 22, numara)).build())
                     addAction(Notification.Action.Builder(null, c.getString(R.string.mesaj), acilis(c, EYLEM_SOHBET, 23, numara)).build())
                 }
             }
-            .build()
-        nm.notify(NO_CEVAPSIZ, n)
+        return n.build()
     }
 
     /** Cevapsız aramaları görüldü yapar: arama kaydındaki "yeni" işareti kalkar, Telecom sayıyı sıfırlar. */
     fun cevapsizlariSil(c: Context) {
+        cevapsizSurum++
         runCatching { c.getSystemService(android.telecom.TelecomManager::class.java).cancelMissedCallsNotification() }
         c.getSystemService(NotificationManager::class.java).cancel(NO_CEVAPSIZ)
     }
@@ -171,7 +255,7 @@ object Bildirim {
     fun hatirlat(c: Context, numara: String) {
         val ad = Telefon.kisiAdi(numara) ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
         val n = Notification.Builder(c, KANAL_HATIRLAT)
-            .setSmallIcon(R.drawable.ic_bildirim)
+            .setSmallIcon(R.drawable.ic_bildirim_hatirlat)
             .setContentTitle(c.getString(R.string.hatirlat_baslik, ad))
             .setContentText(numara)
             .setContentIntent(acilis(c))
@@ -204,8 +288,8 @@ class BildirimAlici : BroadcastReceiver() {
 class CevapsizAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != android.telecom.TelecomManager.ACTION_SHOW_MISSED_CALLS_NOTIFICATION) return
-        Bildirim.cevapsiz(c, i.getIntExtra(android.telecom.TelecomManager.EXTRA_NOTIFICATION_COUNT, 0),
-            i.getStringExtra(android.telecom.TelecomManager.EXTRA_NOTIFICATION_PHONE_NUMBER).orEmpty())
+        Bildirim.cevapsiz(c.applicationContext, i.getIntExtra(TelecomManager.EXTRA_NOTIFICATION_COUNT, 0),
+            i.getStringExtra(TelecomManager.EXTRA_NOTIFICATION_PHONE_NUMBER).orEmpty(), this)
     }
 }
 
