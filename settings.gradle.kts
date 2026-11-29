@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "Hat"
-include(":app", ":samsung", ":telefon")
+include(":telefon")
