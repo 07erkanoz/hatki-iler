@@ -1,9 +1,13 @@
 package com.erkan.hat.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.positionChange
+
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -59,6 +63,11 @@ import com.erkan.hat.Kayit
 import com.erkan.hat.R
 import com.erkan.hat.numaraAnahtari
 
+private const val UZUN_BASMA_MS = 600L
+/** Sık arananlar: son 90 gün, en çok 20 kişi. */
+private const val SIK_GUN = 90L
+private const val SIK_SINIRI = 20
+
 data class Favori(val ad: String, val numara: String, val sonArama: Kayit?)
 
 @Composable
@@ -85,24 +94,43 @@ fun FavorilerEkrani(
                 surukle = null; kayma = androidx.compose.ui.geometry.Offset.Zero; duzenle = true
                 if (hedef != null && hedef != n) tasiya(n, hedef)
             }
-            val iptal = { surukle = null; kayma = androidx.compose.ui.geometry.Offset.Zero; duzenle = true }
+            // Sürükleme kesilirse (ör. sayfa kaydırması) düzenleme açılmaz.
+            val iptal = { surukle = null; kayma = androidx.compose.ui.geometry.Offset.Zero }
             val basla = { _: androidx.compose.ui.geometry.Offset ->
                 // Düzenleme sürükleme bitince açılır (şimdi açılırsa dokunma algılayıcı yeniden kurulur, sürükleme kesilir).
                 surukle = n; kayma = androidx.compose.ui.geometry.Offset.Zero
                 titresim.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             val surukleniyor = { d: androidx.compose.ui.input.pointer.PointerInputChange, f: androidx.compose.ui.geometry.Offset -> d.consume(); kayma += f }
-            // Düzenlemedeyken karo doğrudan sürüklenir; değilken önce uzun basılır (düzenleme de açılır).
+            // Düzenlemedeyken karo doğrudan sürüklenir. Değilken parmak ~0,6 sn kımıldamadan basılı kalmalı:
+            // kısa dokunuş kişiyi açar, kaydırma sayfayı kaydırır; ikisi de düzenlemeye geçirmez.
             if (duzenle) detectDragGestures(onDragStart = basla, onDragEnd = bitti, onDragCancel = iptal, onDrag = surukleniyor)
-            else detectDragGesturesAfterLongPress(onDragStart = basla, onDragEnd = bitti, onDragCancel = iptal, onDrag = surukleniyor)
+            else awaitEachGesture {
+                val ilk = awaitFirstDown(requireUnconsumed = false)
+                val erken = withTimeoutOrNull(UZUN_BASMA_MS) {
+                    while (true) {
+                        val olay = awaitPointerEvent()
+                        val c = olay.changes.firstOrNull { it.id == ilk.id } ?: return@withTimeoutOrNull true
+                        if (!c.pressed || c.isConsumed ||
+                            (c.position - ilk.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull true
+                    }
+                    @Suppress("UNREACHABLE_CODE") true
+                }
+                if (erken != null) return@awaitEachGesture
+                basla(ilk.position)
+                val tamam = drag(ilk.id) { c -> surukleniyor(c, c.positionChange()) }
+                if (tamam) bitti() else iptal()
+            }
         }
+    // Uzun basılı tutulup bırakılan karo kişiyi açmasın: basılıyken (surukle dolu) dokunuş yok sayılır.
+    val karoAc: (String) -> Unit = { if (surukle == null) kisiAc(it) }
     LaunchedEffect(favoriler.map { it.numara }) { merkezler.keys.retainAll(favoriler.map { it.numara }.toSet()) }
     fun ust(l: List<Favori>) = Modifier.zIndex(if (l.any { it.numara == surukle }) 1f else 0f)
     val sik = remember(gecmis, favoriler) {
-        val sinir = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+        val sinir = System.currentTimeMillis() - SIK_GUN * 24 * 3600 * 1000
         // Favorideki kişiler zaten yukarıda; sık arananlarda yinelenmez.
         gecmis.filter { k -> k.zaman >= sinir && favoriler.none { com.erkan.hat.ayniNumara(it.numara, k.numara) } }.groupBy { numaraAnahtari(it.numara) }
-            .map { (_, l) -> l.first() to l.size }.sortedByDescending { it.second }.take(6)
+            .map { (_, l) -> l.first() to l.size }.sortedByDescending { it.second }.take(SIK_SINIRI)
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Renk.Zemin).verticalScroll(rememberScrollState())) {
@@ -126,17 +154,17 @@ fun FavorilerEkrani(
                     val ilk = favoriler.first()
                     val yan = favoriler.drop(1).take(2)
                     Row(ust(favoriler.take(3)), horizontalArrangement = Arrangement.spacedBy(bosluk)) {
-                        Karo(ilk, true, sutun * 2 + bosluk, satir * 2 + bosluk, 80, duzenle, kisiAc, ara, cikar, tasi,
+                        Karo(ilk, true, sutun * 2 + bosluk, satir * 2 + bosluk, 80, duzenle, karoAc, ara, cikar, tasi,
                             Modifier.zIndex(if (ilk.numara == surukle) 1f else 0f).surukleme(ilk.numara))
                         Column(ust(yan), verticalArrangement = Arrangement.spacedBy(bosluk)) {
-                            yan.forEachIndexed { i, f -> Karo(f, false, sutun, satir, 140 + 60 * i, duzenle, kisiAc, ara, cikar, tasi,
+                            yan.forEachIndexed { i, f -> Karo(f, false, sutun, satir, 140 + 60 * i, duzenle, karoAc, ara, cikar, tasi,
                                 Modifier.zIndex(if (f.numara == surukle) 1f else 0f).surukleme(f.numara)) }
                         }
                     }
                     favoriler.drop(3).chunked(3).forEachIndexed { r, grup ->
                         Row(ust(grup), horizontalArrangement = Arrangement.spacedBy(bosluk)) {
                             grup.forEachIndexed { i, f ->
-                                Karo(f, false, sutun, satir, 260 + 60 * (r * 3 + i), duzenle, kisiAc, ara, cikar, tasi,
+                                Karo(f, false, sutun, satir, 260 + 60 * (r * 3 + i), duzenle, karoAc, ara, cikar, tasi,
                                     Modifier.zIndex(if (f.numara == surukle) 1f else 0f).surukleme(f.numara))
                             }
                         }
@@ -163,7 +191,7 @@ fun FavorilerEkrani(
     }
     // Uzun basınca düzenleme açılır (sil, sürükleyerek sırala); "Bitti" yalnız o sırada, altta görünür.
     androidx.activity.compose.BackHandler(duzenle) { duzenle = false }
-    if (duzenle && favoriler.isNotEmpty()) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 112.dp), contentAlignment = Alignment.BottomCenter) {
+    if (duzenle && favoriler.isNotEmpty()) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 92.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(Renk.Nane)
                 .border(1.dp, Renk.Cizgi, RoundedCornerShape(21.dp)).basinca(0.94f, { duzenle = !duzenle })
@@ -207,35 +235,14 @@ private fun Karo(
         Text(bashHarfler(f.ad), style = yazi(if (buyuk) 150.sp else 64.sp, 900, Color(0x470A0A0A), (-4).sp),
             maxLines = 1, softWrap = false,
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = if (buyuk) (-34).dp else (-14).dp))
-        if (buyuk && foto == null) EsitleyiciCubuklar(Modifier.align(Alignment.TopStart).padding(18.dp))
         // Ad karoda yazılmaz (fotoğraf ya da baş harfler yeter); erişilebilirlik için dokunma etiketinde durur.
-        val dugme = if (buyuk) 48.dp else 36.dp
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(10.dp).size(dugme).clip(CircleShape).background(Renk.Siyah10)
-                .basinca(0.88f, { ara(f.numara) }, stringResource(R.string.ara) + " " + f.ad),
-            contentAlignment = Alignment.Center
-        ) { Ikon(Simge.TELEFON, renk, 18.dp, dolu = true) }
+        // Karonun üstünde ayrı arama düğmesi yok: dokununca kişi kartı açılır, oradan aranır.
         if (duzenle) {
             Box(
                 Modifier.align(Alignment.TopStart).padding(10.dp).size(30.dp).clip(CircleShape).background(Renk.Siyah10)
                     .clickable { cikar(f.numara) },
                 contentAlignment = Alignment.Center
             ) { Ikon(Simge.EKSI, Renk.KirmiziAcik, 14.dp, kalinlik = 3f) }
-        }
-    }
-}
-
-/** Büyük karodaki dört siyah çubuk (bar): aşağıdan büyüyüp küçülür. */
-@Composable
-private fun EsitleyiciCubuklar(modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "cubuk")
-    Row(modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-        listOf(0, 200, 400, 100).forEach { g ->
-            val s by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(800, g), RepeatMode.Reverse,
-                androidx.compose.animation.core.StartOffset(g)), label = "s$g")
-            Box(Modifier.width(3.dp).fillMaxHeight().graphicsLayer {
-                scaleY = s; transformOrigin = TransformOrigin(0.5f, 1f)
-            }.clip(RoundedCornerShape(2.dp)).background(Renk.Siyah10))
         }
     }
 }

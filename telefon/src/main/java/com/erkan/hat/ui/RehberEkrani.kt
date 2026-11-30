@@ -64,7 +64,7 @@ fun basHarf(ad: String): String {
 /** Samsung rehberi: Türkçe sıralı, baş harfe göre bölümlü, yan harf diziniyle hızlı kayan liste. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
+fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
     val gorunum = Gorunum.liste(ListeTuru.REHBER)
     var sorgu by rememberSaveable { mutableStateOf("") }
     val siralı = remember(rehber) {
@@ -92,7 +92,7 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
             if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
-        ), contentPadding = PaddingValues(bottom = 110.dp)) {
+        ), contentPadding = PaddingValues(bottom = AltBosluk + 70.dp)) {
             item {
                 Column(Modifier.statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 22.dp)) {
                     Row(Modifier.padding(top = 30.dp, start = 6.dp), verticalAlignment = Alignment.Bottom,
@@ -133,7 +133,7 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
                 }
             }
             Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).width(24.dp).fillMaxHeight(0.62f)
+                Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, bottom = 90.dp).width(24.dp).fillMaxHeight(0.6f)
                     .onSizeChanged { yukseklik = it.height.coerceAtLeast(1) }
                     .pointerInput(baslar) { detectTapGestures { git(it.y) } }
                     .pointerInput(baslar) { detectVerticalDragGestures(onDragEnd = { son = "" }) { c, _ -> git(c.position.y) } },
@@ -143,12 +143,11 @@ fun RehberEkrani(rehber: List<Kisi>, geri: () -> Unit, kisiAc: (String) -> Unit,
             }
         }
 
-        AltGeri(geri, Modifier.align(Alignment.BottomStart))
 
         // Yeni kişi: altta, başparmakla erişilir. Google Kişiler açılır, hesap orada seçilir.
         val ctx = androidx.compose.ui.platform.LocalContext.current
         Row(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 22.dp).height(50.dp)
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 92.dp).height(46.dp)
                 .clip(RoundedCornerShape(25.dp)).background(Renk.Nane)
                 .basinca(0.94f, { com.erkan.hat.Kisiler.yeni(ctx, if (sorgu.any { it.isDigit() } && sorgu.none { it.isLetter() }) sorgu else "") })
                 .padding(horizontal = 22.dp),

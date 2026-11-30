@@ -207,16 +207,21 @@ object Renk {
         else kisiler[(ad.hashCode() and 0x7fffffff) % kisiler.size]
 }
 
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun inter(w: Int) = Font(R.font.inter, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-
-val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700), inter(800), inter(900))
+/**
+ * Uygulama yazı tipi: Manrope, her ağırlık ayrı sabit dosya. (Değişken Inter dosyasında bazı cihazlar ağırlığı
+ * uygulamıyor, her şey aynı kalınlıkta çıkıyordu.) 900 istenirse en yakın 800 kullanılır.
+ */
+val Manrope = FontFamily(
+    Font(R.font.manrope_300, FontWeight.Light), Font(R.font.manrope_400, FontWeight.Normal),
+    Font(R.font.manrope_500, FontWeight.Medium), Font(R.font.manrope_600, FontWeight.SemiBold),
+    Font(R.font.manrope_700, FontWeight.Bold), Font(R.font.manrope_800, FontWeight.ExtraBold),
+)
 
 fun yazi(boyut: TextUnit, kalinlik: Int = 600, renk: Color = Renk.Metin, aralik: TextUnit = TextUnit.Unspecified) =
-    TextStyle(fontFamily = Inter, fontSize = boyut, fontWeight = FontWeight(kalinlik), color = renk, letterSpacing = aralik)
+    TextStyle(fontFamily = Manrope, fontSize = boyut, fontWeight = FontWeight(kalinlik), color = renk, letterSpacing = aralik)
 
 /** Bölüm başlığı: 13 px, kalın, büyük harf, aralıklı. */
-val BolumBasligi get() = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight(700), color = Renk.Soluk,
+val BolumBasligi get() = TextStyle(fontFamily = Manrope, fontSize = 13.sp, fontWeight = FontWeight(700), color = Renk.Soluk,
     letterSpacing = 1.04.sp)
 
 fun bashHarfler(ad: String): String {
@@ -257,6 +262,11 @@ object Simge {
     const val TELEFON_KUCUK = "M9.5 2h5A2.5 2.5 0 0 1 17 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19.5v-15A2.5 2.5 0 0 1 9.5 2z M11 18h2"
     const val UYARI = "M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
     const val TAMAM = "M20 6 9 17l-5-5"
+    const val TUS_TAKIMI = "M6 5h.01 M12 5h.01 M18 5h.01 M6 11h.01 M12 11h.01 M18 11h.01 M6 17h.01 M12 17h.01 M18 17h.01 M12 22h.01"
+    const val DAHA = "M5 12h.01 M12 12h.01 M19 12h.01"
+    const val KAPAT = "M18 6 6 18 M6 6l12 12"
+    const val COP = "M4 7h16 M10 11v6 M14 11v6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12 M9 7V4h6v3"
+    const val KISI_DOLU = "M12 3.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M3.5 21a8.5 8.5 0 0 1 17 0z"
     const val WIFI = "M5 12.6a10 10 0 0 1 14 0 M8.5 16.1a5 5 0 0 1 7 0 M2 8.8a15 15 0 0 1 20 0 M12 20h.01"
 }
 
@@ -286,24 +296,30 @@ fun Ikon(yol: String, renk: Color, boyut: Dp = 22.dp, dolu: Boolean = false, kal
  */
 @Composable
 fun Avatar(ad: String, boyut: Dp, sekil: Shape = CircleShape, yaziBoyutu: TextUnit = (boyut.value * 0.35f).sp,
-           yaziRengi: Color = Renk.Siyah10, kalinlik: Int = 700, modifier: Modifier = Modifier, numara: String? = null) {
-    val zemin = Renk.kisi(ad)
+           yaziRengi: Color = Color.Unspecified, kalinlik: Int = 700, modifier: Modifier = Modifier, numara: String? = null) {
     val foto = kisiFotosu(ad, numara)
+    val harfler = bashHarfler(ad)
+    val adsiz = harfler == "#"
+    // Fotoğrafsız kişi: kendi renginde yumuşak degrade, baş harfler aynı tonun koyusuyla. Adsız numara: kişi silueti.
+    val renk = if (adsiz) Color(0xFF8E9AAF) else Renk.kisi(ad)
+    val on = if (yaziRengi != Color.Unspecified) yaziRengi else androidx.compose.ui.graphics.lerp(renk, Color.Black, 0.68f)
     Box(
         modifier
             .size(boyut)
             .clip(sekil)
-            .background(zemin)
-            .background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f))),
+            .background(Brush.linearGradient(listOf(
+                androidx.compose.ui.graphics.lerp(renk, Color.White, 0.18f),
+                androidx.compose.ui.graphics.lerp(renk, Color.Black, 0.12f),
+            ))),
         contentAlignment = Alignment.Center
     ) {
-        if (foto != null) {
-            androidx.compose.foundation.Image(foto, null, Modifier.matchParentSize(),
+        when {
+            foto != null -> androidx.compose.foundation.Image(foto, null, Modifier.matchParentSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        } else {
-            androidx.compose.material3.Text(bashHarfler(ad), style = yazi(yaziBoyutu, kalinlik, yaziRengi))
+            adsiz -> Ikon(Simge.KISI_DOLU, on, boyut * 0.56f, dolu = true)
+            else -> androidx.compose.material3.Text(harfler, style = yazi(yaziBoyutu, kalinlik, on))
         }
-        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.18f), sekil))
+        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.14f), sekil))
     }
 }
 

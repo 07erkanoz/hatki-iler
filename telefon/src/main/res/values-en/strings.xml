@@ -41,7 +41,7 @@
     <string name="reddedilen">Declined</string>
     <string name="gecmis_bos">Call history hasn\'t arrived yet</string>
     <string name="sik_arananlar">Frequently called</string>
-    <string name="son_30_gun">last 30 days</string>
+    <string name="son_30_gun">last 90 days</string>
     <string name="arama_sayisi">%1$d calls</string>
     <string name="duzenle">Edit</string>
     <string name="bitti">Done</string>
@@ -58,6 +58,8 @@
     <string name="favori">Favorite</string>
     <string name="favorile">Add favorite</string>
     <string name="kopyala">Copy</string>
+    <string name="yapistir">Paste</string>
+    <string name="panoda_numara_yok">No number on the clipboard</string>
     <string name="kopyalandi">Number copied</string>
     <string name="toplam_arama">calls</string>
     <string name="toplam_sure">total time</string>
@@ -88,7 +90,7 @@
     <string name="liste_sec">List to customize</string>
     <string name="liste_font">Typeface</string>
     <string name="liste_font_sistem">System</string>
-    <string name="liste_font_inter">Inter</string>
+    <string name="liste_font_inter">Manrope</string>
     <string name="liste_font_serif">Serif</string>
     <string name="liste_boyut">Text size</string>
     <string name="liste_boyut_kucuk">Small</string>
@@ -108,6 +110,10 @@
     <string name="ses_bekleniyor">Setting up audio</string>
     <string name="ses_yok">No audio: the Samsung couldn\'t set up the bridge</string>
     <string name="mikrofon">Mic</string>
+    <string name="sessiz_kisa">Mute</string>
+    <string name="sesi_ac">Unmute</string>
+    <string name="ekle_kisa">Add</string>
+    <string name="ses_kisa">Audio</string>
     <string name="hoparlor">Speaker</string>
     <string name="ses_cikisi">Audio output</string>
     <string name="ses_cikisi_etkin">Audio output · %1$s</string>
@@ -117,6 +123,7 @@
     <string name="ses_bluetooth_aygiti">Bluetooth device %1$d</string>
     <string name="ses_cikisi_degismedi">Could not change audio output.</string>
     <string name="tuslar">Keypad</string>
+    <string name="diger_secenekler">More</string>
     <string name="bitir">End</string>
 
     <string name="mesajlar_baslik">Messages</string>
@@ -255,4 +262,15 @@
     <string name="izin_arka_plan">Run in background</string>
     <string name="izin_arka_plan_neden">Battery restriction off, so calls and notifications arrive without delay</string>
     <string name="secim_baglaninca_titres">Vibrate on connect</string>
+    <string name="geri_al">Undo</string>
+    <plurals name="kayit_silindi">
+        <item quantity="one">%d entry deleted</item>
+        <item quantity="other">%d entries deleted</item>
+    </plurals>
+    <string name="kisiyi_ac">Open contact</string>
+    <string name="kaydi_sil">Delete this entry</string>
+    <plurals name="kayitlari_sil">
+        <item quantity="one">Delete %d entry</item>
+        <item quantity="other">Delete %d entries</item>
+    </plurals>
 </resources>

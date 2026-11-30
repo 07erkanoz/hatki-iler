@@ -151,7 +151,6 @@ internal object CevapsizBildirim {
             .setWhen(zaman)
             .setShowWhen(true)
             .setContentTitle(baslik)
-            .setNumber(adet)
             .setContentIntent(acilis)
             .setOnlyAlertOnce(guncelleme)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -160,30 +159,34 @@ internal object CevapsizBildirim {
                 .setSmallIcon(R.drawable.ic_bildirim_cevapsiz).setColor(renk).setWhen(zaman).setShowWhen(true)
                 .setContentTitle(baslik).setContentIntent(acilis).build())
         if (tekArayan) {
-            b.setContentText(kisi.ad ?: numara ?: c.getString(R.string.bilinmeyen))
+            // Tek arayan: başlıkta kim aradı, altında "Cevapsız arama" (birden çok kez aradıysa sayısıyla).
+            val kez = gruplar.singleOrNull()?.size ?: adet
+            b.setContentTitle(kisi.ad ?: numara?.let { PhoneNumberUtils.formatNumber(it, Locale.getDefault().country) ?: it } ?: c.getString(R.string.bilinmeyen))
+            b.setContentText(if (kez > 1) c.getString(R.string.cevapsiz_sayi, kez) else c.getString(R.string.cevapsiz_baslik))
             b.setLargeIcon(Bildirim.avatar(c, kisi))
         } else if (gruplar.isNotEmpty()) {
             val ozet = Notification.InboxStyle().setBigContentTitle(baslik)
+            val adlar = ArrayList<String>()
             gruplar.take(SATIR_SINIRI).forEachIndexed { i, grup ->
                 val ilk = grup.first()
                 val ad = kisiler.getOrNull(i)?.ad ?: ilk.numara ?: c.getString(R.string.bilinmeyen)
+                adlar += ad
                 val saat = DateFormat.getTimeFormat(c).format(Date(ilk.zaman))
-                val tekrar = if (grup.size > 1) " · " + c.getString(R.string.kez, grup.size) else ""
-                ozet.addLine("$ad · $saat$tekrar")
+                val tekrar = if (grup.size > 1) " (${grup.size})" else ""
+                ozet.addLine("$ad$tekrar  ·  $saat")
             }
             if (gruplar.size > SATIR_SINIRI) ozet.setSummaryText(c.getString(R.string.cevapsiz_diger, gruplar.size - SATIR_SINIRI))
             b.setStyle(ozet)
-            b.setContentText(c.getString(R.string.cevapsiz_ayrintilar))
+            // Kapalıyken de kimlerin aradığı görünsün.
+            b.setContentText(adlar.joinToString(", "))
         }
         if (numara != null) {
             b.addAction(eylem(c, R.string.geri_ara, Bildirim.acilis(c, Bildirim.EYLEM_GERI_ARA, 22, numara, kartUri(kart.kimlik))))
             b.addAction(eylem(c, R.string.mesaj, Bildirim.acilis(c, EYLEM_MESAJ, 23, numara, kartUri(kart.kimlik))))
         }
-        if (kayitlar.isNotEmpty()) {
-            val okundu = PendingIntent.getBroadcast(c, 0, Intent(c, BildirimAlici::class.java).setAction(EYLEM_OKUNDU)
-                .setData(kartUri(kart.kimlik)), PendingIntent.FLAG_IMMUTABLE)
-            b.addAction(eylem(c, R.string.okundu, okundu))
-        }
+        // Kart kaydırılıp kapatılınca çağrılar okundu sayılır; ayrı "Okundu" düğmesi kalabalık yapıyordu.
+        b.setDeleteIntent(PendingIntent.getBroadcast(c, 0, Intent(c, BildirimAlici::class.java).setAction(EYLEM_OKUNDU)
+            .setData(kartUri(kart.kimlik)), PendingIntent.FLAG_IMMUTABLE))
         return b.build().apply {
             extras.putString(KART_VERISI, kart.kimlik)
             extras.putLongArray(KAYIT_VERISI, kayitlar.map { it.kimlik }.toLongArray())
@@ -205,6 +208,34 @@ internal object CevapsizBildirim {
         c.getSystemService(NotificationManager::class.java).activeNotifications
             .firstOrNull { it.id == Bildirim.NO_CEVAPSIZ && it.notification.extras.getString(KART_VERISI) == kimlik }
             ?.notification
+
+    /**
+     * Kullanıcı arama geçmişini gördü: bütün yeni cevapsızları okundu yapar, Telecom'un sayacını sıfırlar ve kartı
+     * kaldırır. Varsayılan telefon uygulaması olarak Telecom'a bildirim kaldırma isteği gönderebiliriz.
+     */
+    fun hepsiniTemizle(c: Context) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        guncel = null
+        yukleme?.cancel()
+        nm.cancel(Bildirim.NO_CEVAPSIZ)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { c.getSystemService(TelecomManager::class.java).cancelMissedCallsNotification() }
+            runCatching {
+                val degerler = ContentValues().apply { put(Calls.NEW, 0); put(Calls.IS_READ, 1) }
+                c.contentResolver.update(Calls.CONTENT_URI, degerler,
+                    "${Calls.TYPE} = ${Calls.MISSED_TYPE} AND (${Calls.NEW} = 1 OR ${Calls.IS_READ} = 0)", null)
+            }
+            runCatching {
+                val uri = Calls.CONTENT_URI.buildUpon().appendQueryParameter(Calls.LIMIT_PARAM_KEY, "1").build()
+                c.contentResolver.query(uri, arrayOf(Calls._ID), null, null, "${Calls._ID} DESC")?.use { k ->
+                    if (k.moveToFirst()) {
+                        val tercihler = tercihler(c)
+                        tercihler.edit().putLong(SON_OKUNAN, maxOf(tercihler.getLong(SON_OKUNAN, 0), k.getLong(0))).apply()
+                    }
+                }
+            }
+        }
+    }
 
     fun okundu(c: Context, i: Intent, alici: BroadcastReceiver? = null) {
         val kimlik = kimlik(i) ?: return

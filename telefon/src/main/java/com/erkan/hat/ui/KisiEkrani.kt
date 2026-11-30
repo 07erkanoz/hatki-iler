@@ -82,21 +82,28 @@ fun KisiEkrani(
         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("numara", numara))
         Toast.makeText(ctx, ctx.getString(R.string.kopyalandi), Toast.LENGTH_SHORT).show()
     }
+    val kaydirma = rememberScrollState()
+    // Fotoğraf sayfayla birlikte yukarı kayar (yarı hızda) ve solar; geçmiş satırları üstüne binmez.
+    fun Modifier.kaydirmayla(): Modifier = graphicsLayer {
+        val k = kaydirma.value.toFloat()
+        translationY = -k * 0.5f
+        alpha = (1f - k / 440.dp.toPx()).coerceIn(0f, 1f)
+    }
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         if (foto != null) {
             // Fotoğraf varsa ekranın üstünü kaplar, alta doğru zemine karışır; ad ve numara üstüne biner.
-            androidx.compose.foundation.Image(foto, null, Modifier.fillMaxWidth().height(440.dp)
+            androidx.compose.foundation.Image(foto, null, Modifier.fillMaxWidth().height(440.dp).kaydirmayla()
                 .graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 1.06f - 0.06f * pop.value; scaleX = s; scaleY = s },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Box(Modifier.fillMaxWidth().height(441.dp).background(Brush.verticalGradient(
+            Box(Modifier.fillMaxWidth().height(441.dp).kaydirmayla().background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent, 0.62f to Color.Transparent, 1f to Renk.Zemin)))
-        } else Canvas(Modifier.fillMaxWidth().height(320.dp).offset(y = (-120).dp)) {
+        } else Canvas(Modifier.fillMaxWidth().height(320.dp).offset(y = (-120).dp).kaydirmayla()) {
             val r = 210.dp.toPx() * (1f + 0.08f * h)
             drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.30f * (0.7f + 0.3f * h)), Color.Transparent),
                 center = Offset(size.width / 2, size.height / 2 + 60.dp.toPx()), radius = r),
                 radius = r, center = Offset(size.width / 2, size.height / 2 + 60.dp.toPx()))
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = 8.dp, bottom = 110.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(kaydirma).statusBarsPadding().padding(top = 8.dp, bottom = 110.dp)) {
             Spacer(Modifier.height(44.dp))
             Column(Modifier.fillMaxWidth().padding(top = if (foto != null) 250.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (foto == null) Avatar(ad, 128.dp, RoundedCornerShape(44.dp), 44.sp, Color(0xFF0A1A24), 800,
@@ -150,9 +157,14 @@ fun KisiEkrani(
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,
                     modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
                 Column(Modifier.padding(horizontal = 18.dp).clip(Yuvarlak22).background(Renk.Kart).border(1.dp, Renk.Cizgi3, Yuvarlak22)) {
+                    // Sola kaydırılan kayıt tek başına silinir (birkaç saniye geri alınabilir).
                     kayitlar.take(30).forEachIndexed { i, k ->
-                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi3))
-                        GecmisSatiri(k, (300 + 50 * i).coerceAtMost(900))
+                        androidx.compose.runtime.key(KayitSilme.anahtar(k)) {
+                            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi3))
+                            KaydirSil({ KayitSilme.sil(listOf(k)) }, zemin = Renk.Kart) {
+                                GecmisSatiri(k, (300 + 50 * i).coerceAtMost(900))
+                            }
+                        }
                     }
                 }
             }
@@ -168,7 +180,6 @@ fun KisiEkrani(
                 }
             }
         }
-        AltGeri(geri, Modifier.align(Alignment.BottomStart))
     }
 }
 

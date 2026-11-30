@@ -29,7 +29,6 @@ object Bildirim {
     const val KANAL_HATIRLAT = "hatirlat"
     const val KANAL_GELEN_SESSIZ = "gelen_sessiz"
     const val KANAL_CEVAPSIZ = "cevapsiz"
-    const val KANAL_SMS = "sms"
 
     const val NO_ARAMA = 2
     const val NO_GELEN = 3
@@ -41,9 +40,7 @@ object Bildirim {
     const val EYLEM_KAPAT = "com.erkan.hat.KAPAT"
     const val EYLEM_GERI_ARA = "com.erkan.hat.GERI_ARA"
     const val EYLEM_HATIRLAT = "com.erkan.hat.HATIRLAT"
-    const val EYLEM_SOHBET = "com.erkan.hat.SOHBET"
     const val EYLEM_CEVAPSIZLAR = "com.erkan.hat.CEVAPSIZLAR"
-    const val EYLEM_OKUNDU = "com.erkan.hat.OKUNDU"
     const val EK_NUMARA = "numara"
 
     fun kanallar(c: Context) {
@@ -61,8 +58,8 @@ object Bildirim {
             NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(KANAL_CEVAPSIZ, c.getString(R.string.kanal_cevapsiz),
             NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(KANAL_SMS, c.getString(R.string.kanal_sms),
-            NotificationManager.IMPORTANCE_HIGH))
+        // Eski sürümün SMS kanalı: Hat artık mesaj bildirimi göstermez.
+        nm.deleteNotificationChannel("sms")
     }
 
     private fun ekran(c: Context, kimlik: String, eylem: String?, istek: Int, gorusme: Boolean = false): PendingIntent =
@@ -121,8 +118,30 @@ object Bildirim {
         Icon.createWithBitmap(bitmap)
     }.getOrNull()
 
-    internal fun avatar(c: Context, kisi: BildirimKisisi) =
-        kisi.foto ?: Icon.createWithResource(c, R.drawable.ic_bildirim_kisi)
+    /** Fotoğraf yoksa uygulamadaki gibi renkli daire ve baş harfler; adı da yoksa gri kişi simgesi. */
+    internal fun avatar(c: Context, kisi: BildirimKisisi): Icon =
+        kisi.foto ?: kisi.ad?.let { harfAvatari(it) } ?: Icon.createWithResource(c, R.drawable.ic_bildirim_kisi)
+
+    private fun harfAvatari(ad: String): Icon? {
+        val harfler = com.erkan.hat.ui.bashHarfler(ad).takeIf { it != "#" } ?: return null
+        val boyut = 192
+        val bmp = android.graphics.Bitmap.createBitmap(boyut, boyut, android.graphics.Bitmap.Config.ARGB_8888)
+        val tuval = android.graphics.Canvas(bmp)
+        val boya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val renk = Renk.kisi(ad)
+        boya.shader = android.graphics.LinearGradient(0f, 0f, boyut.toFloat(), boyut.toFloat(),
+            lerp(renk, androidx.compose.ui.graphics.Color.White, 0.18f).toArgb(),
+            lerp(renk, androidx.compose.ui.graphics.Color.Black, 0.12f).toArgb(), android.graphics.Shader.TileMode.CLAMP)
+        tuval.drawCircle(boyut / 2f, boyut / 2f, boyut / 2f, boya)
+        boya.shader = null
+        boya.color = lerp(renk, androidx.compose.ui.graphics.Color.Black, 0.68f).toArgb()
+        boya.textSize = boyut * 0.38f
+        boya.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false)
+        boya.textAlign = android.graphics.Paint.Align.CENTER
+        val y = boyut / 2f - (boya.descent() + boya.ascent()) / 2f
+        tuval.drawText(harfler, boyut / 2f, y, boya)
+        return Icon.createWithBitmap(bmp)
+    }
 
     private fun kisi(c: Context, numara: String, bilgi: BildirimKisisi): Person {
         val ad = bilgi.ad ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
@@ -172,7 +191,7 @@ object Bildirim {
         val renk = Renk.Nane.toArgb()
         for (kart in nm.activeNotifications) {
             val bildirim = kart.notification
-            if (bildirim.channelId !in setOf(KANAL_CEVAPSIZ, KANAL_HATIRLAT, KANAL_SMS)) continue
+            if (bildirim.channelId !in setOf(KANAL_CEVAPSIZ, KANAL_HATIRLAT)) continue
             runCatching {
                 val guncel = Notification.Builder.recoverBuilder(c, bildirim).setColor(renk).setOnlyAlertOnce(true)
                 bildirim.publicVersion?.let {
@@ -182,29 +201,6 @@ object Bildirim {
             }
         }
     }
-
-    private fun smsNo(numara: String) = 1000 + (numaraAnahtari(numara).ifBlank { numara.lowercase() }).hashCode() % 100000
-
-    /** Yeni SMS bildirimi: dokununca Hat'ta yazışma açılır; Okundu iletiyi okundu yapar. */
-    fun sms(c: Context, numara: String, metin: String) {
-        val ad = Telefon.kisiAdi(numara) ?: numara
-        val no = smsNo(numara)
-        val n = Notification.Builder(c, KANAL_SMS)
-            .setSmallIcon(R.drawable.ic_bildirim)
-            .setColor(Renk.Nane.toArgb())
-            .setContentTitle(ad)
-            .setContentText(metin)
-            .setStyle(Notification.BigTextStyle().bigText(metin))
-            .setContentIntent(acilis(c, EYLEM_SOHBET, no, numara))
-            .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_MESSAGE)
-            .addAction(Notification.Action.Builder(null, c.getString(R.string.okundu), yayin(c, EYLEM_OKUNDU, no, numara)).build())
-            .addAction(Notification.Action.Builder(null, c.getString(R.string.yanitla), acilis(c, EYLEM_SOHBET, no + 1, numara)).build())
-            .build()
-        c.getSystemService(NotificationManager::class.java).notify(no, n)
-    }
-
-    fun smsKaldir(c: Context, numara: String) = c.getSystemService(NotificationManager::class.java).cancel(smsNo(numara))
 
     fun goster(c: Context, n: Notification) = c.getSystemService(NotificationManager::class.java).notify(NO_ARAMA, n)
 
@@ -244,22 +240,7 @@ class BildirimAlici : BroadcastReceiver() {
             Bildirim.EYLEM_REDDET -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.REDDET)
             Bildirim.EYLEM_KAPAT -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.KAPAT)
             Bildirim.EYLEM_HATIRLAT -> Bildirim.hatirlat(c, i.getStringExtra(Bildirim.EK_NUMARA).orEmpty())
-            CevapsizBildirim.EYLEM_OKUNDU -> CevapsizBildirim.okundu(c.applicationContext, i, this)
-            Bildirim.EYLEM_OKUNDU -> i.getStringExtra(Bildirim.EK_NUMARA)?.let { n ->
-                Mesajlar.okunduYap(n); Bildirim.smsKaldir(c, n)
-            }
+            CevapsizBildirim.EYLEM_OKUNDU -> CevapsizBildirim.hepsiniTemizle(c.applicationContext)
         }
-    }
-}
-
-/** Gelen SMS. Kutuya mesaj uygulaması yazar; biz yalnız kendi bildirimimizi gösteririz. */
-class SmsAlici : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) {
-        if (i.action != android.provider.Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        val parcalar = runCatching { android.provider.Telephony.Sms.Intents.getMessagesFromIntent(i) }.getOrNull() ?: return
-        parcalar.filterNotNull().groupBy { it.displayOriginatingAddress.orEmpty() }.forEach { (numara, l) ->
-            Bildirim.sms(c, numara, l.joinToString("") { it.displayMessageBody.orEmpty() })
-        }
-        Mesajlar.yenile()
     }
 }
