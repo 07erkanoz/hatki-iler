@@ -101,6 +101,7 @@ internal fun AramaKatmani(seciliGorusme: String?, tusIstegi: Int, tusIstegiTamam
                     tusGonder = { Telefon.tus(kimlik, it) }, bitir = { Telefon.cagriEylemi(kimlik, CagriEylemi.KAPAT) },
                     ek = ek, beklet = { Telefon.beklet(kimlik) }, aramaEkle = Telefon::aramaEkle,
                     degistir = Telefon::degistir, birlestir = Telefon::birlestir,
+                    hd = ekran.hd, wifi = ekran.wifi,
                     tusIstegi = if (aktifEkran) tusIstegi else 0, tusIstegiTamamlandi = tusIstegiTamamlandi,
                 )
             }

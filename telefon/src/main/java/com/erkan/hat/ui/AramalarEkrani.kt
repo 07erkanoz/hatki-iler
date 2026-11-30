@@ -23,10 +23,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,12 +43,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.erkan.hat.GecmisSayfasi
 import com.erkan.hat.Kayit
 import com.erkan.hat.KayitTuru
 import com.erkan.hat.R
+import com.erkan.hat.Telefon
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -123,6 +137,7 @@ fun TurSimgesi(t: KayitTuru, boyut: androidx.compose.ui.unit.Dp = 14.dp) = when 
 }
 
 @Composable
+@OptIn(ExperimentalComposeUiApi::class)
 fun AramalarEkrani(
     gecmis: List<Kayit>, rehber: List<com.erkan.hat.Kisi>, hazir: Boolean, eksikIzin: Boolean,
     sadeceCevapsiz: Boolean, filtreDegistir: (Boolean) -> Unit, arama: String, aramaDegistir: (String) -> Unit,
@@ -135,27 +150,69 @@ fun AramalarEkrani(
         gecmis.count { it.tur == KayitTuru.CEVAPSIZ &&
             Instant.ofEpochMilli(it.zaman).atZone(ZoneId.systemDefault()).toLocalDate() == bugun }
     }
-    val suzulmus = remember(gecmis, rehber, sadeceCevapsiz, arama) {
-        val q = com.erkan.hat.sade(arama.trim())
-        // Art arda aynı numaradan aynı türde aramalar tek satır: "Cevapsız (2)".
-        val l = gecmis.filter { (!sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ) &&
-            (q.isEmpty() || com.erkan.hat.sade(it.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(it.numara).orEmpty() }).contains(q) ||
-                (q.any(Char::isDigit) && it.numara.filter(Char::isDigit).contains(q.filter(Char::isDigit)))) }
-        val birlesik = ArrayList<Pair<Kayit, Int>>()
-        for (k in l) {
-            val son = birlesik.lastOrNull()
-            // Aynı gün art arda aynı kişiyle yapılan aramalar tek satır: en sonuncusu ve sayısı.
-            if (son != null && com.erkan.hat.ayniNumara(son.first.numara, k.numara) &&
-                gun(son.first.zaman) == gun(k.zaman))
-                birlesik[birlesik.size - 1] = son.first to son.second + 1
-            else birlesik += k to 1
-        }
-        birlesik
+    var gecmisIzni by remember { mutableStateOf(Telefon.gecmisIzniVar()) }
+    LifecycleResumeEffect(Unit) {
+        gecmisIzni = Telefon.gecmisIzniVar()
+        onPauseOrDispose { }
     }
-    val gruplar = remember(suzulmus) { suzulmus.groupBy { gun(it.first.zaman) } }
+    val sorgu = arama.trim()
+    val araniyor = sorgu.isNotEmpty()
+    var sayfa by remember(sorgu, rehber, gecmis, sadeceCevapsiz, gecmisIzni) { mutableStateOf(GecmisSayfasi(emptyList())) }
+    var yukleniyor by remember(sorgu, rehber, gecmis, sadeceCevapsiz, gecmisIzni) { mutableStateOf(araniyor && gecmisIzni) }
+    var hata by remember(sorgu, rehber, gecmis, sadeceCevapsiz, gecmisIzni) { mutableStateOf(false) }
+    var sayfaIstegi by remember(sorgu, rehber, gecmis, sadeceCevapsiz, gecmisIzni) { mutableIntStateOf(0) }
+    LaunchedEffect(sorgu, rehber, gecmis, sadeceCevapsiz, gecmisIzni, sayfaIstegi) {
+        if (!araniyor || !gecmisIzni) return@LaunchedEffect
+        yukleniyor = true
+        hata = false
+        try {
+            if (sayfaIstegi == 0) delay(250)
+            val yeni = Telefon.gecmisAra(sorgu, rehber, sadeceCevapsiz, sayfa.devam)
+            coroutineContext.ensureActive()
+            sayfa = yeni.copy(kayitlar = (sayfa.kayitlar + yeni.kayitlar).distinctBy { it.kimlik })
+        } catch (iptal: CancellationException) {
+            throw iptal
+        } catch (_: SecurityException) {
+            gecmisIzni = false
+        } catch (_: Exception) {
+            hata = true
+        } finally {
+            yukleniyor = false
+        }
+    }
+    val gosterilen = when {
+        !gecmisIzni -> emptyList()
+        araniyor -> sayfa.kayitlar
+        else -> gecmis
+    }
+    val gruplar = remember(gosterilen, sadeceCevapsiz) {
+        gosterilen.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
+            .groupBy { gun(it.zaman) }.mapValues { (_, kayitlar) ->
+                val birlesik = ArrayList<Pair<Kayit, Int>>()
+                for (kayit in kayitlar) {
+                    val son = birlesik.lastOrNull()
+                    if (son != null && son.first.tur == kayit.tur && kayit.numara.isNotBlank() &&
+                        com.erkan.hat.ayniNumara(son.first.numara, kayit.numara)) {
+                        birlesik[birlesik.lastIndex] = son.first to son.second + 1
+                    } else birlesik.add(kayit to 1)
+                }
+                birlesik
+            }
+    }
+    val kisiOnerileri = remember(sorgu, rehber) {
+        if (!araniyor) emptyList() else {
+            val q = com.erkan.hat.sade(sorgu)
+            val rakam = q.filter(Char::isDigit)
+            rehber.asSequence().filter {
+                com.erkan.hat.sade(it.ad).contains(q) ||
+                    (rakam.length >= 3 && it.numara.filter(Char::isDigit).contains(rakam))
+            }.distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(6).toList()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin).then(
+    LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin)
+        .semantics { testTagsAsResourceId = true }.testTag("hat_arama_gecmisi").then(
         if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     ), state = liste, contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {
         item {
@@ -173,25 +230,17 @@ fun AramalarEkrani(
         item {
             AramaKutusu(arama, aramaDegistir, Modifier.padding(top = 20.dp, start = 22.dp, end = 22.dp).yuksel(50))
         }
-        // Yazınca rehberdeki kişiler de çıkar (en fazla 6).
-        val q = com.erkan.hat.sade(arama.trim())
-        if (q.isNotEmpty()) {
-            val rakam = q.filter { it.isDigit() }
-            val kisiler = rehber.asSequence().filter {
-                com.erkan.hat.sade(it.ad).contains(q) || (rakam.length >= 3 && it.numara.filter(Char::isDigit).contains(rakam))
-            }.distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(6).toList()
-            if (kisiler.isNotEmpty()) {
-                item { Text(stringResource(R.string.rehber).uppercase(), style = BolumBasligi,
-                    modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 4.dp)) }
-                items(kisiler, key = { "r${it.kisiId}-${it.numara}" }) { k ->
-                    Row(Modifier.fillMaxWidth().clickable { kisiAc(k.numara) }.heightIn(min = 48.dp)
-                        .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili())
-                        }
+        if (kisiOnerileri.isNotEmpty()) {
+            item { Text(stringResource(R.string.rehber).uppercase(), style = BolumBasligi,
+                modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 4.dp)) }
+            items(kisiOnerileri, key = { "r${it.kisiId}-${it.numara}" }) { k ->
+                Row(Modifier.fillMaxWidth().clickable { kisiAc(k.numara) }.heightIn(min = 48.dp)
+                    .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili())
                     }
                 }
             }
@@ -212,19 +261,32 @@ fun AramalarEkrani(
                 }
             }
         }
-        if (gruplar.isEmpty()) item {
-            Text(stringResource(R.string.gecmis_bos), style = yazi(14.sp, 600, Renk.Soluk2),
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 28.dp))
+        val durum = when {
+            !gecmisIzni -> R.string.gecmis_izni_eksik
+            hata -> R.string.gecmis_arama_hatasi
+            yukleniyor -> R.string.gecmis_araniyor
+            gruplar.isEmpty() && araniyor -> R.string.gecmis_sonuc_yok
+            gruplar.isEmpty() -> R.string.gecmis_bos
+            else -> null
         }
-        var n = 0
+        if (durum != null) item(key = "gecmis-durum") {
+            Text(stringResource(durum), style = yazi(14.sp, 600, Renk.Soluk2),
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 24.dp))
+        }
         gruplar.forEach { (gun, satirlar) ->
             item(key = "g$gun") {
                 Text(gunAdi(satirlar.first().first.zaman), style = yazi(12.sp, 600, Renk.Soluk2),
-                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 6.dp))
+                    modifier = Modifier.padding(start = 22.dp, top = 16.dp, bottom = 6.dp))
             }
-            items(satirlar, key = { "${it.first.zaman}-${it.first.numara}" }) { (k, adet) ->
-                val sira = remember(k) { n++ }
+            itemsIndexed(satirlar, key = { i, satir -> satir.first.kimlik ?: "onsuz-$gun-$i" }) { sira, (k, adet) ->
                 AramaSatiri(k, adet, gorunum, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
+            }
+        }
+        if (araniyor && gecmisIzni && !yukleniyor && (sayfa.devam != null || hata)) {
+            item(key = "gecmis-devam") {
+                Text(stringResource(if (hata) R.string.gecmis_tekrar_dene else R.string.gecmis_daha_eski),
+                    style = yazi(15.sp, 700, Renk.Nane), modifier = Modifier.fillMaxWidth().clickable { sayfaIstegi++ }
+                        .heightIn(min = 48.dp).padding(horizontal = 22.dp, vertical = 14.dp))
             }
         }
     }

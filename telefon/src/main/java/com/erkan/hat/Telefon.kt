@@ -2,10 +2,12 @@ package com.erkan.hat
 
 import android.Manifest
 import android.content.Context
+import android.database.Cursor
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.provider.CallLog
@@ -14,9 +16,14 @@ import android.telecom.Call
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Bu telefonun kendi rehberi, arama geçmişi ve Telecom aramaları. Ekranlar yalnızca buradan okur.
@@ -33,6 +40,8 @@ object Telefon {
     val rehber: StateFlow<List<Kisi>> = _rehber
     private val _gecmis = MutableStateFlow<List<Kayit>>(emptyList())
     val gecmis: StateFlow<List<Kayit>> = _gecmis
+    private val _gecmisHazir = MutableStateFlow(false)
+    val gecmisHazir: StateFlow<Boolean> = _gecmisHazir
     private val _sessiz = MutableStateFlow(false)
     val sessiz: StateFlow<Boolean> = _sessiz
     private val _sesCikisi = MutableStateFlow(SesCikisiDurumu())
@@ -55,14 +64,12 @@ object Telefon {
         // Önbelleği ve sağlayıcı sorgularını aynı işçi sırayla çalıştırır.
         isci.execute {
             if (izin(Manifest.permission.READ_CONTACTS)) _rehber.value = Tercih.rehberOku()
-            if (izin(Manifest.permission.READ_CALL_LOG)) _gecmis.value = Tercih.gecmisOku()
+            if (izin(Manifest.permission.READ_CALL_LOG)) {
+                _gecmis.value = Tercih.gecmisOku()
+                if (_gecmis.value.isNotEmpty()) _gecmisHazir.value = true
+            } else _gecmisHazir.value = true
         }
-        val gozcu = object : ContentObserver(ana) {
-            override fun onChange(selfChange: Boolean) { yenile() }
-        }
-        runCatching { a.contentResolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, gozcu) }
-        runCatching { a.contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, gozcu) }
-        yenile()
+        izinleriGuncelle()
         engelliOku()
     }
 
@@ -74,12 +81,61 @@ object Telefon {
     }.getOrDefault("")
 
     // Arka arkaya gelen değişiklikleri tek okumaya indirir.
-    private val yenileIsi = Runnable { isci.execute { rehberOkuYerel(); gecmisOkuYerel() } }
-    fun yenile() { ana.removeCallbacks(yenileIsi); ana.postDelayed(yenileIsi, 250) }
+    private val rehberYenileme = Runnable { isci.execute(::rehberOkuYerel) }
+    private val gecmisYenileme = Runnable { isci.execute(::gecmisOkuYerel) }
+
+    private fun yenileyiPlanla(islem: Runnable) {
+        ana.removeCallbacks(islem)
+        ana.postDelayed(islem, 250)
+    }
+
+    private val rehberGozcusu = object : ContentObserver(ana) {
+        override fun onChange(selfChange: Boolean) { yenileyiPlanla(rehberYenileme) }
+    }
+    private val gecmisGozcusu = object : ContentObserver(ana) {
+        override fun onChange(selfChange: Boolean) { yenileyiPlanla(gecmisYenileme) }
+    }
+    private var rehberIzni: Boolean? = null
+    private var gecmisIzni: Boolean? = null
+
+    fun izinleriGuncelle() {
+        val saglayici = ctx?.contentResolver ?: return
+        val rehberVerildi = izin(Manifest.permission.READ_CONTACTS)
+        if (rehberVerildi != rehberIzni) {
+            rehberIzni = rehberVerildi
+            runCatching {
+                if (rehberVerildi) saglayici.registerContentObserver(
+                    ContactsContract.AUTHORITY_URI, true, rehberGozcusu,
+                ) else saglayici.unregisterContentObserver(rehberGozcusu)
+            }
+            yenileyiPlanla(rehberYenileme)
+        }
+        val gecmisVerildi = gecmisIzniVar()
+        if (gecmisVerildi != gecmisIzni) {
+            gecmisIzni = gecmisVerildi
+            runCatching {
+                if (gecmisVerildi) saglayici.registerContentObserver(CallLog.Calls.CONTENT_URI, true, gecmisGozcusu)
+                else saglayici.unregisterContentObserver(gecmisGozcusu)
+            }
+            yenileyiPlanla(gecmisYenileme)
+        }
+    }
+
+    fun yenile() {
+        izinleriGuncelle()
+        yenileyiPlanla(rehberYenileme)
+        yenileyiPlanla(gecmisYenileme)
+    }
 
     private fun rehberOkuYerel() {
         val c = ctx ?: return
-        if (!izin(Manifest.permission.READ_CONTACTS)) return
+        if (!izin(Manifest.permission.READ_CONTACTS)) {
+            if (_rehber.value.isNotEmpty()) {
+                _rehber.value = emptyList()
+                Foto.unut()
+            }
+            return
+        }
         val l = ArrayList<Kisi>()
         runCatching {
             c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -99,26 +155,85 @@ object Telefon {
         if (s != _rehber.value) { _rehber.value = s; Foto.unut(); runCatching { Tercih.rehberYaz(s) } }
     }
 
-    private fun gecmisOkuYerel() {
-        val c = ctx ?: return
-        if (!izin(Manifest.permission.READ_CALL_LOG)) return
-        val l = ArrayList<Kayit>()
-        runCatching {
-            c.contentResolver.query(CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, "600").build(),
-                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
-                null, null, CallLog.Calls.DATE + " DESC")?.use { k ->
-                while (k.moveToNext()) {
-                    val tur = when (k.getInt(2)) {
-                        CallLog.Calls.INCOMING_TYPE, CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> KayitTuru.GELEN
-                        CallLog.Calls.OUTGOING_TYPE -> KayitTuru.GIDEN
-                        CallLog.Calls.MISSED_TYPE, CallLog.Calls.VOICEMAIL_TYPE -> KayitTuru.CEVAPSIZ
-                        else -> KayitTuru.REDDEDILEN
-                    }
-                    l += Kayit(k.getString(0).orEmpty(), k.getString(1).orEmpty(), tur, k.getLong(3), k.getInt(4))
-                }
+    private val gecmisAlanlari = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
+        CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID, CallLog.Calls.NUMBER_PRESENTATION)
+
+    private fun Cursor.cagriKaydi(): Kayit {
+        val tur = when (getInt(2)) {
+            CallLog.Calls.INCOMING_TYPE, CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> KayitTuru.GELEN
+            CallLog.Calls.OUTGOING_TYPE -> KayitTuru.GIDEN
+            CallLog.Calls.MISSED_TYPE, CallLog.Calls.VOICEMAIL_TYPE -> KayitTuru.CEVAPSIZ
+            else -> KayitTuru.REDDEDILEN
+        }
+        val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED
+        return Kayit(if (gorunur) getString(0).orEmpty() else "", if (gorunur) getString(1).orEmpty() else "",
+            tur, getLong(3), getInt(4), getLong(5))
+    }
+
+    private fun gecmisDilimOku(
+        c: Context, sinir: Int, konum: GecmisKonumu? = null, sadeceCevapsiz: Boolean = false,
+        iptal: CancellationSignal? = null,
+    ): List<Kayit> {
+        val uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, sinir.toString()).build()
+        val kosullar = ArrayList<String>()
+        val degerler = ArrayList<String>()
+        val tarih = CallLog.Calls.DATE
+        val kimlik = CallLog.Calls._ID
+        if (sadeceCevapsiz) kosullar.add("${CallLog.Calls.TYPE} IN (${CallLog.Calls.MISSED_TYPE}, ${CallLog.Calls.VOICEMAIL_TYPE})")
+        if (konum != null) {
+            kosullar.add("($tarih < ? OR ($tarih = ? AND $kimlik < ?))")
+            degerler.addAll(listOf(konum.zaman.toString(), konum.zaman.toString(), konum.kimlik.toString()))
+        }
+        val kayitlar = ArrayList<Kayit>(sinir)
+        val imlec = c.contentResolver.query(uri, gecmisAlanlari, kosullar.joinToString(" AND ").ifBlank { null },
+            degerler.toTypedArray().takeIf { it.isNotEmpty() }, "$tarih DESC, $kimlik DESC", iptal)
+            ?: throw IllegalStateException("Çağrı geçmişi sağlayıcısı yanıt vermedi")
+        imlec.use {
+            while (kayitlar.size < sinir && it.moveToNext()) {
+                iptal?.throwIfCanceled()
+                kayitlar.add(it.cagriKaydi())
             }
         }
-        if (l != _gecmis.value) { _gecmis.value = l; runCatching { Tercih.gecmisYaz(l) } }
+        return kayitlar
+    }
+
+    private fun gecmisOkuYerel() {
+        val c = ctx ?: return
+        try {
+            if (!gecmisIzniVar()) {
+                _gecmis.value = emptyList()
+                return
+            }
+            val kayitlar = runCatching { gecmisDilimOku(c, 600) }.getOrNull() ?: return
+            if (kayitlar != _gecmis.value) {
+                _gecmis.value = kayitlar
+                runCatching { Tercih.gecmisYaz(kayitlar) }
+            }
+        } finally {
+            _gecmisHazir.value = true
+        }
+    }
+
+    internal fun gecmisIzniVar() = izin(Manifest.permission.READ_CALL_LOG)
+
+    internal suspend fun gecmisAra(
+        metin: String, rehber: List<Kisi>, sadeceCevapsiz: Boolean, konum: GecmisKonumu?,
+    ): GecmisSayfasi = withContext(Dispatchers.IO) {
+        suspendCancellableCoroutine { yanit ->
+            val iptal = CancellationSignal()
+            yanit.invokeOnCancellation { iptal.cancel() }
+            try {
+                val c = ctx ?: error("Telefon başlatılmadı")
+                if (!gecmisIzniVar()) throw SecurityException("Çağrı geçmişi izni yok")
+                val sonuc = gecmisSayfasiAra(GecmisEslesmesi(metin, rehber), konum, dilimBoyutu = 240, sayfaBoyutu = 40) {
+                    iptal.throwIfCanceled()
+                    gecmisDilimOku(c, 240, it, sadeceCevapsiz, iptal)
+                }
+                if (yanit.isActive) yanit.resume(sonuc)
+            } catch (hata: Exception) {
+                if (yanit.isActive) yanit.resumeWithException(hata)
+            }
+        }
     }
 
     // --- Favoriler: rehberde yıldızlı kişiler ve rehberde olmayan numaralar için uygulamanın kendi listesi ---
@@ -218,7 +333,7 @@ object Telefon {
 
     fun ara(numara: String) {
         val c = ctx ?: return
-        val n = numara.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+        val n = arananNumarayiHazirla(numara)
         if (n.isEmpty()) return
         sonAranan = n
         runCatching {
@@ -238,11 +353,20 @@ object Telefon {
         }
     }.onFailure { android.util.Log.w("Hat", "Çağrı eylemi gönderilemedi", it) }.getOrDefault(false)
 
+    private var dtmfCagrisi: Call? = null
+    private val tonuBirak = Runnable {
+        dtmfCagrisi?.let { runCatching { it.stopDtmfTone() } }
+        dtmfCagrisi = null
+    }
+
     fun tus(kimlik: String?, c: Char) {
         if (!(c.isDigit() || c == '*' || c == '#')) return
         val call = cagri(kimlik)?.takeIf { it.details.state == Call.STATE_ACTIVE } ?: return
+        ana.removeCallbacks(tonuBirak)
+        tonuBirak.run()
         call.playDtmfTone(c)
-        ana.postDelayed({ call.stopDtmfTone() }, 160)
+        dtmfCagrisi = call
+        ana.postDelayed(tonuBirak, 160)
     }
 
     private val _ek = MutableStateFlow(Ek())
@@ -365,6 +489,8 @@ object Telefon {
     internal fun servisBitti(s: HatServisi) {
         if (servis !== s) return
         oturumlar.temizle()
+        ana.removeCallbacks(tonuBirak)
+        tonuBirak.run()
         servis = null
         _sesCikisi.value = SesCikisiDurumu()
         _sessiz.value = false
@@ -372,7 +498,15 @@ object Telefon {
     }
 
     internal fun eklendi(c: Call) { oturumlar.ekle(c); durumYaz() }
-    internal fun cikti(c: Call) { oturumlar.kaldir(c); durumYaz(); yenile() }
+    internal fun cikti(c: Call) {
+        if (dtmfCagrisi === c) {
+            ana.removeCallbacks(tonuBirak)
+            tonuBirak.run()
+        }
+        oturumlar.kaldir(c)
+        durumYaz()
+        yenileyiPlanla(gecmisYenileme)
+    }
     internal fun degisti(c: Call) { if (oturumlar.kimlik(c) != null) durumYaz() }
 
     internal fun sesCikisiGeldi(durum: SesCikisiDurumu) { _sesCikisi.value = durum }
@@ -393,7 +527,11 @@ object Telefon {
         val gosterilen = numara.ifBlank {
             if (ayrinti.callDirection == Call.Details.DIRECTION_OUTGOING) sonAranan else ""
         }
-        return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis, ayrinti.state == Call.STATE_ACTIVE)
+        return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis,
+            aktif = ayrinti.state == Call.STATE_ACTIVE,
+            hd = ayrinti.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
+            wifi = ayrinti.hasProperty(Call.Details.PROPERTY_WIFI),
+        )
     }
 
     private fun durumYaz() {

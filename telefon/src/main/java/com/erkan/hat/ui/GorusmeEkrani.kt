@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.erkan.hat.R
 import com.erkan.hat.SesCikisi
 import com.erkan.hat.SesCikisiDurumu
@@ -81,6 +82,7 @@ internal fun GorusmeEkrani(
     ek: com.erkan.hat.Ek = com.erkan.hat.Ek(), beklet: (() -> Unit)? = null, aramaEkle: (() -> Unit)? = null,
     degistir: (() -> Unit)? = null, birlestir: (() -> Unit)? = null,
     tusIstegi: Int = 0, tusIstegiTamamlandi: () -> Unit = {},
+    hd: Boolean = false, wifi: Boolean = false,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -103,19 +105,30 @@ internal fun GorusmeEkrani(
     }
     BackHandler(tuslar) { tuslar = false }
 
-    val sonsuz = rememberInfiniteTransition(label = "gorusme")
-    val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "n")
+    var gorunur by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        gorunur = true
+        onPauseOrDispose { gorunur = false }
+    }
+    val nefes = if (gorunur && !tuslar) rememberInfiniteTransition(label = "gorusme")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "n")
+    else null
     // Görüşme sürerken avatar ve ışıma yavaşça nefes alır; mikrofon kapalıyken durgunlaşır.
-    fun seviye() = if (!baglandi) 0f else (if (sessiz) 0.06f else 0.18f) * (1f + sin(nefes * 2 * PI.toFloat()))
+    fun seviye() = if (!baglandi) 0f else (if (sessiz) 0.06f else 0.18f) *
+        (1f + sin((nefes?.value ?: 0f) * 2 * PI.toFloat()))
 
     // Son 48 değer; dalga sağdan akar.
     val dalga = remember { mutableStateListOf<Float>().apply { repeat(48) { add(0f) } } }
-    LaunchedEffect(baglandi, sessiz) {
+    LaunchedEffect(baglandi, sessiz, gorunur, tuslar) {
+        if (!gorunur || tuslar || !baglandi) return@LaunchedEffect
+        if (sessiz) {
+            for (i in dalga.indices) dalga[i] = 0.04f
+            return@LaunchedEffect
+        }
         var t = 0f
         while (true) {
             delay(70); t += 0.07f
-            val v = if (!baglandi) 0f else if (sessiz) 0.04f else
-                (0.18f + 0.22f * sin(t * 3.1f) * sin(t * 1.7f + 1f) + 0.12f * sin(t * 7.3f)).coerceIn(0.02f, 0.7f)
+            val v = (0.18f + 0.22f * sin(t * 3.1f) * sin(t * 1.7f + 1f) + 0.12f * sin(t * 7.3f)).coerceIn(0.02f, 0.7f)
             dalga.removeAt(0); dalga.add(v)
         }
     }
@@ -146,8 +159,9 @@ internal fun GorusmeEkrani(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(avatar + 48.dp)) {
-                        val a = 0.5f * (1f - nefes)
-                        drawCircle((isik ?: renk).copy(alpha = a * (0.4f + seviye())), radius = size.minDimension / 2 * (0.8f + 0.2f * nefes),
+                        val hareket = nefes?.value ?: 0f
+                        val a = 0.5f * (1f - hareket)
+                        drawCircle((isik ?: renk).copy(alpha = a * (0.4f + seviye())), radius = size.minDimension / 2 * (0.8f + 0.2f * hareket),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                     }
                     Box(Modifier.size(avatar).graphicsLayer { val s = 1f + 0.05f * seviye(); scaleX = s; scaleY = s }
@@ -170,6 +184,13 @@ internal fun GorusmeEkrani(
                 val durumRengi by animateColorAsState(if (baglandi) Renk.Nane else Renk.Soluk, label = "dr")
                 Text(durum, style = yazi(if (baglandi) 22.sp else 15.sp, 800, durumRengi, 0.5.sp),
                     textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                if (baglandi && (hd || wifi)) {
+                    Row(Modifier.padding(top = 10.dp, start = 16.dp, end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (hd) GorusmeRozeti(stringResource(R.string.gorusme_hd))
+                        if (wifi) GorusmeRozeti(stringResource(R.string.gorusme_wifi))
+                    }
+                }
             }
 
             AnimatedVisibility(!tuslar, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -249,6 +270,13 @@ internal fun GorusmeEkrani(
             }
         }
     }
+}
+
+@Composable
+private fun GorusmeRozeti(ad: String) {
+    Text(ad, style = yazi(12.sp, 700, Renk.Metin2), textAlign = TextAlign.Center,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Yuzey2)
+            .padding(horizontal = 10.dp, vertical = 5.dp))
 }
 
 @Composable

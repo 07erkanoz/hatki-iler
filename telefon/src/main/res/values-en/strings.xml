@@ -76,6 +76,14 @@
     <string name="baglaniyor">Connecting</string>
     <string name="gorusmeye_don">Return to ongoing call</string>
     <string name="gorusmeye_don_sure">Return to ongoing call · %1$s</string>
+    <string name="gorusme_hd">HD audio</string>
+    <string name="gorusme_wifi">Wi‑Fi calling</string>
+    <string name="gecmis_izni_eksik">Allow call history access in Settings to see your calls.</string>
+    <string name="gecmis_arama_hatasi">Could not read call history.</string>
+    <string name="gecmis_araniyor">Searching call history…</string>
+    <string name="gecmis_sonuc_yok">No matches in call history.</string>
+    <string name="gecmis_tekrar_dene">Try again</string>
+    <string name="gecmis_daha_eski">Show older results</string>
     <string name="liste_duzeni">List layout</string>
     <string name="liste_sec">List to customize</string>
     <string name="liste_font">Typeface</string>

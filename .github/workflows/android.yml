@@ -54,6 +54,10 @@ jobs:
         if: ${{ env.APK_VARIANT == 'debug' }}
         run: ./gradlew --no-daemon :telefon:testDebugUnitTest
 
+      - name: Performans ölçümü APK'larını derle
+        if: ${{ env.APK_VARIANT == 'debug' && github.event_name == 'workflow_dispatch' }}
+        run: ./gradlew --no-daemon :telefon:assembleBenchmark :olcum:assembleBenchmark
+
       - name: Yayın APK'sını imzala
         if: ${{ inputs.variant == 'release' }}
         env:
@@ -80,9 +84,20 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
             "telefon/build/outputs/apk/$APK_VARIANT/telefon-$APK_VARIANT.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging \
+            "telefon/build/outputs/apk/$APK_VARIANT/telefon-$APK_VARIANT.apk" | sed -n '/^package:/p'
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hat-${{ env.APK_VARIANT }}
           path: telefon/build/outputs/apk/${{ env.APK_VARIANT }}/telefon-${{ env.APK_VARIANT }}.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b75b540449e92b4886f43607fa02
+        if: ${{ env.APK_VARIANT == 'debug' && github.event_name == 'workflow_dispatch' }}
+        with:
+          name: hat-performans-olcumu
+          path: |
+            telefon/build/outputs/apk/benchmark/*.apk
+            olcum/build/outputs/apk/benchmark/*.apk
           if-no-files-found: error

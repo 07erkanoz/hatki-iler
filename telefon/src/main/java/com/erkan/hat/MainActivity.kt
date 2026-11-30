@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -82,7 +83,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) isle(intent)
-        setContent { Uygulama() }
+        setContent {
+            val gecmisHazir by Telefon.gecmisHazir.collectAsStateWithLifecycle()
+            ReportDrawnWhen { gecmisHazir }
+            Uygulama()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -159,7 +164,7 @@ private fun Uygulama() {
     var sadeceCevapsiz by rememberSaveable { mutableStateOf(false) }
     var gecmisSorgusu by rememberSaveable { mutableStateOf("") }
     LifecycleResumeEffect(Unit) {
-        eksik = izinEksik(ctx); hazir = varsayilanMi(ctx); smsIzni = Mesajlar.izinVar(); Telefon.yenile(); Mesajlar.yenile()
+        eksik = izinEksik(ctx); hazir = varsayilanMi(ctx); smsIzni = Mesajlar.izinVar(); Telefon.izinleriGuncelle(); Mesajlar.yenile()
         onPauseOrDispose { }
     }
     val istek = MainActivity.cevrilecek.value

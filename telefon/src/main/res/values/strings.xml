@@ -78,6 +78,14 @@
     <string name="baglaniyor">Bağlanıyor</string>
     <string name="gorusmeye_don">Devam eden görüşmeye dön</string>
     <string name="gorusmeye_don_sure">Devam eden görüşmeye dön · %1$s</string>
+    <string name="gorusme_hd">HD ses</string>
+    <string name="gorusme_wifi">Wi‑Fi araması</string>
+    <string name="gecmis_izni_eksik">Arama geçmişini görmek için Ayarlar’dan izin ver.</string>
+    <string name="gecmis_arama_hatasi">Arama geçmişi şu anda okunamadı.</string>
+    <string name="gecmis_araniyor">Arama geçmişi taranıyor…</string>
+    <string name="gecmis_sonuc_yok">Arama geçmişinde eşleşme bulunamadı.</string>
+    <string name="gecmis_tekrar_dene">Tekrar dene</string>
+    <string name="gecmis_daha_eski">Daha eski sonuçları göster</string>
     <string name="liste_duzeni">Liste düzeni</string>
     <string name="liste_sec">Düzenlenecek liste</string>
     <string name="liste_font">Yazı tipi</string>

@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Hat"
 include(":telefon")
+include(":olcum")

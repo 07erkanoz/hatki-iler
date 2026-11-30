@@ -7,7 +7,7 @@ enum class AramaHali { BOSTA, CALIYOR, ARANIYOR, GORUSMEDE }
 
 data class Arama(
     val hal: AramaHali, val numara: String = "", val kimlik: String? = null, val baglanma: Long = 0,
-    val aktif: Boolean = false,
+    val aktif: Boolean = false, val hd: Boolean = false, val wifi: Boolean = false,
 )
 
 /**
@@ -23,7 +23,10 @@ data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val fo
 enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN }
 
 /** Arama geçmişinden bir satır. [zaman] milisaniye, [sure] saniye. */
-data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int)
+data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int, val kimlik: Long? = null)
+
+internal fun arananNumarayiHazirla(numara: String): String =
+    numara.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
 
 /** Karşılaştırma için numaranın son 10 rakamı (+90, 0 öneki fark etmez). */
 fun numaraAnahtari(n: String): String = n.filter { it.isDigit() }.takeLast(10)
@@ -66,12 +69,13 @@ object Tercih {
     }.getOrDefault(emptyList())
 
     fun gecmisYaz(l: List<Kayit>) = dosya("gecmis.tsv").writeText(
-        l.joinToString("\n") { "${it.numara}\t${it.ad}\t${it.tur.name}\t${it.zaman}\t${it.sure}" })
+        l.joinToString("\n") { "${it.numara}\t${it.ad}\t${it.tur.name}\t${it.zaman}\t${it.sure}\t${it.kimlik ?: ""}" })
 
     fun gecmisOku(): List<Kayit> = runCatching {
         dosya("gecmis.tsv").readLines().mapNotNull { s ->
             val p = s.split('\t')
-            if (p.size != 5) null else Kayit(p[0], p[1], KayitTuru.valueOf(p[2]), p[3].toLong(), p[4].toInt())
+            if (p.size !in 5..6) null else Kayit(p[0], p[1], KayitTuru.valueOf(p[2]),
+                p[3].toLong(), p[4].toInt(), p.getOrNull(5)?.toLongOrNull())
         }
     }.getOrDefault(emptyList())
 }

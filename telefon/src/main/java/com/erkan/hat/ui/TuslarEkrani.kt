@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erkan.hat.Kisi
+import com.erkan.hat.TusSesi
+import com.erkan.hat.arananNumarayiHazirla
 import com.erkan.hat.R
 
 private val harfler = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO",
@@ -90,7 +93,10 @@ fun numaraBicimi(ham: String): String {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit, rehberAc: () -> Unit) {
-    var numara by rememberSaveable(ilk) { mutableStateOf(ilk.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }) }
+    var numara by rememberSaveable(ilk) { mutableStateOf(arananNumarayiHazirla(ilk)) }
+    val baglam = androidx.compose.ui.platform.LocalContext.current
+    val tusSesi = remember(baglam) { TusSesi(baglam.applicationContext) }
+    DisposableEffect(tusSesi) { onDispose { tusSesi.birak() } }
     val dokunma = LocalHapticFeedback.current
     // Tuş karşılıkları rehber değişince bir kez hesaplanır; her tuşta yeniden değil.
     val t9ler = remember(rehber) { rehber.associateWith { t9(it.ad) } }
@@ -167,7 +173,13 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         s.forEach { d ->
                             Tus(d, harfler[d].orEmpty(), Modifier.weight(1f),
-                                bas = { dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (numara.length < 16) numara += d },
+                                bas = {
+                                    dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (numara.length < 16) {
+                                        numara += d
+                                        tusSesi.cal(d)
+                                    }
+                                },
                                 uzun = {
                                     // Boşken: 1 sesli mesaj, 2–9 sıradaki favoriyi arar (hızlı arama). 0'a uzun basış "+".
                                     val fav = if (numara.isEmpty() && d in '2'..'9') com.erkan.hat.Telefon.favoriler().getOrNull(d - '2') else null
@@ -175,7 +187,10 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                                         d == '0' -> numara += '+'
                                         d == '1' && numara.isEmpty() -> { geri(); com.erkan.hat.Telefon.sesliMesaj() }
                                         fav != null -> ara(fav)
-                                        else -> numara += d
+                                        else -> {
+                                            numara += d
+                                            tusSesi.cal(d)
+                                        }
                                     }
                                 })
                         }
