@@ -72,9 +72,7 @@
 
     <string name="samsung_hatti">Samsung hattı</string>
     <string name="caliyor">çalıyor · %1$s</string>
-    <string name="kaydir">SAĞA CEVAPLA · SOLA REDDET</string>
-    <string name="birak_cevapla">BIRAK · CEVAPLA</string>
-    <string name="birak_reddet">BIRAK · REDDET</string>
+    <string name="kaydir">Sağa kaydırarak cevapla, sola kaydırarak reddet</string>
     <string name="sessize_al">Sessize al</string>
     <string name="sessiz">Sessiz</string>
     <string name="baglaniyor">Bağlanıyor</string>
@@ -134,6 +132,16 @@
     <string name="mesajlar_yakinda_aciklama">SMS okuma ve yanıtlama telefonun mesaj uygulamasında. Aşağıdaki düğme onu açar.</string>
 
     <string name="ayarlar_baslik">Ayarlar</string>
+    <string name="ayar_gorusme_ve_ses">Görüşme ve Ses</string>
+    <string name="ayar_gorunum_ve_listeler">Görünüm ve Listeler</string>
+    <string name="ayar_bildirimler">Bildirimler</string>
+    <string name="ayar_telefon_ve_izinler">Telefon Uygulaması ve İzinler</string>
+    <string name="ayar_hoparlor_acik">Otomatik hoparlör açık</string>
+    <string name="ayar_hoparlor_kapali">Otomatik hoparlör kapalı</string>
+    <string name="ayar_gorunum_ozet">Tema, vurgu rengi ve liste düzeni</string>
+    <string name="ayar_bildirim_acik">Bildirimler açık</string>
+    <string name="ayar_bildirim_kapali">Bildirimler kapalı</string>
+    <string name="ayar_izin_eksik">Kurulumu ve izinleri kontrol et</string>
     <string name="baglanti">Bağlantı</string>
     <string name="samsung_adresi">Samsung\'un Wi-Fi adresi</string>
     <string name="anahtar">Anahtar</string>
@@ -200,13 +208,24 @@
     <string name="tema_grafit">Grafit</string>
     <string name="gelen_arama">Gelen arama</string>
     <string name="gorusme">Görüşme</string>
-    <string name="secim_arka_plan">Arka plan</string>
     <string name="arka_halka">Ses halkası</string>
     <string name="arka_sade">Sade nabız</string>
-    <string name="arka_foto">Kişi fotoğrafı</string>
+    <string name="arka_foto">Tam ekran portre</string>
+    <string name="arka_halka_aciklama">Avatarın etrafında hareketli ses halkası.</string>
+    <string name="arka_sade_aciklama">Kişi renginde hafifçe yayılan halkalar.</string>
+    <string name="arka_foto_aciklama">Kişinin fotoğrafı ekranı kaplar ve yavaşça yakınlaşır.</string>
+    <string name="arka_yorunge">Yörünge</string>
+    <string name="arka_yorunge_aciklama">Koyu zeminde ince bir yörünge ve yavaş ışık izi.</string>
+    <string name="arka_isik">Işık dalgası</string>
+    <string name="arka_isik_aciklama">Koyu zeminde yumuşakça yer değiştiren ışık.</string>
+    <string name="gelen_temasi">Gelen arama teması</string>
+    <string name="gelen_tema_etkin">Kullanılıyor</string>
+    <string name="gelen_tema_uygula">Temayı uygula</string>
+    <string name="gelen_hareket">Gelen arama animasyonları</string>
     <string name="secim_cevaplama">Cevaplama</string>
     <string name="cevap_kaydirici">Kaydırıcı</string>
-    <string name="cevap_dugme">İki düğme</string>
+    <string name="cevap_dugme">Yuvarlak düğmeler</string>
+    <string name="cevap_genis">Geniş düğmeler</string>
     <string name="secim_akan_yazi">Akan yazı</string>
     <string name="acik">Açık</string>
     <string name="kapali">Kapalı</string>

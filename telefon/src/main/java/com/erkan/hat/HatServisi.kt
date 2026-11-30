@@ -72,7 +72,7 @@ class HatServisi : InCallService() {
         }
         bildir()
         if (call.details.callDirection == Call.Details.DIRECTION_OUTGOING &&
-            call.details.state != Call.STATE_RINGING) Telefon.arama.value.kimlik?.let { ac(it) }
+            call.telecomDurumu != Call.STATE_RINGING) Telefon.arama.value.kimlik?.let { ac(it) }
     }
 
     override fun onCallRemoved(call: Call) {
@@ -95,26 +95,30 @@ class HatServisi : InCallService() {
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         if (Build.VERSION.SDK_INT >= 34) return
         sesAkisi.eskiDurumGeldi(audioState)
-        otomatikSesiIlkKezUygula()
+        sensorDurumunuUygula()
     }
 
     override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+        if (Build.VERSION.SDK_INT < 34) return
         sesAkisi.etkinGeldi(callEndpoint)
-        otomatikSesiIlkKezUygula()
+        sensorDurumunuUygula()
     }
 
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+        if (Build.VERSION.SDK_INT < 34) return
         sesAkisi.seceneklerGeldi(availableEndpoints)
-        otomatikSesiIlkKezUygula()
+        sensorDurumunuUygula()
     }
 
     override fun onMuteStateChanged(isMuted: Boolean) { Telefon.sessizGeldi(isMuted) }
 
     internal fun sesCikisiSec(kimlik: String) { sesAkisi.elleSec(kimlik) }
 
-    private fun otomatikSesiIlkKezUygula() {
-        // Sensör, arama sesi hazır olmadan okunduysa ilk ses durumu gelince uygulanır.
-        if (!ilkUygulandi && sensor != null && sonUzak != null) { ana.removeCallbacks(uygula); ana.post(uygula) }
+    internal fun otomatikHoparloruGuncelle() { yakinlikGuncelle() }
+
+    private fun sensorDurumunuUygula() {
+        // Bir ses isteği tamamlanırken sensör değişmiş olabilir. En son ölçümü yeniden değerlendir.
+        if (sensor != null && sonUzak != null && !ana.hasCallbacks(uygula)) ana.post(uygula)
     }
 
     private var onPlanda = false
@@ -124,11 +128,9 @@ class HatServisi : InCallService() {
     private val sesAkisi = AndroidGorusmeSesi(this, ana)
     private var sensor: android.hardware.SensorEventListener? = null
     private var sonUzak: Boolean? = null
-    private var ilkUygulandi = false
     private val uygula = Runnable {
         val uzak = sonUzak ?: return@Runnable
         if (!com.erkan.hat.ui.Gorunum.otoHoparlor || !sesAkisi.cikisBiliniyor) return@Runnable
-        ilkUygulandi = true
         sesAkisi.otomatikSec(uzak)
     }
 
@@ -154,7 +156,10 @@ class HatServisi : InCallService() {
             sm.registerListener(d, yak, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
             sensor = d
         } else if (!gerek && sensor != null) {
-            sm.unregisterListener(sensor); sensor = null; sonUzak = null; ilkUygulandi = false; ana.removeCallbacks(uygula)
+            sm.unregisterListener(sensor)
+            sensor = null
+            sonUzak = null
+            ana.removeCallbacks(uygula)
         }
     }
 

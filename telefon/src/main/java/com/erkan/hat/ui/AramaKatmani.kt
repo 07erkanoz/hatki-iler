@@ -1,5 +1,6 @@
 package com.erkan.hat.ui
 
+import android.animation.ValueAnimator
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -42,9 +43,10 @@ internal fun AramaKatmani(seciliGorusme: String?, tusIstegi: Int, tusIstegiTamam
         if (arama.hal == AramaHali.CALIYOR) {
             if (sonGelen?.kimlik != arama.kimlik) sonEylem = null
         } else {
+            val gecis = if (Gorunum.gelenHareket && ValueAnimator.areAnimatorsEnabled()) GELEN_CAGRI_GECISI_MS.toLong() else 0L
             when (sonEylem) {
-                CagriEylemi.CEVAPLA -> if (arama.kimlik == sonGelen?.kimlik) delay(900)
-                CagriEylemi.REDDET -> if (arama.hal == AramaHali.BOSTA) delay(1400)
+                CagriEylemi.CEVAPLA -> if (arama.kimlik == sonGelen?.kimlik) delay(gecis)
+                CagriEylemi.REDDET -> if (arama.hal == AramaHali.BOSTA) delay(gecis)
                 else -> Unit
             }
             sonEylem = null

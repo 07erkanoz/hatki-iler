@@ -14,15 +14,15 @@ import java.util.Collections
 
 /**
  * Rehberdeki kişi fotoğrafları: telefonun kendi rehberinden okunur (büyük olanı yeğlenir).
- * Bellekte en fazla 512 px'e küçültülmüş hali tutulur.
+ * Avatar ve tam ekran portre için ayrı boyutlar aynı bellek bütçesini paylaşır.
  */
 object Foto {
-    private const val EN_BUYUK = 512
+    private data class Anahtar(val id: Long, val portre: Boolean)
     private var ctx: Context? = null
-    private val bellek = object : LruCache<Long, ImageBitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: Long, value: ImageBitmap) = value.width * value.height * 4
+    private val bellek = object : LruCache<Anahtar, ImageBitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: Anahtar, value: ImageBitmap) = value.width * value.height * 4
     }
-    private val yok = Collections.synchronizedSet(HashSet<Long>())
+    private val yok = Collections.synchronizedSet(HashSet<Anahtar>())
     private val _surum = MutableStateFlow(0)
     /** Rehber değişince artar; avatarlar buna göre yeniden yüklenir. */
     val surum: StateFlow<Int> = _surum
@@ -32,32 +32,37 @@ object Foto {
     fun unut() { bellek.evictAll(); yok.clear(); _surum.value++ }
 
     /** Bellekteyse hemen döner; ana iş parçacığında çağrılabilir. */
-    fun bellekte(id: Long): ImageBitmap? = bellek.get(id)
+    fun bellekte(id: Long, portre: Boolean = false): ImageBitmap? = bellek.get(Anahtar(id, portre))
 
     /** Rehberden okur. Arka planda çağır. */
-    fun yukle(id: Long): ImageBitmap? {
-        bellek.get(id)?.let { return it }
-        if (id in yok) return null
+    fun yukle(id: Long, portre: Boolean = false): ImageBitmap? {
+        val anahtar = Anahtar(id, portre)
+        bellek.get(anahtar)?.let { return it }
+        if (anahtar in yok) return null
         val c = ctx ?: return null
         val veri = runCatching {
             val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
             ContactsContract.Contacts.openContactPhotoInputStream(c.contentResolver, uri, true)?.use { it.readBytes() }
         }.getOrNull()
-        val b = veri?.let { coz(it) }
-        if (b == null) { yok += id; return null }
-        bellek.put(id, b)
+        val b = veri?.let { coz(it, if (portre) 1280 else 512) }
+        if (b == null) { yok += anahtar; return null }
+        bellek.put(anahtar, b)
         return b
     }
 
-    private fun coz(v: ByteArray): ImageBitmap? = runCatching {
+    private fun coz(v: ByteArray, sinir: Int): ImageBitmap? = runCatching {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(v, 0, v.size, o)
         var oran = 1
-        while (o.outWidth / (oran * 2) >= EN_BUYUK && o.outHeight / (oran * 2) >= EN_BUYUK) oran *= 2
+        while (maxOf(o.outWidth, o.outHeight) / (oran * 2) >= sinir) oran *= 2
         val bmp = BitmapFactory.decodeByteArray(v, 0, v.size, BitmapFactory.Options().apply {
             inSampleSize = oran; inPreferredConfig = Bitmap.Config.ARGB_8888
         }) ?: return null
-        bmp.prepareToDraw()
-        bmp.asImageBitmap()
+        val uzun = maxOf(bmp.width, bmp.height)
+        val sonuc = if (uzun > sinir) Bitmap.createScaledBitmap(bmp,
+            (bmp.width * sinir / uzun).coerceAtLeast(1), (bmp.height * sinir / uzun).coerceAtLeast(1), true) else bmp
+        if (sonuc !== bmp) bmp.recycle()
+        sonuc.prepareToDraw()
+        sonuc.asImageBitmap()
     }.getOrNull()
 }

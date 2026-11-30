@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,8 +75,6 @@ val VurguRenkleri = listOf(
     Color(0xFFB79CFF), Color(0xFFFF8AC2), Color(0xFFFF6B6B), Color(0xFFC6F36B), Color(0xFFECECEF),
 )
 
-/** Gelen arama arka planı. */
-enum class GelenArka { HALKA, SADE, FOTO }
 /** Görüşme ekranındaki ışıma. */
 enum class Isima { KISI, TEMA, YOK }
 
@@ -86,8 +85,9 @@ enum class Isima { KISI, TEMA, YOK }
 object Gorunum {
     private val _tema = mutableIntStateOf(0)
     private val _gelenArka = mutableIntStateOf(0)
-    private val _kaydirici = mutableStateOf(true)
-    private val _akanYazi = mutableStateOf(true)
+    private val _gelenHareket = mutableStateOf(true)
+    private var cevaplamalar by mutableStateOf(emptyMap<GelenArka, GelenCevaplama>())
+    private val _akanYazi = mutableStateOf(false)
     private val _isima = mutableIntStateOf(0)
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
@@ -101,8 +101,18 @@ object Gorunum {
     fun baslat() {
         _tema.intValue = Tercih.sayi("tema", 0).coerceIn(0, Temalar.size - 1)
         _gelenArka.intValue = Tercih.sayi("gelen_arka", 0).coerceIn(0, GelenArka.entries.size - 1)
-        _kaydirici.value = Tercih.sayi("kaydirici", 1) == 1
-        _akanYazi.value = Tercih.sayi("akan_yazi", 1) == 1
+        _gelenHareket.value = Tercih.sayi("gelen_hareket", 1) == 1
+        val oncekiCevaplama = if (Tercih.sayi("kaydirici", 1) == 1) GelenCevaplama.KAYDIRICI else GelenCevaplama.YUVARLAK
+        cevaplamalar = GelenArka.entries.associateWith { tema ->
+            val varsayilan = when (tema) {
+                GelenArka.YORUNGE -> GelenCevaplama.KAYDIRICI
+                GelenArka.ISIK -> GelenCevaplama.GENIS
+                else -> oncekiCevaplama
+            }
+            val saklanan = Tercih.sayi("gelen_cevaplama_" + tema.name, varsayilan.ordinal)
+            GelenCevaplama.entries.getOrElse(saklanan) { varsayilan }
+        }
+        _akanYazi.value = Tercih.sayi("akan_yazi", 0) == 1
         _isima.intValue = Tercih.sayi("isima", 0).coerceIn(0, Isima.entries.size - 1)
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
@@ -140,9 +150,16 @@ object Gorunum {
     var gelenArka: GelenArka
         get() = GelenArka.entries[_gelenArka.intValue]
         set(v) { _gelenArka.intValue = v.ordinal; Tercih.sayiYaz("gelen_arka", v.ordinal) }
-    var kaydirici: Boolean
-        get() = _kaydirici.value
-        set(v) { _kaydirici.value = v; Tercih.sayiYaz("kaydirici", if (v) 1 else 0) }
+    var gelenHareket: Boolean
+        get() = _gelenHareket.value
+        set(v) { _gelenHareket.value = v; Tercih.sayiYaz("gelen_hareket", if (v) 1 else 0) }
+    fun gelenCevaplama(tema: GelenArka): GelenCevaplama = cevaplamalar[tema] ?: GelenCevaplama.KAYDIRICI
+
+    fun gelenTemasiniUygula(tema: GelenArka, cevaplama: GelenCevaplama) {
+        cevaplamalar = cevaplamalar + (tema to cevaplama)
+        Tercih.sayiYaz("gelen_cevaplama_" + tema.name, cevaplama.ordinal)
+        gelenArka = tema
+    }
     var akanYazi: Boolean
         get() = _akanYazi.value
         set(v) { _akanYazi.value = v; Tercih.sayiYaz("akan_yazi", if (v) 1 else 0) }
@@ -324,19 +341,19 @@ fun Avatar(ad: String, boyut: Dp, sekil: Shape = CircleShape, yaziBoyutu: TextUn
 }
 
 @Composable
-fun kisiFotosu(ad: String, numara: String?): androidx.compose.ui.graphics.ImageBitmap? {
+fun kisiFotosu(ad: String, numara: String?, portre: Boolean = false): androidx.compose.ui.graphics.ImageBitmap? {
     val rehber by com.erkan.hat.Telefon.rehber.collectAsState()
     val surum by com.erkan.hat.Foto.surum.collectAsState()
     val kisi = remember(ad, numara, rehber) {
         (numara?.let { com.erkan.hat.Telefon.kisiBul(it) } ?: com.erkan.hat.Telefon.kisiAdla(ad))?.takeIf { it.foto && it.kisiId > 0 }
     } ?: return null
-    val hazir = com.erkan.hat.Foto.bellekte(kisi.kisiId)
-    val b by produceState(hazir, kisi.kisiId, surum) {
-        // Karo başka kişiye geçince (sıralama) eski fotoğraf kalmasın: her anahtar değişiminde yeniden atanır.
-        value = hazir
-        if (value == null) value = withContext(Dispatchers.IO) { com.erkan.hat.Foto.yukle(kisi.kisiId) }
+    return androidx.compose.runtime.key(kisi.kisiId, portre, surum) {
+        val hazir = com.erkan.hat.Foto.bellekte(kisi.kisiId, portre)
+        val b by produceState(hazir) {
+            if (value == null) value = withContext(Dispatchers.IO) { com.erkan.hat.Foto.yukle(kisi.kisiId, portre) }
+        }
+        b
     }
-    return b
 }
 
 val Yuvarlak16 = RoundedCornerShape(16.dp)

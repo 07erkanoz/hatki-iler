@@ -14,6 +14,7 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import android.text.format.DateFormat
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.IntentCompat
 import com.erkan.hat.ui.Renk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -268,7 +269,7 @@ internal object CevapsizBildirim {
 class CevapsizAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != TelecomManager.ACTION_SHOW_MISSED_CALLS_NOTIFICATION) return
-        val kayitUri = i.getParcelableExtra(TelecomManager.EXTRA_CALL_LOG_URI, Uri::class.java)
+        val kayitUri = IntentCompat.getParcelableExtra(i, TelecomManager.EXTRA_CALL_LOG_URI, Uri::class.java)
         val kayitKimligi = kayitUri?.takeIf { it.authority == Calls.CONTENT_URI.authority }?.lastPathSegment?.toLongOrNull()
         CevapsizBildirim.goster(c.applicationContext, i.getIntExtra(TelecomManager.EXTRA_NOTIFICATION_COUNT, 0),
             i.getStringExtra(TelecomManager.EXTRA_NOTIFICATION_PHONE_NUMBER), kayitKimligi, this)

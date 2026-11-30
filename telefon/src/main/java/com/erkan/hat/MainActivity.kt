@@ -67,6 +67,9 @@ import com.erkan.hat.ui.Sekme
 import com.erkan.hat.ui.TusTakimiDugmesi
 import com.erkan.hat.ui.TuslarEkrani
 import com.erkan.hat.ui.GelenEkrani
+import com.erkan.hat.ui.GelenArka
+import com.erkan.hat.ui.GelenCevaplama
+import com.erkan.hat.ui.Gorunum
 import com.erkan.hat.ui.GorusmeEkrani
 import com.erkan.hat.ui.varsayilanMi
 import androidx.compose.runtime.LaunchedEffect
@@ -151,6 +154,8 @@ private fun Uygulama() {
     var eksik by remember { mutableStateOf(false) }
     var hazir by remember { mutableStateOf(true) }
     var onizleme by remember { mutableIntStateOf(0) }
+    var gelenOnizlemeTemasi by rememberSaveable { mutableStateOf<GelenArka?>(null) }
+    var gelenOnizlemeCevabi by rememberSaveable { mutableStateOf<GelenCevaplama?>(null) }
     var ilkNumara by rememberSaveable { mutableStateOf("") }
     var aramaEkle by rememberSaveable { mutableStateOf(false) }
     var sadeceCevapsiz by rememberSaveable { mutableStateOf(false) }
@@ -248,7 +253,11 @@ private fun Uygulama() {
             exit = fadeOut(tween(180))) {
             CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
                 Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-                    AyarlarEkrani(BuildConfig.VERSION_NAME) { onizleme = it }
+                    AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
+                        gelenOnizlemeTemasi = tema
+                        gelenOnizlemeCevabi = cevaplama
+                        onizleme = ekran
+                    }
                 }
             }
         }
@@ -298,12 +307,17 @@ private fun Uygulama() {
             .padding(bottom = kartTabani + if (devamEden != null) 66.dp else 0.dp))
 
         // Ayarlar'daki önizleme: seçilen görünümle örnek bir arama; düğmeler yalnızca önizlemeyi kapatır.
-        AnimatedVisibility(onizleme != 0 && !aramaEkle, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
+        if (onizleme != 0 && !aramaEkle) {
             val ornek = stringResource(R.string.ornek_kisi)
-            if (onizleme == 1) GelenEkrani(ad = ornek, numara = "05550000000", kacinciArama = 1, sessiz = false,
-                sessizDegistir = {}, mesaj = null, hatirlat = {}, cevapla = {}, reddet = {},
-                gorusmeyeGec = { onizleme = 2 }, kapandi = { onizleme = 0 })
-            else {
+            if (onizleme == 1) {
+                val tema = gelenOnizlemeTemasi ?: Gorunum.gelenArka
+                val portre = if (tema == GelenArka.FOTO) remember(rehber) { rehber.firstOrNull { it.foto && it.kisiId > 0 } } else null
+                var sessiz by remember { mutableStateOf(false) }
+                GelenEkrani(ad = portre?.ad ?: ornek, numara = portre?.numara ?: "05550000000", kacinciArama = 1, sessiz = sessiz,
+                    sessizDegistir = { sessiz = !sessiz }, mesaj = null, hatirlat = {}, cevapla = {}, reddet = {},
+                    gorusmeyeGec = { onizleme = 2 }, kapandi = { onizleme = 0 }, arka = tema,
+                    cevaplama = gelenOnizlemeCevabi ?: Gorunum.gelenCevaplama(tema), onizlemedenCik = { onizleme = 0 })
+            } else {
                 // Önizlemede düğmeler yalnız görünümü değiştirir; gerçek çağrıya dokunmaz.
                 var ornekSessiz by remember { mutableStateOf(false) }
                 var ornekBekle by remember { mutableStateOf(false) }
