@@ -26,6 +26,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,26 +79,70 @@ import java.time.format.FormatStyle
 @Composable
 fun HatSatiri(hazir: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (hazir) CanliNokta() else YanipSonen(Renk.Sari)
+        SabitNokta(if (hazir) Renk.Nane else Renk.Sari)
         Text(if (hazir) hatEtiketi() else stringResource(R.string.varsayilan_hayir), style = yazi(12.sp, 600, Renk.Soluk, 0.24.sp))
     }
 }
 
+/**
+ * Arama kutusu. Kendiliğinden odak almaz (açılışta klavye çıkmasın): yalnız dokununca yazılabilir olur.
+ * Uygulama arka plana gidince [AramaTemizligi] artar ve kutu boşaltılır; doluyken sağda temizleme düğmesi durur.
+ */
 @Composable
 fun AramaKutusu(deger: String, degis: (String) -> Unit, modifier: Modifier = Modifier) {
+    val odak = remember { FocusRequester() }
+    val odakYoneticisi = LocalFocusManager.current
+    var etkin by remember { mutableStateOf(false) }
+    val temizlik = AramaTemizligi.intValue
+    var gorulenTemizlik by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(temizlik) }
+    LaunchedEffect(temizlik) {
+        if (temizlik != gorulenTemizlik) {
+            gorulenTemizlik = temizlik
+            if (deger.isNotEmpty()) degis("")
+            if (etkin) { etkin = false; odakYoneticisi.clearFocus() }
+        }
+    }
+    val klavye = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(etkin) {
+        if (etkin) {
+            kotlinx.coroutines.delay(16) // canFocus güncellendikten sonraki karede
+            runCatching { odak.requestFocus() }
+            klavye?.show()
+        }
+    }
     Row(
         modifier.fillMaxWidth().height(48.dp).clip(Yuvarlak16).background(Renk.Yuzey)
-            .border(1.dp, Renk.Cizgi2, Yuvarlak16).padding(horizontal = 16.dp),
+            .border(1.dp, Renk.Cizgi2, Yuvarlak16)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (etkin) runCatching { odak.requestFocus() } else etkin = true
+            }
+            .padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Ikon(Simge.ARA, Renk.Soluk, 18.dp)
         Box(Modifier.weight(1f)) {
             if (deger.isEmpty()) Text(stringResource(R.string.ara_ipucu), style = yazi(15.sp, 500, Renk.Soluk))
             BasicTextField(deger, degis, singleLine = true, textStyle = yazi(15.sp, 500, Renk.Metin),
-                cursorBrush = SolidColor(Renk.Nane), modifier = Modifier.fillMaxWidth())
+                cursorBrush = SolidColor(Renk.Nane),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { odakYoneticisi.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(odak)
+                    .focusProperties { canFocus = etkin }
+                    .onFocusChanged { if (!it.isFocused && etkin && deger.isEmpty()) etkin = false })
+            // Odak kapalıyken metin alanı dokunuşu yutar; bu katman dokunuşu alıp kutuyu yazılabilir yapar.
+            if (!etkin) Box(Modifier.matchParentSize().clickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null) { etkin = true })
         }
+        if (deger.isNotEmpty()) Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable { degis(""); etkin = false; odakYoneticisi.clearFocus() },
+            contentAlignment = Alignment.Center
+        ) { Ikon(Simge.KAPAT, Renk.Soluk, 18.dp, kalinlik = 2.4f) }
+        else Spacer(Modifier.width(10.dp))
     }
 }
+
+/** Uygulama arka plana her gidişte artar; arama kutuları bunu görünce boşalır. */
+val AramaTemizligi = androidx.compose.runtime.mutableIntStateOf(0)
 
 @Composable
 fun EksikIzinSeridi(tikla: () -> Unit) {
@@ -141,7 +195,7 @@ fun TurSimgesi(t: KayitTuru, boyut: androidx.compose.ui.unit.Dp = 14.dp) = when 
 fun AramalarEkrani(
     gecmis: List<Kayit>, rehber: List<com.erkan.hat.Kisi>, hazir: Boolean, eksikIzin: Boolean,
     sadeceCevapsiz: Boolean, filtreDegistir: (Boolean) -> Unit, arama: String, aramaDegistir: (String) -> Unit,
-    kisiAc: (String) -> Unit, ayarlarAc: () -> Unit, rehberAc: () -> Unit,
+    kisiAc: (String) -> Unit, ayarlarAc: () -> Unit,
 ) {
     val liste = rememberLazyListState()
     val gorunum = Gorunum.liste(ListeTuru.ARAMALAR)
@@ -289,17 +343,6 @@ fun AramalarEkrani(
                         .heightIn(min = 48.dp).padding(horizontal = 22.dp, vertical = 14.dp))
             }
         }
-    }
-    // Rehber: altta, gezinme çubuğunun üstünde (üst köşe bozuk dokunmatikte erişilemiyordu).
-    Row(
-        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 112.dp).height(46.dp)
-            .shadow(14.dp, RoundedCornerShape(23.dp)).clip(RoundedCornerShape(23.dp)).background(Renk.Yuzey2)
-            .border(1.dp, Renk.Cizgi, RoundedCornerShape(23.dp)).basinca(0.94f, rehberAc, stringResource(R.string.rehber))
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Ikon(Simge.KISI, Renk.Metin, 18.dp, kalinlik = 2.2f)
-        Text(stringResource(R.string.rehber), style = yazi(14.sp, 800))
     }
     }
 }

@@ -88,7 +88,7 @@
     <string name="liste_sec">List to customize</string>
     <string name="liste_font">Typeface</string>
     <string name="liste_font_sistem">System</string>
-    <string name="liste_font_inter">Inter</string>
+    <string name="liste_font_inter">Manrope</string>
     <string name="liste_font_serif">Serif</string>
     <string name="liste_boyut">Text size</string>
     <string name="liste_boyut_kucuk">Small</string>
@@ -108,6 +108,10 @@
     <string name="ses_bekleniyor">Setting up audio</string>
     <string name="ses_yok">No audio: the Samsung couldn\'t set up the bridge</string>
     <string name="mikrofon">Mic</string>
+    <string name="sessiz_kisa">Mute</string>
+    <string name="sesi_ac">Unmute</string>
+    <string name="ekle_kisa">Add</string>
+    <string name="ses_kisa">Audio</string>
     <string name="hoparlor">Speaker</string>
     <string name="ses_cikisi">Audio output</string>
     <string name="ses_cikisi_etkin">Audio output · %1$s</string>
@@ -117,6 +121,7 @@
     <string name="ses_bluetooth_aygiti">Bluetooth device %1$d</string>
     <string name="ses_cikisi_degismedi">Could not change audio output.</string>
     <string name="tuslar">Keypad</string>
+    <string name="diger_secenekler">More</string>
     <string name="bitir">End</string>
 
     <string name="mesajlar_baslik">Messages</string>

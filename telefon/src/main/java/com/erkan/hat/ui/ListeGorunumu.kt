@@ -17,21 +17,21 @@ internal enum class ListeFontu(val baslik: Int) {
 
     val aile: FontFamily get() = when (this) {
         SISTEM -> FontFamily.Default
-        INTER -> Inter
+        INTER -> Manrope
         SERIF -> FontFamily.Serif
     }
 }
 
 internal enum class ListeBoyutu(val baslik: Int, val ad: Int, val ayrinti: Int) {
-    KUCUK(R.string.liste_boyut_kucuk, 16, 13),
-    NORMAL(R.string.liste_boyut_normal, 18, 14),
-    BUYUK(R.string.liste_boyut_buyuk, 20, 15)
+    KUCUK(R.string.liste_boyut_kucuk, 15, 13),
+    NORMAL(R.string.liste_boyut_normal, 17, 14),
+    BUYUK(R.string.liste_boyut_buyuk, 19, 15)
 }
 
 internal enum class ListeYogunlugu(val baslik: Int, val dikey: Int, val avatar: Int) {
-    SIK(R.string.liste_yogun_sik, 5, 40),
-    NORMAL(R.string.liste_yogun_normal, 9, 44),
-    FERAH(R.string.liste_yogun_ferah, 15, 48)
+    SIK(R.string.liste_yogun_sik, 7, 40),
+    NORMAL(R.string.liste_yogun_normal, 11, 44),
+    FERAH(R.string.liste_yogun_ferah, 16, 48)
 }
 
 internal data class ListeGorunumu(
@@ -42,11 +42,12 @@ internal data class ListeGorunumu(
     val dikeyBosluk get() = yogunluk.dikey.dp
     val avatarBoyutu get() = yogunluk.avatar.dp
 
+    // Liste metni okunur olsun: ad orta kalınlıkta, ayrıntı normal; satır aralığı yazı boyunun ~1,35 katı.
     fun adStili(renk: Color = Renk.Metin): TextStyle =
-        yazi(boyut.ad.sp, 600, renk).copy(fontFamily = font.aile, lineHeight = (boyut.ad + 5).sp)
+        yazi(boyut.ad.sp, 500, renk, 0.sp).copy(fontFamily = font.aile, lineHeight = (boyut.ad * 1.35f).sp)
 
     fun ayrintiStili(renk: Color = Renk.Metin2): TextStyle =
-        yazi(boyut.ayrinti.sp, 500, renk).copy(fontFamily = font.aile, lineHeight = (boyut.ayrinti + 4).sp)
+        yazi(boyut.ayrinti.sp, 400, renk, 0.1.sp).copy(fontFamily = font.aile, lineHeight = (boyut.ayrinti * 1.4f).sp)
 
     fun kaydet(tur: ListeTuru) {
         Tercih.sayiYaz("liste_${tur.anahtar}_font", font.ordinal)

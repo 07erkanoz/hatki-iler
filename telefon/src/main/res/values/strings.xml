@@ -90,7 +90,7 @@
     <string name="liste_sec">Düzenlenecek liste</string>
     <string name="liste_font">Yazı tipi</string>
     <string name="liste_font_sistem">Sistem</string>
-    <string name="liste_font_inter">Inter</string>
+    <string name="liste_font_inter">Manrope</string>
     <string name="liste_font_serif">Serif</string>
     <string name="liste_boyut">Yazı boyutu</string>
     <string name="liste_boyut_kucuk">Küçük</string>
@@ -110,6 +110,10 @@
     <string name="ses_bekleniyor">Ses bağlantısı kuruluyor</string>
     <string name="ses_yok">Ses gelmiyor: Samsung köprüyü kuramadı</string>
     <string name="mikrofon">Mikrofon</string>
+    <string name="sessiz_kisa">Sessiz</string>
+    <string name="sesi_ac">Sesi aç</string>
+    <string name="ekle_kisa">Ekle</string>
+    <string name="ses_kisa">Ses</string>
     <string name="hoparlor">Hoparlör</string>
     <string name="ses_cikisi">Ses çıkışı</string>
     <string name="ses_cikisi_etkin">Ses çıkışı · %1$s</string>
@@ -119,6 +123,7 @@
     <string name="ses_bluetooth_aygiti">Bluetooth aygıtı %1$d</string>
     <string name="ses_cikisi_degismedi">Ses çıkışı değiştirilemedi.</string>
     <string name="tuslar">Tuşlar</string>
+    <string name="diger_secenekler">Diğer</string>
     <string name="bitir">Bitir</string>
 
     <string name="mesajlar_baslik">Mesajlar</string>

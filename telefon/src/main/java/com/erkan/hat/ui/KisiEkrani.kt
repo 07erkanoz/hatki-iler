@@ -168,7 +168,6 @@ fun KisiEkrani(
                 }
             }
         }
-        AltGeri(geri, Modifier.align(Alignment.BottomStart))
     }
 }
 

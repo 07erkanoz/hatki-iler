@@ -63,8 +63,10 @@ val LocalAcilis = androidx.compose.runtime.compositionLocalOf { 0L }
 fun Modifier.yuksel(gecikmeMs: Int = 0, mesafe: Dp = 14.dp, sureMs: Int = 500): Modifier = composed {
     val acilis = LocalAcilis.current
     val canli = remember { acilis == 0L || android.os.SystemClock.uptimeMillis() - acilis < 700 }
-    val a = remember { Animatable(if (canli) 0f else 1f) }
-    LaunchedEffect(Unit) { if (canli) a.animateTo(1f, tween(sureMs, gecikmeMs, Yay)) }
+    // Kaydırırken ekrana giren satırlar canlanmaz: animasyon nesnesi ve katman hiç kurulmaz.
+    if (!canli) return@composed Modifier
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(sureMs, gecikmeMs, Yay)) }
     graphicsLayer {
         alpha = a.value
         translationY = (1f - a.value) * mesafe.toPx()
@@ -95,6 +97,16 @@ fun CanliNokta(renk: Color = Renk.Nane, boyut: Dp = 7.dp) {
     })
 }
 
+/** Durağan nokta ve hafif halesi: sürekli açık ekranlarda sonsuz animasyon yerine (kare harcamaz). */
+@Composable
+fun SabitNokta(renk: Color = Renk.Nane, boyut: Dp = 7.dp) {
+    Box(Modifier.size(boyut).drawBehind {
+        val r = size.minDimension / 2
+        drawCircle(renk.copy(alpha = 0.22f), radius = r + 3.dp.toPx())
+        drawCircle(renk, radius = r)
+    })
+}
+
 /** Yanıp sönen kırmızı nokta (blink). */
 @Composable
 fun YanipSonen(renk: Color = Renk.Kirmizi, boyut: Dp = 7.dp) {
@@ -103,11 +115,11 @@ fun YanipSonen(renk: Color = Renk.Kirmizi, boyut: Dp = 7.dp) {
     Box(Modifier.size(boyut).clip(CircleShape).background(renk.copy(alpha = a)))
 }
 
-enum class Sekme { FAVORILER, ARAMALAR, TUSLAR, MESAJLAR, AYARLAR }
+enum class Sekme { FAVORILER, ARAMALAR, TUSLAR, REHBER, AYARLAR }
 
 /** Yüzen gezinme çubuğu: beş bölme, ortada yükseltilmiş tuş takımı düğmesi. */
 @Composable
-fun GezinmeCubugu(secili: Sekme, okunmamis: Int, sec: (Sekme) -> Unit, modifier: Modifier = Modifier) {
+fun GezinmeCubugu(secili: Sekme, sec: (Sekme) -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .padding(horizontal = 16.dp)
@@ -121,7 +133,7 @@ fun GezinmeCubugu(secili: Sekme, okunmamis: Int, sec: (Sekme) -> Unit, modifier:
             GezinmeOgesi(Simge.YILDIZ, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_favoriler), secili == Sekme.FAVORILER, doluSecili = true) { sec(Sekme.FAVORILER) }
             GezinmeOgesi(Simge.TELEFON, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_aramalar), secili == Sekme.ARAMALAR) { sec(Sekme.ARAMALAR) }
             Box(Modifier.weight(1f))
-            GezinmeOgesi(Simge.MESAJ, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_mesajlar), secili == Sekme.MESAJLAR, rozet = okunmamis) { sec(Sekme.MESAJLAR) }
+            GezinmeOgesi(Simge.KISI, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.rehber), secili == Sekme.REHBER) { sec(Sekme.REHBER) }
             GezinmeOgesi(Simge.AYAR, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_ayarlar), secili == Sekme.AYARLAR) { sec(Sekme.AYARLAR) }
         }
     }

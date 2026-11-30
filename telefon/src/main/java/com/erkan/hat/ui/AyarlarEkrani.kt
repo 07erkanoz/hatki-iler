@@ -90,7 +90,6 @@ fun AyarlarEkrani(surum: String, onizle: (Int) -> Unit) {
     var yenile by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { yenile++; onPauseOrDispose { } }
     val izinIste = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yenile++; Telefon.yenile() }
-    val smsIste = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { yenile++; com.erkan.hat.Mesajlar.yenile() }
     val rolIste = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { yenile++; Telefon.yenile() }
 
     Column(
@@ -130,11 +129,6 @@ fun AyarlarEkrani(surum: String, onizle: (Int) -> Unit) {
                 Ayrac()
                 IzinSatiri(stringResource(R.string.izin_telefon), stringResource(R.string.izin_telefon_neden),
                     izinVar(ctx, Manifest.permission.CALL_PHONE)) { izinIste.launch(Manifest.permission.CALL_PHONE) }
-                Ayrac()
-                IzinSatiri(stringResource(R.string.izin_sms), stringResource(R.string.izin_sms_neden),
-                    izinVar(ctx, Manifest.permission.READ_SMS) && izinVar(ctx, Manifest.permission.SEND_SMS)) {
-                    smsIste.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS))
-                }
                 Ayrac()
                 IzinSatiri(stringResource(R.string.izin_bildirim), stringResource(R.string.izin_bildirim_neden),
                     izinVar(ctx, Manifest.permission.POST_NOTIFICATIONS)) { izinIste.launch(Manifest.permission.POST_NOTIFICATIONS) }

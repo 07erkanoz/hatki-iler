@@ -207,35 +207,14 @@ private fun Karo(
         Text(bashHarfler(f.ad), style = yazi(if (buyuk) 150.sp else 64.sp, 900, Color(0x470A0A0A), (-4).sp),
             maxLines = 1, softWrap = false,
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = if (buyuk) (-34).dp else (-14).dp))
-        if (buyuk && foto == null) EsitleyiciCubuklar(Modifier.align(Alignment.TopStart).padding(18.dp))
         // Ad karoda yazılmaz (fotoğraf ya da baş harfler yeter); erişilebilirlik için dokunma etiketinde durur.
-        val dugme = if (buyuk) 48.dp else 36.dp
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(10.dp).size(dugme).clip(CircleShape).background(Renk.Siyah10)
-                .basinca(0.88f, { ara(f.numara) }, stringResource(R.string.ara) + " " + f.ad),
-            contentAlignment = Alignment.Center
-        ) { Ikon(Simge.TELEFON, renk, 18.dp, dolu = true) }
+        // Karonun üstünde ayrı arama düğmesi yok: dokununca kişi kartı açılır, oradan aranır.
         if (duzenle) {
             Box(
                 Modifier.align(Alignment.TopStart).padding(10.dp).size(30.dp).clip(CircleShape).background(Renk.Siyah10)
                     .clickable { cikar(f.numara) },
                 contentAlignment = Alignment.Center
             ) { Ikon(Simge.EKSI, Renk.KirmiziAcik, 14.dp, kalinlik = 3f) }
-        }
-    }
-}
-
-/** Büyük karodaki dört siyah çubuk (bar): aşağıdan büyüyüp küçülür. */
-@Composable
-private fun EsitleyiciCubuklar(modifier: Modifier) {
-    val t = rememberInfiniteTransition(label = "cubuk")
-    Row(modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-        listOf(0, 200, 400, 100).forEach { g ->
-            val s by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(800, g), RepeatMode.Reverse,
-                androidx.compose.animation.core.StartOffset(g)), label = "s$g")
-            Box(Modifier.width(3.dp).fillMaxHeight().graphicsLayer {
-                scaleY = s; transformOrigin = TransformOrigin(0.5f, 1f)
-            }.clip(RoundedCornerShape(2.dp)).background(Renk.Siyah10))
         }
     }
 }

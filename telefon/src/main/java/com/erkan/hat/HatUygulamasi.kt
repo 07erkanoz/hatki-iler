@@ -16,7 +16,6 @@ class HatUygulamasi : Application() {
         Foto.baslat(this)
         Bildirim.kanallar(this)
         Telefon.baslat(this)
-        Mesajlar.baslat(this)
         CoroutineScope(Dispatchers.Main.immediate).launch {
             snapshotFlow { Gorunum.tema to Gorunum.vurgu }.drop(1).collect {
                 Bildirim.temayiGuncelle(this@HatUygulamasi)
