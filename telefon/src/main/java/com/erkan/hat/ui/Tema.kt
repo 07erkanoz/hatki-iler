@@ -265,6 +265,7 @@ object Simge {
     const val TUS_TAKIMI = "M6 5h.01 M12 5h.01 M18 5h.01 M6 11h.01 M12 11h.01 M18 11h.01 M6 17h.01 M12 17h.01 M18 17h.01 M12 22h.01"
     const val DAHA = "M5 12h.01 M12 12h.01 M19 12h.01"
     const val KAPAT = "M18 6 6 18 M6 6l12 12"
+    const val COP = "M4 7h16 M10 11v6 M14 11v6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12 M9 7V4h6v3"
     const val KISI_DOLU = "M12 3.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M3.5 21a8.5 8.5 0 0 1 17 0z"
     const val WIFI = "M5 12.6a10 10 0 0 1 14 0 M8.5 16.1a5 5 0 0 1 7 0 M2 8.8a15 15 0 0 1 20 0 M12 20h.01"
 }

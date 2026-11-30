@@ -239,16 +239,19 @@ fun AramalarEkrani(
         araniyor -> sayfa.kayitlar
         else -> gecmis
     }
-    val gruplar = remember(gosterilen, sadeceCevapsiz) {
-        gosterilen.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
+    // Kaydırılarak silinen (geri alınabilir) kayıtlar listede görünmez.
+    val gorunur by remember(gosterilen) { androidx.compose.runtime.derivedStateOf { gosterilen.filterNot(KayitSilme::gizliMi) } }
+    val gruplar = remember(gorunur, sadeceCevapsiz) {
+        gorunur.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
             .groupBy { gun(it.zaman) }.mapValues { (_, kayitlar) ->
-                val birlesik = ArrayList<Pair<Kayit, Int>>()
+                // Art arda aynı numaradan aynı türde aramalar tek satır; satır, içindeki bütün kayıtları taşır.
+                val birlesik = ArrayList<Pair<Kayit, MutableList<Kayit>>>()
                 for (kayit in kayitlar) {
                     val son = birlesik.lastOrNull()
                     if (son != null && son.first.tur == kayit.tur && kayit.numara.isNotBlank() &&
                         com.erkan.hat.ayniNumara(son.first.numara, kayit.numara)) {
-                        birlesik[birlesik.lastIndex] = son.first to son.second + 1
-                    } else birlesik.add(kayit to 1)
+                        son.second.add(kayit)
+                    } else birlesik.add(kayit to mutableListOf(kayit))
                 }
                 birlesik
             }
@@ -332,8 +335,10 @@ fun AramalarEkrani(
                 Text(gunAdi(satirlar.first().first.zaman), style = yazi(12.sp, 600, Renk.Soluk2),
                     modifier = Modifier.padding(start = 22.dp, top = 16.dp, bottom = 6.dp))
             }
-            itemsIndexed(satirlar, key = { i, satir -> satir.first.kimlik ?: "onsuz-$gun-$i" }) { sira, (k, adet) ->
-                AramaSatiri(k, adet, gorunum, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
+            itemsIndexed(satirlar, key = { i, satir -> satir.first.kimlik ?: "onsuz-$gun-$i" }) { sira, (k, uyeler) ->
+                KaydirSil({ KayitSilme.sil(uyeler.toList()) }, Modifier.animateItem()) {
+                    AramaSatiri(k, uyeler.size, gorunum, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
+                }
             }
         }
         if (araniyor && gecmisIzni && !yukleniyor && (sayfa.devam != null || hata)) {

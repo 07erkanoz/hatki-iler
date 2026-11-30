@@ -153,11 +153,41 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                 }
                 Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (numara.isEmpty()) stringResource(R.string.numara_gir) else numaraBicimi(numara),
-                        style = yazi(if (numara.length > 13) 26.sp else 32.sp, 700, if (numara.isEmpty()) Renk.Soluk2 else Renk.Metin, (-0.4).sp),
-                        textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 44.dp)
-                    )
+                    // Numaraya uzun basınca Yapıştır / Kopyala menüsü.
+                    var pano by remember { mutableStateOf(false) }
+                    val panoBos = stringResource(R.string.panoda_numara_yok)
+                    Box(Modifier.weight(1f).padding(start = 44.dp)) {
+                        Text(
+                            if (numara.isEmpty()) stringResource(R.string.numara_gir) else numaraBicimi(numara),
+                            style = yazi(if (numara.length > 13) 26.sp else 32.sp, 700, if (numara.isEmpty()) Renk.Soluk2 else Renk.Metin, (-0.4).sp),
+                            textAlign = TextAlign.Center, maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                                onClick = {}, onLongClick = {
+                                    dokunma.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    pano = true
+                                })
+                        )
+                        androidx.compose.material3.DropdownMenu(pano, { pano = false }, containerColor = Renk.Yuzey2) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.yapistir), style = yazi(15.sp, 600)) },
+                                onClick = {
+                                    pano = false
+                                    val pk = baglam.getSystemService(android.content.ClipboardManager::class.java)
+                                    val metin = pk.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(baglam)?.toString().orEmpty()
+                                    val yeni = arananNumarayiHazirla(metin)
+                                    if (yeni.any { it.isDigit() }) numara = yeni
+                                    else android.widget.Toast.makeText(baglam, panoBos, android.widget.Toast.LENGTH_SHORT).show()
+                                })
+                            if (numara.isNotEmpty()) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.kopyala), style = yazi(15.sp, 600)) },
+                                onClick = {
+                                    pano = false
+                                    baglam.getSystemService(android.content.ClipboardManager::class.java)
+                                        .setPrimaryClip(android.content.ClipData.newPlainText("numara", numara))
+                                })
+                        }
+                    }
                     Box(
                         Modifier.size(44.dp).clip(CircleShape)
                             .combinedClickable(onClick = { numara = numara.dropLast(1) }, onLongClick = { numara = "" })

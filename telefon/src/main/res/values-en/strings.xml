@@ -41,7 +41,7 @@
     <string name="reddedilen">Declined</string>
     <string name="gecmis_bos">Call history hasn\'t arrived yet</string>
     <string name="sik_arananlar">Frequently called</string>
-    <string name="son_30_gun">last 30 days</string>
+    <string name="son_30_gun">last 90 days</string>
     <string name="arama_sayisi">%1$d calls</string>
     <string name="duzenle">Edit</string>
     <string name="bitti">Done</string>
@@ -58,6 +58,8 @@
     <string name="favori">Favorite</string>
     <string name="favorile">Add favorite</string>
     <string name="kopyala">Copy</string>
+    <string name="yapistir">Paste</string>
+    <string name="panoda_numara_yok">No number on the clipboard</string>
     <string name="kopyalandi">Number copied</string>
     <string name="toplam_arama">calls</string>
     <string name="toplam_sure">total time</string>
@@ -260,4 +262,9 @@
     <string name="izin_arka_plan">Run in background</string>
     <string name="izin_arka_plan_neden">Battery restriction off, so calls and notifications arrive without delay</string>
     <string name="secim_baglaninca_titres">Vibrate on connect</string>
+    <string name="geri_al">Undo</string>
+    <plurals name="kayit_silindi">
+        <item quantity="one">%d entry deleted</item>
+        <item quantity="other">%d entries deleted</item>
+    </plurals>
 </resources>

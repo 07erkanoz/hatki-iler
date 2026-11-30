@@ -43,7 +43,7 @@
     <string name="reddedilen">Reddedilen</string>
     <string name="gecmis_bos">Arama geçmişi henüz gelmedi</string>
     <string name="sik_arananlar">Sık arananlar</string>
-    <string name="son_30_gun">son 30 gün</string>
+    <string name="son_30_gun">son 90 gün</string>
     <string name="arama_sayisi">%1$d arama</string>
     <string name="duzenle">Düzenle</string>
     <string name="bitti">Bitti</string>
@@ -60,6 +60,8 @@
     <string name="favori">Favori</string>
     <string name="favorile">Favorile</string>
     <string name="kopyala">Kopyala</string>
+    <string name="yapistir">Yapıştır</string>
+    <string name="panoda_numara_yok">Panoda numara yok</string>
     <string name="kopyalandi">Numara kopyalandı</string>
     <string name="toplam_arama">arama</string>
     <string name="toplam_sure">toplam süre</string>
@@ -262,4 +264,9 @@
     <string name="izin_arka_plan">Arka planda çalışma</string>
     <string name="izin_arka_plan_neden">Pil kısıtlaması kapatılır; aramalar ve bildirimler gecikmeden gelir</string>
     <string name="secim_baglaninca_titres">Açılınca titreşim</string>
+    <string name="geri_al">Geri al</string>
+    <plurals name="kayit_silindi">
+        <item quantity="one">%d kayıt silindi</item>
+        <item quantity="other">%d kayıt silindi</item>
+    </plurals>
 </resources>

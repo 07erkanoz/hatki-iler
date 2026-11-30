@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -250,9 +251,14 @@ private fun Uygulama() {
             }
         }
 
-        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)) {
-            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) })
-            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.TopCenter).offset(y = (-22).dp))
+        // Listeler çubuğun arkasında zemine karışarak kaybolur.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp).background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
+        // Ada: solda yüzen sekme hapı, sağda tuş takımı.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
+            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
         }
 
         AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
@@ -267,11 +273,14 @@ private fun Uygulama() {
             val k = numaraAnahtari(n)
             @Suppress("UNUSED_EXPRESSION") favoriSurum
             CompositionLocalProvider(LocalAcilis provides remember(n) { SystemClock.uptimeMillis() }) {
-            KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) }, Telefon.favoriMi(n),
+            KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) && !com.erkan.hat.ui.KayitSilme.gizliMi(it) }, Telefon.favoriMi(n),
                 geri = { kisi = null }, ara = { ara(n) }, mesaj = { mesajGonder(ctx, n) },
                 favoriDegistir = { Telefon.favoriDegistir(n); favoriSurum++ })
             }
         }
+
+        // Kaydırarak silinen kayıt için "Geri al": alt çubuğun hemen üstünde.
+        com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
 
         // Ayarlar'daki önizleme: seçilen görünümle örnek bir arama; düğmeler yalnızca önizlemeyi kapatır.
         AnimatedVisibility(onizleme != 0 && !aramaEkle, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {

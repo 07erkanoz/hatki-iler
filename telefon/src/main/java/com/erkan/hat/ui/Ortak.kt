@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -117,66 +118,66 @@ fun YanipSonen(renk: Color = Renk.Kirmizi, boyut: Dp = 7.dp) {
 
 enum class Sekme { FAVORILER, ARAMALAR, TUSLAR, REHBER, AYARLAR }
 
-/** Yüzen gezinme çubuğu: beş bölme, ortada yükseltilmiş tuş takımı düğmesi. */
+/**
+ * "Ada" gezinme çubuğu: yüzen hap. Seçili sekme nane kapsül içinde adıyla genişler, diğerleri yalnız simge.
+ * Tuş takımı ayrı bir düğmedir ([TusTakimiDugmesi]).
+ */
 @Composable
 fun GezinmeCubugu(secili: Sekme, sec: (Sekme) -> Unit, modifier: Modifier = Modifier) {
-    Box(
+    val sekil = RoundedCornerShape(30.dp)
+    Row(
         modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .height(72.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(Renk.Yuzey2.copy(alpha = 0.86f))
-            .border(1.dp, Renk.Cizgi, RoundedCornerShape(26.dp))
+            .height(60.dp)
+            .shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(sekil)
+            .background(Renk.Yuzey2.copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), sekil)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
-            GezinmeOgesi(Simge.YILDIZ, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_favoriler), secili == Sekme.FAVORILER, doluSecili = true) { sec(Sekme.FAVORILER) }
-            GezinmeOgesi(Simge.TELEFON, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_aramalar), secili == Sekme.ARAMALAR) { sec(Sekme.ARAMALAR) }
-            Box(Modifier.weight(1f))
-            GezinmeOgesi(Simge.KISI, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.rehber), secili == Sekme.REHBER) { sec(Sekme.REHBER) }
-            GezinmeOgesi(Simge.AYAR, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_ayarlar), secili == Sekme.AYARLAR) { sec(Sekme.AYARLAR) }
-        }
+        val r = com.erkan.hat.R.string.sekme_favoriler
+        GezinmeOgesi(Simge.YILDIZ, androidx.compose.ui.res.stringResource(r), secili == Sekme.FAVORILER) { sec(Sekme.FAVORILER) }
+        GezinmeOgesi(Simge.TELEFON, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_aramalar), secili == Sekme.ARAMALAR) { sec(Sekme.ARAMALAR) }
+        GezinmeOgesi(Simge.KISI, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.rehber), secili == Sekme.REHBER) { sec(Sekme.REHBER) }
+        GezinmeOgesi(Simge.AYAR, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.sekme_ayarlar), secili == Sekme.AYARLAR) { sec(Sekme.AYARLAR) }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.GezinmeOgesi(
-    simge: String, ad: String, secili: Boolean, doluSecili: Boolean = false, rozet: Int = 0, tikla: () -> Unit
-) {
-    val renk = if (secili) Renk.Nane else Renk.Soluk
-    Box(Modifier.weight(1f).height(72.dp).basinca(0.9f, tikla), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Ikon(simge, renk, 22.dp, dolu = doluSecili && secili)
-            Text(ad, style = yazi(11.sp, 700, renk))
-        }
-        if (rozet > 0) {
-            Box(
-                Modifier.align(Alignment.TopCenter).offset(x = 14.dp, y = 10.dp).height(18.dp).widthIn(min = 18.dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Renk.Rozet).padding(horizontal = 5.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("$rozet", style = yazi(11.sp, 800, Renk.KirmiziKoyu)) }
-        }
+private fun GezinmeOgesi(simge: String, ad: String, secili: Boolean, tikla: () -> Unit) {
+    val zemin by androidx.compose.animation.animateColorAsState(if (secili) Renk.Nane else Color.Transparent,
+        tween(320, easing = Yay), label = "gz")
+    val renk by androidx.compose.animation.animateColorAsState(if (secili) Renk.NaneKoyu else Renk.Soluk,
+        tween(320, easing = Yay), label = "gr")
+    Row(
+        Modifier.height(48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(zemin)
+            .basinca(0.92f, tikla, ad)
+            .animateContentSize(tween(360, easing = Yay))
+            .padding(horizontal = if (secili) 16.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+    ) {
+        Ikon(simge, renk, 21.dp, kalinlik = if (secili) 2.4f else 2f)
+        if (secili) Text(ad, style = yazi(13.sp, 800, renk), maxLines = 1)
     }
 }
 
-/** Gezinme çubuğunun ortasındaki, yukarı taşan nane rengi tuş takımı düğmesi. */
+/** Ada çubuğunun sağındaki yuvarlak tuş takımı düğmesi: açık zemin, koyu noktalar. */
 @Composable
 fun TusTakimiDugmesi(tikla: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(72.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Renk.Zemin)
-            .padding(6.dp)
-            .shadow(16.dp, RoundedCornerShape(22.dp), ambientColor = Renk.Nane, spotColor = Renk.Nane)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Renk.Nane)
-            .basinca(0.92f, tikla, "Tuş takımı"),
+            .size(60.dp)
+            .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(CircleShape)
+            .background(Renk.Metin)
+            .basinca(0.92f, tikla, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.tuslar)),
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.size(24.dp).drawBehind {
             val u = size.width / 24f
-            val c = Renk.NaneKoyu
+            val c = Renk.Zemin
             for (y in listOf(5f, 11f, 17f)) for (x in listOf(6f, 12f, 18f)) drawCircle(c, 1.8f * u, Offset(x * u, y * u))
             drawCircle(c, 1.4f * u, Offset(12f * u, 22f * u))
         })

@@ -459,6 +459,28 @@ object Telefon {
         }
     }
 
+    /** Seçilen kayıtları siler: kimliği bilinen kayıt satır kimliğiyle, bilinmeyen zaman ve numarayla. */
+    fun kayitlariSil(kayitlar: List<Kayit>) {
+        val c = ctx ?: return
+        if (kayitlar.isEmpty() || !izin(Manifest.permission.WRITE_CALL_LOG)) return
+        val kimlikler = kayitlar.mapNotNull { it.kimlik }.toSet()
+        _gecmis.value = _gecmis.value.filterNot { k ->
+            (k.kimlik != null && k.kimlik in kimlikler) ||
+                kayitlar.any { it.kimlik == null && it.zaman == k.zaman && ayniNumara(it.numara, k.numara) }
+        }
+        isci.execute {
+            runCatching {
+                val uri = android.provider.CallLog.Calls.CONTENT_URI
+                kayitlar.forEach { k ->
+                    if (k.kimlik != null) c.contentResolver.delete(uri, android.provider.CallLog.Calls._ID + "=?", arrayOf(k.kimlik.toString()))
+                    else c.contentResolver.delete(uri, android.provider.CallLog.Calls.DATE + "=? AND " +
+                        android.provider.CallLog.Calls.NUMBER + "=?", arrayOf(k.zaman.toString(), k.numara))
+                }
+            }
+            yenile()
+        }
+    }
+
     private fun titret() {
         val c = ctx ?: return
         runCatching {

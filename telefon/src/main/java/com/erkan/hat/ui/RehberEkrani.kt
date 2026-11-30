@@ -147,7 +147,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
         // Yeni kişi: altta, başparmakla erişilir. Google Kişiler açılır, hesap orada seçilir.
         val ctx = androidx.compose.ui.platform.LocalContext.current
         Row(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 112.dp).height(46.dp)
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 92.dp).height(46.dp)
                 .clip(RoundedCornerShape(25.dp)).background(Renk.Nane)
                 .basinca(0.94f, { com.erkan.hat.Kisiler.yeni(ctx, if (sorgu.any { it.isDigit() } && sorgu.none { it.isLetter() }) sorgu else "") })
                 .padding(horizontal = 22.dp),
