@@ -457,13 +457,18 @@ private fun Kaydirici(
             .border(1.dp, cerceve, sekil)
     ) {
         val yarim = constraints.maxWidth / 2f
-        // Merkezden yana dolan renk.
+        // Işık izi: merkezden topuza doğru koyulaşan iz ve topuzun çevresinde yumuşak, yuvarlak parıltı.
+        // Kenarı keskin dikdörtgen çizme; topuz yaylanıp iki yana salınırken kare kutu gibi görünüyor.
         Box(Modifier.fillMaxSize().drawBehind {
-            val ekle = 40.dp.toPx()
-            if (dx > 0) drawRect(Brush.horizontalGradient(listOf(CevapRengi.copy(alpha = 0.05f), CevapRengi.copy(alpha = 0.55f)),
-                startX = yarim, endX = yarim + dx + ekle), Offset(yarim, 0f), Size(dx + ekle, size.height))
-            if (dx < 0) drawRect(Brush.horizontalGradient(listOf(RetRengi.copy(alpha = 0.55f), RetRengi.copy(alpha = 0.05f)),
-                startX = yarim + dx - ekle, endX = yarim), Offset(yarim + dx - ekle, 0f), Size(-dx + ekle, size.height))
+            if (dx == 0f) return@drawBehind
+            val isik = if (dx > 0) CevapRengi else RetRengi
+            val topuzX = yarim + dx
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, isik.copy(alpha = 0.30f * k)),
+                startX = yarim, endX = topuzX), Offset(min(yarim, topuzX), 0f), Size(abs(dx), size.height))
+            val parilti = 64.dp.toPx()
+            val merkez = Offset(topuzX, size.height / 2)
+            drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.45f * k), Color.Transparent), merkez, parilti),
+                radius = parilti, center = merkez)
         })
         UcDugme(Modifier.align(Alignment.CenterStart).padding(start = 10.dp), RetRengi, RetRengi,
             if (dx < 0) 1f + 0.18f * k else 1f, 135f, stringResource(R.string.reddet), reddet)
