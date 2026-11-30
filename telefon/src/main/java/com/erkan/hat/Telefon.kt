@@ -11,7 +11,6 @@ import android.os.Looper
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.Call
-import android.telecom.CallAudioState
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
@@ -36,8 +35,8 @@ object Telefon {
     val gecmis: StateFlow<List<Kayit>> = _gecmis
     private val _sessiz = MutableStateFlow(false)
     val sessiz: StateFlow<Boolean> = _sessiz
-    private val _hoparlor = MutableStateFlow(false)
-    val hoparlor: StateFlow<Boolean> = _hoparlor
+    private val _sesCikisi = MutableStateFlow(SesCikisiDurumu())
+    internal val sesCikisi: StateFlow<SesCikisiDurumu> = _sesCikisi
     private val _gorusme = MutableStateFlow<Arama?>(null)
     val gorusme: StateFlow<Arama?> = _gorusme
 
@@ -346,8 +345,8 @@ object Telefon {
 
     fun sessizDegistir() { servis?.setMuted(!_sessiz.value) }
 
-    fun hoparlorDegistir() {
-        servis?.setAudioRoute(if (_hoparlor.value) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+    internal fun sesCikisiSec(kimlik: String, cagriKimligi: String?) {
+        if (_gorusme.value?.kimlik == cagriKimligi && cagri(cagriKimligi) != null) servis?.sesCikisiSec(kimlik)
     }
 
     /** Gelen aramanın zilini susturur (arama sürer). */
@@ -367,6 +366,8 @@ object Telefon {
         if (servis !== s) return
         oturumlar.temizle()
         servis = null
+        _sesCikisi.value = SesCikisiDurumu()
+        _sessiz.value = false
         durumYaz()
     }
 
@@ -374,10 +375,8 @@ object Telefon {
     internal fun cikti(c: Call) { oturumlar.kaldir(c); durumYaz(); yenile() }
     internal fun degisti(c: Call) { if (oturumlar.kimlik(c) != null) durumYaz() }
 
-    internal fun ses(s: CallAudioState) {
-        _sessiz.value = s.isMuted
-        _hoparlor.value = s.route == CallAudioState.ROUTE_SPEAKER
-    }
+    internal fun sesCikisiGeldi(durum: SesCikisiDurumu) { _sesCikisi.value = durum }
+    internal fun sessizGeldi(sessiz: Boolean) { _sessiz.value = sessiz }
 
     private fun aramaHali(c: Call) =
         when (c.details.state) {
@@ -394,7 +393,7 @@ object Telefon {
         val gosterilen = numara.ifBlank {
             if (ayrinti.callDirection == Call.Details.DIRECTION_OUTGOING) sonAranan else ""
         }
-        return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis)
+        return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis, ayrinti.state == Call.STATE_ACTIVE)
     }
 
     private fun durumYaz() {

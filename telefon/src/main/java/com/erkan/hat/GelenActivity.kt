@@ -2,6 +2,12 @@ package com.erkan.hat
 
 import android.content.Intent
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -14,14 +20,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.erkan.hat.ui.AramaKatmani
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
  * Arama penceresi: kilit ekranının üstünde de açılır. Gelen ve görüşme ekranını gösterir; arama bitince kendini kapatır.
- * Görüşmede ahize kulaktayken (hoparlör kapalı) yakınlık sensörü ekranı karartır.
+ * Bağlı görüşmede ahize ve pencere duruşu uygunsa yakınlık sensörü ekranı karartır.
  */
 class GelenActivity : ComponentActivity() {
     private var yakinlik: PowerManager.WakeLock? = null
+    private var sensorler: SensorManager? = null
+    private var mentese: Sensor? = null
+    private var menteseVar = false
+    private var menteseAcisi: Float? = null
+    private val durus = MutableStateFlow(TelefonDurusu.BILINMIYOR)
+    private val gorunur = MutableStateFlow(false)
+    private val menteseDinleyicisi = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            menteseAcisi = event.values.firstOrNull()
+            durusuGuncelle()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
     private val tusIstegi = mutableIntStateOf(0)
     private val seciliGorusme = mutableStateOf<String?>(null)
 
@@ -33,16 +54,23 @@ class GelenActivity : ComponentActivity() {
         if (!isle(intent, savedInstanceState == null)) { finish(); return }
         val guc = getSystemService(PowerManager::class.java)
         if (guc.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
-            yakinlik = guc.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "hat:yakinlik")
-                .apply { setReferenceCounted(false) }
-        }
-        lifecycleScope.launch {
-            // Ekran kararınca etkinlik dursa da izlemeye devam eder; kilit onDestroy'da bırakılır.
-            Telefon.arama.combine(Telefon.hoparlor) { a, h -> a.hal != AramaHali.BOSTA && a.hal != AramaHali.CALIYOR && !h }
-                .collect { kulak -> yakinlik?.let {
-                    if (kulak && !it.isHeld) it.acquire(60 * 60_000L)
-                    if (!kulak && it.isHeld) it.release()
-                } }
+            sensorler = getSystemService(SensorManager::class.java)
+            if (sensorler?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null) {
+                yakinlik = guc.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "hat:yakinlik")
+                    .apply { setReferenceCounted(false) }
+                mentese = sensorler?.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE)
+                menteseVar = mentese != null || packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+                lifecycleScope.launch {
+                    combine(Telefon.gorusme, Telefon.sesCikisi, durus, gorunur) { arama, ses, durus, gorunur ->
+                        yakinlikGerekli(arama?.aktif == true, ses.etkin?.tur, durus, gorunur)
+                    }.collect { tut ->
+                        yakinlik?.let {
+                            if (tut && !it.isHeld) it.acquire()
+                            if (!tut && it.isHeld) it.release()
+                        }
+                    }
+                }
+            }
         }
         setContent {
             AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
@@ -53,6 +81,32 @@ class GelenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (isle(intent, true)) setIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (yakinlik == null) return
+        mentese?.let { sensorler?.registerListener(menteseDinleyicisi, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        durusuGuncelle()
+        gorunur.value = true
+    }
+
+    override fun onStop() {
+        gorunur.value = false
+        sensorler?.unregisterListener(menteseDinleyicisi)
+        menteseAcisi = null
+        durusuGuncelle()
+        yakinlik?.let { if (it.isHeld) it.release() }
+        super.onStop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        durusuGuncelle()
+    }
+
+    private fun durusuGuncelle() {
+        durus.value = telefonDurusu(resources.configuration.smallestScreenWidthDp, menteseVar, menteseAcisi)
     }
 
     private fun isle(i: Intent, yeni: Boolean): Boolean {

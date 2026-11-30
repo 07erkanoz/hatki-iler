@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import android.telecom.PhoneAccountHandle
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,7 @@ class HatServisi : InCallService() {
 
     override fun onDestroy() {
         bildirimKapsami.cancel()
+        sesAkisi.sifirla()
         izlenenCagrilar.forEach { it.unregisterCallback(geri) }
         izlenenCagrilar.clear()
         Telefon.servisBitti(this)
@@ -59,8 +61,15 @@ class HatServisi : InCallService() {
     }
 
     override fun onCallAdded(call: Call) {
+        val ilkCagri = izlenenCagrilar.isEmpty()
         if (izlenenCagrilar.add(call)) call.registerCallback(geri, ana)
         Telefon.eklendi(call)
+        if (ilkCagri) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 34) sesAkisi.mevcutUclariYayinla()
+                else callAudioState?.let(sesAkisi::eskiDurumGeldi)
+            }
+        }
         bildir()
         if (call.details.callDirection == Call.Details.DIRECTION_OUTGOING &&
             call.details.state != Call.STATE_RINGING) Telefon.arama.value.kimlik?.let { ac(it) }
@@ -70,6 +79,10 @@ class HatServisi : InCallService() {
         izlenenCagrilar.remove(call)
         call.unregisterCallback(geri)
         Telefon.cikti(call)
+        if (izlenenCagrilar.isEmpty()) {
+            sesAkisi.sifirla()
+            Telefon.sessizGeldi(false)
+        }
         bildir()
     }
 
@@ -80,7 +93,26 @@ class HatServisi : InCallService() {
     }
 
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
-        Telefon.ses(audioState)
+        if (Build.VERSION.SDK_INT >= 34) return
+        sesAkisi.eskiDurumGeldi(audioState)
+        otomatikSesiIlkKezUygula()
+    }
+
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+        sesAkisi.etkinGeldi(callEndpoint)
+        otomatikSesiIlkKezUygula()
+    }
+
+    override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+        sesAkisi.seceneklerGeldi(availableEndpoints)
+        otomatikSesiIlkKezUygula()
+    }
+
+    override fun onMuteStateChanged(isMuted: Boolean) { Telefon.sessizGeldi(isMuted) }
+
+    internal fun sesCikisiSec(kimlik: String) { sesAkisi.elleSec(kimlik) }
+
+    private fun otomatikSesiIlkKezUygula() {
         // Sensör, arama sesi hazır olmadan okunduysa ilk ses durumu gelince uygulanır.
         if (!ilkUygulandi && sensor != null && sonUzak != null) { ana.removeCallbacks(uygula); ana.post(uygula) }
     }
@@ -89,18 +121,15 @@ class HatServisi : InCallService() {
 
     // --- Yakınlığa göre hoparlör (Ayarlar > Görüşme > Otomatik hoparlör) ---
     private val ana = android.os.Handler(android.os.Looper.getMainLooper())
+    private val sesAkisi = AndroidGorusmeSesi(this, ana)
     private var sensor: android.hardware.SensorEventListener? = null
     private var sonUzak: Boolean? = null
     private var ilkUygulandi = false
     private val uygula = Runnable {
         val uzak = sonUzak ?: return@Runnable
-        val s = callAudioState ?: return@Runnable
+        if (!com.erkan.hat.ui.Gorunum.otoHoparlor || !sesAkisi.cikisBiliniyor) return@Runnable
         ilkUygulandi = true
-        // Kulaklık ya da Bluetooth takılıysa karışmaz.
-        if (s.route == CallAudioState.ROUTE_BLUETOOTH || s.route == CallAudioState.ROUTE_WIRED_HEADSET) return@Runnable
-        val hoparlorde = s.route == CallAudioState.ROUTE_SPEAKER
-        if (uzak && !hoparlorde) setAudioRoute(CallAudioState.ROUTE_SPEAKER)
-        if (!uzak && hoparlorde) setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+        sesAkisi.otomatikSec(uzak)
     }
 
     private fun yakinlikGuncelle() {

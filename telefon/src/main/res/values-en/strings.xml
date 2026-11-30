@@ -101,6 +101,13 @@
     <string name="ses_yok">No audio: the Samsung couldn\'t set up the bridge</string>
     <string name="mikrofon">Mic</string>
     <string name="hoparlor">Speaker</string>
+    <string name="ses_cikisi">Audio output</string>
+    <string name="ses_cikisi_etkin">Audio output · %1$s</string>
+    <string name="ses_ahize">Earpiece</string>
+    <string name="ses_kablolu">Wired headset</string>
+    <string name="ses_bluetooth">Bluetooth</string>
+    <string name="ses_bluetooth_aygiti">Bluetooth device %1$d</string>
+    <string name="ses_cikisi_degismedi">Could not change audio output.</string>
     <string name="tuslar">Keypad</string>
     <string name="bitir">End</string>
 
@@ -214,7 +221,7 @@
     <string name="izin_sms">SMS</string>
     <string name="izin_sms_neden">To read and reply to messages</string>
     <string name="secim_oto_hoparlor">Automatic speaker</string>
-    <string name="oto_hoparlor_aciklama">During a call the speaker turns on when you move the phone away from your ear and off when you bring it back. Not used with headphones or Bluetooth.</string>
+    <string name="oto_hoparlor_aciklama">Switches to the speaker when you move the phone away from your ear and back to the earpiece when you bring it closer. Automatic switching stops when you use a headset or choose an output manually.</string>
     <string name="kanal_sms">Messages</string>
     <string name="cevapsiz_sayi">%d missed calls</string>
     <string name="cevapsiz_ayrintilar">Expand to see callers</string>

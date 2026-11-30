@@ -1,5 +1,6 @@
 package com.erkan.hat.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -33,6 +34,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,10 +54,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erkan.hat.R
+import com.erkan.hat.SesCikisi
+import com.erkan.hat.SesCikisiDurumu
+import com.erkan.hat.SesTuru
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -64,9 +74,10 @@ import kotlin.math.sin
  * aynı dil. Işıma, düğme biçimi ve avatar boyu Ayarlar'dan seçilir ([Gorunum]).
  */
 @Composable
-fun GorusmeEkrani(
-    ad: String, numara: String, baglandi: Boolean, baglanma: Long, sessiz: Boolean, hoparlor: Boolean,
-    sessizDegistir: () -> Unit, hoparlorDegistir: () -> Unit, tusGonder: ((Char) -> Unit)?, bitir: () -> Unit,
+internal fun GorusmeEkrani(
+    ad: String, numara: String, baglandi: Boolean, baglanma: Long, sessiz: Boolean,
+    sessizDegistir: () -> Unit, tusGonder: ((Char) -> Unit)?, bitir: () -> Unit,
+    sesCikisi: SesCikisiDurumu = SesCikisiDurumu(), sesCikisiSec: ((String) -> Unit)? = null,
     ek: com.erkan.hat.Ek = com.erkan.hat.Ek(), beklet: (() -> Unit)? = null, aramaEkle: (() -> Unit)? = null,
     degistir: (() -> Unit)? = null, birlestir: (() -> Unit)? = null,
     tusIstegi: Int = 0, tusIstegiTamamlandi: () -> Unit = {},
@@ -226,8 +237,8 @@ fun GorusmeEkrani(
             Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp).yuksel(200),
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 Kontrol(if (sessiz) Simge.MIKROFON_KAPALI else Simge.MIKROFON, stringResource(R.string.mikrofon), sessiz, sekil, sessizDegistir)
-                Kontrol(Simge.HOPARLOR, stringResource(R.string.hoparlor), hoparlor, sekil, hoparlorDegistir)
-                if (tusGonder != null) Kontrol(Simge.AYAR, stringResource(R.string.tuslar), tuslar, sekil) { tuslar = !tuslar }
+                SesCikisiKontrolu(sesCikisi, sekil, sesCikisiSec)
+                if (tusGonder != null) Kontrol(Simge.AYAR, stringResource(R.string.tuslar), tuslar, sekil, tikla = { tuslar = !tuslar })
             }
             Box(Modifier.fillMaxWidth().padding(bottom = 30.dp, top = 6.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -241,11 +252,72 @@ fun GorusmeEkrani(
 }
 
 @Composable
-private fun Kontrol(simge: String, ad: String, acik: Boolean, sekil: androidx.compose.ui.graphics.Shape, tikla: () -> Unit) {
+private fun SesCikisiKontrolu(
+    durum: SesCikisiDurumu, sekil: androidx.compose.ui.graphics.Shape, sec: ((String) -> Unit)?,
+) {
+    var menuAcik by remember { mutableStateOf(false) }
+    val etkin = durum.etkin
+    val etkinAd = etkin?.let { sesCikisiAdi(it, aygitAdi = false) } ?: stringResource(R.string.ses_cikisi)
+    val menuEtkin = durum.secenekler.isNotEmpty() && sec != null
+    val ctx = LocalContext.current
+    val hata = stringResource(R.string.ses_cikisi_degismedi)
+    LaunchedEffect(durum.hata) {
+        if (durum.hata) Toast.makeText(ctx, hata, Toast.LENGTH_SHORT).show()
+    }
+    LaunchedEffect(menuEtkin) { if (!menuEtkin) menuAcik = false }
+
+    Box {
+        Kontrol(
+            if (etkin?.tur == SesTuru.AHIZE) Simge.TELEFON else Simge.HOPARLOR,
+            etkinAd,
+            etkin?.tur == SesTuru.HOPARLOR,
+            sekil,
+            erisilebilirAd = if (etkin == null) etkinAd else stringResource(R.string.ses_cikisi_etkin, sesCikisiAdi(etkin)),
+            tikla = if (menuEtkin) ({ menuAcik = true }) else null,
+        )
+        DropdownMenu(expanded = menuAcik && menuEtkin, onDismissRequest = { menuAcik = false }, containerColor = Renk.Yuzey2) {
+            for (cikis in durum.secenekler) {
+                val secili = cikis.kimlik == etkin?.kimlik
+                val bekliyor = cikis.kimlik == durum.bekleyen?.kimlik
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(sesCikisiAdi(cikis), style = yazi(15.sp, 600), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (bekliyor) Text(stringResource(R.string.baglaniyor), style = yazi(12.sp, 500, Renk.Soluk))
+                        }
+                    },
+                    modifier = Modifier.semantics { selected = secili },
+                    trailingIcon = if (secili) ({ Ikon(Simge.TAMAM, Renk.Nane, 18.dp, kalinlik = 2.6f) }) else null,
+                    onClick = {
+                        sec?.invoke(cikis.kimlik)
+                        menuAcik = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun sesCikisiAdi(cikis: SesCikisi, aygitAdi: Boolean = true): String =
+    if (aygitAdi && cikis.ad != null) cikis.ad else stringResource(when (cikis.tur) {
+        SesTuru.AHIZE -> R.string.ses_ahize
+        SesTuru.HOPARLOR -> R.string.hoparlor
+        SesTuru.KABLOLU -> R.string.ses_kablolu
+        SesTuru.BLUETOOTH -> R.string.ses_bluetooth
+        SesTuru.DIGER -> R.string.ses_cikisi
+    })
+
+@Composable
+private fun Kontrol(
+    simge: String, ad: String, acik: Boolean, sekil: androidx.compose.ui.graphics.Shape, tikla: (() -> Unit)?,
+    erisilebilirAd: String = ad,
+) {
     val zemin by animateColorAsState(if (acik) Renk.Metin else Renk.Yuzey2, label = "kz")
     val on by animateColorAsState(if (acik) Renk.Siyah10 else Renk.Metin, label = "ko")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(68.dp).clip(sekil).background(zemin).border(1.dp, Renk.Cizgi, sekil).basinca(0.92f, tikla, ad),
+        Box(Modifier.size(68.dp).clip(sekil).background(zemin).border(1.dp, Renk.Cizgi, sekil)
+            .then(if (tikla != null) Modifier.basinca(0.92f, tikla, erisilebilirAd) else Modifier),
             contentAlignment = Alignment.Center) { Ikon(simge, on, 26.dp, kalinlik = 2.2f) }
         Text(ad, style = yazi(12.sp, 700, Renk.Soluk))
     }

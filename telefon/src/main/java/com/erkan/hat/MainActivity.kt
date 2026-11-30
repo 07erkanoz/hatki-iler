@@ -292,7 +292,7 @@ private fun Uygulama() {
                 sessizDegistir = {}, mesaj = null, hatirlat = {}, cevapla = {}, reddet = {},
                 gorusmeyeGec = { onizleme = 2 }, kapandi = { onizleme = 0 })
             else GorusmeEkrani(ad = ornek, numara = "05550000000", baglandi = true, baglanma = remember { System.currentTimeMillis() },
-                sessiz = false, hoparlor = false, sessizDegistir = {}, hoparlorDegistir = {}, tusGonder = {}, bitir = { onizleme = 0 })
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = { onizleme = 0 })
         }
     }
     Column(Modifier.fillMaxSize().background(Renk.Zemin).then(

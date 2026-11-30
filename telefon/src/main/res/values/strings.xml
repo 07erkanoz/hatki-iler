@@ -103,6 +103,13 @@
     <string name="ses_yok">Ses gelmiyor: Samsung köprüyü kuramadı</string>
     <string name="mikrofon">Mikrofon</string>
     <string name="hoparlor">Hoparlör</string>
+    <string name="ses_cikisi">Ses çıkışı</string>
+    <string name="ses_cikisi_etkin">Ses çıkışı · %1$s</string>
+    <string name="ses_ahize">Ahize</string>
+    <string name="ses_kablolu">Kablolu kulaklık</string>
+    <string name="ses_bluetooth">Bluetooth</string>
+    <string name="ses_bluetooth_aygiti">Bluetooth aygıtı %1$d</string>
+    <string name="ses_cikisi_degismedi">Ses çıkışı değiştirilemedi.</string>
     <string name="tuslar">Tuşlar</string>
     <string name="bitir">Bitir</string>
 
@@ -216,7 +223,7 @@
     <string name="izin_sms">SMS</string>
     <string name="izin_sms_neden">Mesajları okumak ve yanıtlamak için</string>
     <string name="secim_oto_hoparlor">Otomatik hoparlör</string>
-    <string name="oto_hoparlor_aciklama">Görüşmede telefonu kulağından uzaklaştırınca hoparlör açılır, kulağına götürünce kapanır. Kulaklık ya da Bluetooth takılıyken çalışmaz.</string>
+    <string name="oto_hoparlor_aciklama">Görüşmede telefon kulağından uzaklaşınca hoparlöre, yaklaşınca ahizeye geçer. Kulaklık kullanırken veya ses çıkışını elle seçtiğinde otomatik geçiş durur.</string>
     <string name="kanal_sms">Mesajlar</string>
     <string name="cevapsiz_sayi">%d cevapsız arama</string>
     <string name="cevapsiz_ayrintilar">Arayanları görmek için genişlet</string>

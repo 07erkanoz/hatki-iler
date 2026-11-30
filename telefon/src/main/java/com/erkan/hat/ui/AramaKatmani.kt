@@ -33,7 +33,7 @@ internal fun AramaKatmani(seciliGorusme: String?, tusIstegi: Int, tusIstegiTamam
     val rehber by Telefon.rehber.collectAsStateWithLifecycle()
     val gecmis by Telefon.gecmis.collectAsStateWithLifecycle()
     val sessiz by Telefon.sessiz.collectAsStateWithLifecycle()
-    val hoparlor by Telefon.hoparlor.collectAsStateWithLifecycle()
+    val sesCikisi by Telefon.sesCikisi.collectAsStateWithLifecycle()
     val ek by Telefon.ek.collectAsStateWithLifecycle()
     var sonGelen by remember { mutableStateOf<Arama?>(null) }
     var sonEylem by remember { mutableStateOf<CagriEylemi?>(null) }
@@ -96,8 +96,8 @@ internal fun AramaKatmani(seciliGorusme: String?, tusIstegi: Int, tusIstegiTamam
                 val aktifEkran = kimlik == arama.kimlik
                 GorusmeEkrani(
                     ad = ad, numara = numara, baglandi = ekran.hal == AramaHali.GORUSMEDE, baglanma = ekran.baglanma,
-                    sessiz = sessiz, hoparlor = hoparlor,
-                    sessizDegistir = Telefon::sessizDegistir, hoparlorDegistir = Telefon::hoparlorDegistir,
+                    sessiz = sessiz, sesCikisi = sesCikisi,
+                    sessizDegistir = Telefon::sessizDegistir, sesCikisiSec = { Telefon.sesCikisiSec(it, kimlik) },
                     tusGonder = { Telefon.tus(kimlik, it) }, bitir = { Telefon.cagriEylemi(kimlik, CagriEylemi.KAPAT) },
                     ek = ek, beklet = { Telefon.beklet(kimlik) }, aramaEkle = Telefon::aramaEkle,
                     degistir = Telefon::degistir, birlestir = Telefon::birlestir,

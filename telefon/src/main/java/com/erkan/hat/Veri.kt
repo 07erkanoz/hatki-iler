@@ -5,7 +5,10 @@ import java.io.File
 
 enum class AramaHali { BOSTA, CALIYOR, ARANIYOR, GORUSMEDE }
 
-data class Arama(val hal: AramaHali, val numara: String = "", val kimlik: String? = null, val baglanma: Long = 0)
+data class Arama(
+    val hal: AramaHali, val numara: String = "", val kimlik: String? = null, val baglanma: Long = 0,
+    val aktif: Boolean = false,
+)
 
 /**
  * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);
