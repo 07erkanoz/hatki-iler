@@ -252,7 +252,7 @@ private fun Uygulama() {
         }
 
         // Listeler çubuğun arkasında zemine karışarak kaybolur.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp).background(
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
             androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
         // Ada: solda yüzen sekme hapı, sağda tuş takımı.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()

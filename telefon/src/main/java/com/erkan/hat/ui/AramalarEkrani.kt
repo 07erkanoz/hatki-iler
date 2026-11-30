@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -336,8 +337,13 @@ fun AramalarEkrani(
                     modifier = Modifier.padding(start = 22.dp, top = 16.dp, bottom = 6.dp))
             }
             itemsIndexed(satirlar, key = { i, satir -> satir.first.kimlik ?: "onsuz-$gun-$i" }) { sira, (k, uyeler) ->
-                KaydirSil({ KayitSilme.sil(uyeler.toList()) }, Modifier.animateItem()) {
-                    AramaSatiri(k, uyeler.size, gorunum, (250 + 50 * sira).coerceAtMost(900)) { kisiAc(k.numara) }
+                // Sola kaydırma sayfa değiştirir; silme uzun basınca açılan menüden.
+                Box(Modifier.animateItem()) {
+                    var menu by remember { mutableStateOf(false) }
+                    AramaSatiri(k, uyeler.size, gorunum, (250 + 50 * sira).coerceAtMost(900),
+                        uzunBas = { menu = true }) { kisiAc(k.numara) }
+                    SatirMenusu(menu, { menu = false }, k.numara.takeIf { it.isNotBlank() }, uyeler.size,
+                        kisiAc = { kisiAc(k.numara) }, sil = { KayitSilme.sil(uyeler.toList()) })
                 }
             }
         }
@@ -364,13 +370,16 @@ private fun Segment(ad: String, secili: Boolean, seciliZemin: Color, seciliYazi:
 }
 
 @Composable
-private fun AramaSatiri(k: Kayit, adet: Int, gorunum: ListeGorunumu, gecikme: Int, tikla: () -> Unit) {
+private fun AramaSatiri(k: Kayit, adet: Int, gorunum: ListeGorunumu, gecikme: Int, uzunBas: () -> Unit, tikla: () -> Unit) {
+    val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
     val cevapsiz = k.tur == KayitTuru.CEVAPSIZ
     val meta = turAdi(k.tur) + (if (!cevapsiz && k.sure > 0) " · " + sureMetni(k.sure) else "") +
         if (adet > 1) "  ·  " + stringResource(R.string.kez, adet) else ""
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = tikla).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().combinedClickable(onClick = tikla, onLongClick = {
+                dokunma.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); uzunBas()
+            }).heightIn(min = 48.dp)
             .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk)
             .yuksel(gecikme, sureMs = 450),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -385,5 +394,27 @@ private fun AramaSatiri(k: Kayit, adet: Int, gorunum: ListeGorunumu, gecikme: In
             }
         }
         Text(saat(k.zaman), style = gorunum.ayrintiStili(Renk.Soluk))
+    }
+}
+
+/** Aramalar satırına uzun basınca: ara, kişiyi aç ve (kırmızı, en altta) kaydı sil. */
+@Composable
+private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet: Int, kisiAc: () -> Unit, sil: () -> Unit) {
+    androidx.compose.material3.DropdownMenu(acik, kapat, containerColor = Renk.Yuzey2,
+        offset = androidx.compose.ui.unit.DpOffset(72.dp, 0.dp)) {
+        if (numara != null) androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.ara), style = yazi(15.sp, 600)) },
+            leadingIcon = { Ikon(Simge.TELEFON, Renk.Nane, 18.dp, dolu = true) },
+            onClick = { kapat(); Telefon.ara(numara) })
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.kisiyi_ac), style = yazi(15.sp, 600)) },
+            leadingIcon = { Ikon(Simge.KISI, Renk.Metin, 18.dp, kalinlik = 2.2f) },
+            onClick = { kapat(); kisiAc() })
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().height(1.dp).background(Renk.Cizgi))
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text(if (adet > 1) androidx.compose.ui.res.pluralStringResource(R.plurals.kayitlari_sil, adet, adet)
+                else stringResource(R.string.kaydi_sil), style = yazi(15.sp, 700, Renk.KirmiziAcik)) },
+            leadingIcon = { Ikon(Simge.COP, Renk.KirmiziAcik, 18.dp, kalinlik = 2.2f) },
+            onClick = { kapat(); sil() })
     }
 }

@@ -267,4 +267,10 @@
         <item quantity="one">%d entry deleted</item>
         <item quantity="other">%d entries deleted</item>
     </plurals>
+    <string name="kisiyi_ac">Open contact</string>
+    <string name="kaydi_sil">Delete this entry</string>
+    <plurals name="kayitlari_sil">
+        <item quantity="one">Delete %d entry</item>
+        <item quantity="other">Delete %d entries</item>
+    </plurals>
 </resources>

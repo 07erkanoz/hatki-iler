@@ -269,4 +269,10 @@
         <item quantity="one">%d kayıt silindi</item>
         <item quantity="other">%d kayıt silindi</item>
     </plurals>
+    <string name="kisiyi_ac">Kişiyi aç</string>
+    <string name="kaydi_sil">Bu kaydı sil</string>
+    <plurals name="kayitlari_sil">
+        <item quantity="one">%d kaydı sil</item>
+        <item quantity="other">%d kaydı sil</item>
+    </plurals>
 </resources>
