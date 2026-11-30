@@ -116,6 +116,9 @@ fun YanipSonen(renk: Color = Renk.Kirmizi, boyut: Dp = 7.dp) {
     Box(Modifier.size(boyut).clip(CircleShape).background(renk.copy(alpha = a)))
 }
 
+/** Altta görüşme kartı gibi bir katman varken yüzen düğmelerin ek alt boşluğu. */
+val LocalAltEk = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
 enum class Sekme { FAVORILER, ARAMALAR, TUSLAR, REHBER, AYARLAR }
 
 /**

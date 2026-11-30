@@ -77,6 +77,7 @@
     <string name="sessiz">Silenced</string>
     <string name="baglaniyor">Connecting</string>
     <string name="gorusmeye_don">Return to ongoing call</string>
+    <string name="don">Return</string>
     <string name="gorusmeye_don_sure">Return to ongoing call · %1$s</string>
     <string name="gorusme_hd">HD audio</string>
     <string name="gorusme_wifi">Wi‑Fi calling</string>

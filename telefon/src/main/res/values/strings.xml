@@ -79,6 +79,7 @@
     <string name="sessiz">Sessiz</string>
     <string name="baglaniyor">Bağlanıyor</string>
     <string name="gorusmeye_don">Devam eden görüşmeye dön</string>
+    <string name="don">Dön</string>
     <string name="gorusmeye_don_sure">Devam eden görüşmeye dön · %1$s</string>
     <string name="gorusme_hd">HD ses</string>
     <string name="gorusme_wifi">Wi‑Fi araması</string>
