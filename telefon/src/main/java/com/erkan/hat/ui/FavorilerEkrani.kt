@@ -191,7 +191,7 @@ fun FavorilerEkrani(
     }
     // Uzun basınca düzenleme açılır (sil, sürükleyerek sırala); "Bitti" yalnız o sırada, altta görünür.
     androidx.activity.compose.BackHandler(duzenle) { duzenle = false }
-    if (duzenle && favoriler.isNotEmpty()) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 92.dp), contentAlignment = Alignment.BottomCenter) {
+    if (duzenle && favoriler.isNotEmpty()) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 92.dp + LocalAltEk.current), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(Renk.Nane)
                 .border(1.dp, Renk.Cizgi, RoundedCornerShape(21.dp)).basinca(0.94f, { duzenle = !duzenle })

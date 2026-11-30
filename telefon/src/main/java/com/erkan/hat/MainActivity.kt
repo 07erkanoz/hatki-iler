@@ -45,7 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
@@ -132,7 +133,8 @@ private fun Uygulama() {
     val rehber by Telefon.rehber.collectAsStateWithLifecycle()
     val gecmis by Telefon.gecmis.collectAsStateWithLifecycle()
     val gorusme by Telefon.gorusme.collectAsStateWithLifecycle()
-    val devamEden = gorusme?.takeIf { it.hal == AramaHali.GORUSMEDE }
+    // Arama sürerken (çalıyor dışında: aranıyor ya da görüşmede) üstte "Görüşmeye dön" şeridi durur.
+    val devamEden = gorusme?.takeIf { it.hal == AramaHali.GORUSMEDE || it.hal == AramaHali.ARANIYOR }
 
     val sayfa = rememberPagerState(initialPage = Sayfalar.indexOf(Sekme.ARAMALAR)) { Sayfalar.size }
     var ayarlar by rememberSaveable { mutableStateOf(izinEksik(ctx)) }
@@ -279,8 +281,21 @@ private fun Uygulama() {
             }
         }
 
-        // Kaydırarak silinen kayıt için "Geri al": alt çubuğun hemen üstünde.
-        com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
+        // Görüşme sürerken altta "Görüşmeye dön" kartı (ekranın üstü dokunmaya kapalı olabilir). Alt çubuk olan
+        // sayfalarda çubuğun hemen üstünde, kişi detayında en altta; tuş takımı açıkken gizli.
+        val kartTabani = if (kisi != null) 14.dp else 88.dp
+        AnimatedVisibility(devamEden != null && !tuslar && onizleme == 0,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = kartTabani),
+            enter = fadeIn(tween(220)) + slideInVertically(tween(320)) { it / 2 },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 }) {
+            var son by remember { mutableStateOf<Arama?>(null) }
+            if (devamEden != null) son = devamEden
+            son?.let { GorusmeKarti(it) }
+        }
+
+        // Kaydırarak silinen kayıt için "Geri al": alt çubuğun (ve varsa görüşme kartının) üstünde.
+        com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+            .padding(bottom = kartTabani + if (devamEden != null) 66.dp else 0.dp))
 
         // Ayarlar'daki önizleme: seçilen görünümle örnek bir arama; düğmeler yalnızca önizlemeyi kapatır.
         AnimatedVisibility(onizleme != 0 && !aramaEkle, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
@@ -301,18 +316,18 @@ private fun Uygulama() {
             }
         }
     }
-    Column(Modifier.fillMaxSize().background(Renk.Zemin).then(
-        if (devamEden != null) Modifier.statusBarsPadding() else Modifier
-    )) {
-        if (devamEden != null) GorusmeyeDon(devamEden)
-        Box(Modifier.weight(1f).fillMaxWidth(), content = icerik)
+    // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
+    CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
+        Box(Modifier.fillMaxSize().background(Renk.Zemin), content = icerik)
     }
 }
 
+/** Altta, görüşmeye geri dönüş kartı: kişi, süre ve "Dön". Kartın tamamı dokunulabilir. */
 @Composable
-private fun GorusmeyeDon(arama: Arama) {
+private fun GorusmeKarti(arama: Arama) {
     val kimlik = arama.kimlik ?: return
     val ctx = LocalContext.current
+    val ek by Telefon.ek.collectAsStateWithLifecycle()
     var gecen by remember(arama.baglanma) { mutableStateOf(0L) }
     LaunchedEffect(arama.baglanma) {
         if (arama.baglanma <= 0L) return@LaunchedEffect
@@ -322,10 +337,41 @@ private fun GorusmeyeDon(arama: Arama) {
             delay(1000L - sureMs % 1000L)
         }
     }
-    val baslik = if (arama.baglanma > 0L) stringResource(R.string.gorusmeye_don_sure, sure(gecen))
-        else stringResource(R.string.gorusmeye_don)
-    Text(baslik, style = yazi(15.sp, 700, Renk.NaneKoyu),
-        modifier = Modifier.fillMaxWidth().background(Renk.Nane).clickable(role = Role.Button) {
-            if (Telefon.cagri(kimlik) != null) ctx.startActivity(GelenActivity.niyet(ctx, kimlik, gorusme = true))
-        }.padding(horizontal = 20.dp, vertical = 14.dp))
+    val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val durum = when {
+        arama.hal != AramaHali.GORUSMEDE -> stringResource(R.string.araniyor)
+        ek.beklemede -> stringResource(R.string.beklemede) + " · " + sure(gecen)
+        else -> stringResource(R.string.gorusmede) + " · " + sure(gecen)
+    }
+    val sekil = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(56.dp)
+            .androidx_shadow(sekil).clip(sekil).background(if (ek.beklemede) Renk.Sari else Renk.Nane)
+            .clickable(role = Role.Button) {
+                if (Telefon.cagri(kimlik) != null) ctx.startActivity(GelenActivity.niyet(ctx, kimlik, gorusme = true))
+            }
+            .padding(start = 9.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+    ) {
+        com.erkan.hat.ui.Avatar(ad, 38.dp, numara = arama.numara)
+        Column(Modifier.weight(1f)) {
+            Text(ad, style = yazi(14.sp, 800, Renk.NaneKoyu), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(durum, style = yazi(12.sp, 600, Renk.NaneKoyu.copy(alpha = 0.75f)).copy(fontFeatureSettings = "tnum"), maxLines = 1)
+        }
+        androidx.compose.foundation.layout.Row(
+            Modifier.height(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(Renk.NaneKoyu)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.don), style = yazi(13.sp, 800, if (ek.beklemede) Renk.Sari else Renk.Nane))
+            com.erkan.hat.ui.Ikon(com.erkan.hat.ui.Simge.GIDEN_OK, if (ek.beklemede) Renk.Sari else Renk.Nane, 15.dp, kalinlik = 2.6f)
+        }
+    }
 }
+
+private fun Modifier.androidx_shadow(sekil: androidx.compose.ui.graphics.Shape) =
+    this.then(Modifier.shadow(16.dp, sekil, ambientColor = androidx.compose.ui.graphics.Color.Black,
+        spotColor = androidx.compose.ui.graphics.Color.Black))

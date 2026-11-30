@@ -72,6 +72,18 @@ class GelenActivity : ComponentActivity() {
                 }
             }
         }
+        // Geri tuşu çağrı ekranını kapatmaz: görüşme sürerken ekran arka plana alınır ve Hat'ın ana ekranı açılır.
+        // Oradaki "Görüşmeye dön" şeridi, bildirim ya da durum çubuğundaki görüşme göstergesi ekranı geri getirir.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (Telefon.arama.value.hal == AramaHali.BOSTA) { finish(); return }
+                runCatching {
+                    startActivity(Intent(this@GelenActivity, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
+                moveTaskToBack(true)
+            }
+        })
         setContent {
             AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
                 tusIstegiTamamlandi = { tusIstegi.intValue = 0 }, bos = { if (it) finish() })
