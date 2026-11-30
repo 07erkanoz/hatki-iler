@@ -70,9 +70,7 @@
 
     <string name="samsung_hatti">Samsung line</string>
     <string name="caliyor">ringing · %1$s</string>
-    <string name="kaydir">RIGHT TO ANSWER · LEFT TO DECLINE</string>
-    <string name="birak_cevapla">RELEASE · ANSWER</string>
-    <string name="birak_reddet">RELEASE · DECLINE</string>
+    <string name="kaydir">Swipe right to answer or left to decline</string>
     <string name="sessize_al">Silence</string>
     <string name="sessiz">Silenced</string>
     <string name="baglaniyor">Connecting</string>
@@ -132,6 +130,16 @@
     <string name="mesajlar_yakinda_aciklama">Reading and replying to SMS happens in the phone\'s messaging app. The button below opens it.</string>
 
     <string name="ayarlar_baslik">Settings</string>
+    <string name="ayar_gorusme_ve_ses">Calls and audio</string>
+    <string name="ayar_gorunum_ve_listeler">Appearance and lists</string>
+    <string name="ayar_bildirimler">Notifications</string>
+    <string name="ayar_telefon_ve_izinler">Phone app and permissions</string>
+    <string name="ayar_hoparlor_acik">Automatic speaker on</string>
+    <string name="ayar_hoparlor_kapali">Automatic speaker off</string>
+    <string name="ayar_gorunum_ozet">Theme, accent color and list layout</string>
+    <string name="ayar_bildirim_acik">Notifications on</string>
+    <string name="ayar_bildirim_kapali">Notifications off</string>
+    <string name="ayar_izin_eksik">Check setup and permissions</string>
     <string name="baglanti">Connection</string>
     <string name="samsung_adresi">Samsung\'s Wi-Fi address</string>
     <string name="anahtar">Key</string>
@@ -198,13 +206,24 @@
     <string name="tema_grafit">Graphite</string>
     <string name="gelen_arama">Incoming call</string>
     <string name="gorusme">In call</string>
-    <string name="secim_arka_plan">Background</string>
     <string name="arka_halka">Sound ring</string>
     <string name="arka_sade">Simple pulse</string>
-    <string name="arka_foto">Contact photo</string>
+    <string name="arka_foto">Full-screen portrait</string>
+    <string name="arka_halka_aciklama">An animated sound ring around the avatar.</string>
+    <string name="arka_sade_aciklama">Soft pulses in the contact’s color.</string>
+    <string name="arka_foto_aciklama">A full-screen contact photo with a gentle zoom.</string>
+    <string name="arka_yorunge">Orbit</string>
+    <string name="arka_yorunge_aciklama">A fine orbit and a slow trail of light on a dark background.</string>
+    <string name="arka_isik">Light wave</string>
+    <string name="arka_isik_aciklama">Soft light drifts over a dark background.</string>
+    <string name="gelen_temasi">Incoming call theme</string>
+    <string name="gelen_tema_etkin">In use</string>
+    <string name="gelen_tema_uygula">Apply theme</string>
+    <string name="gelen_hareket">Incoming call animations</string>
     <string name="secim_cevaplama">Answering</string>
     <string name="cevap_kaydirici">Slider</string>
-    <string name="cevap_dugme">Two buttons</string>
+    <string name="cevap_dugme">Round buttons</string>
+    <string name="cevap_genis">Wide buttons</string>
     <string name="secim_akan_yazi">Scrolling text</string>
     <string name="acik">On</string>
     <string name="kapali">Off</string>

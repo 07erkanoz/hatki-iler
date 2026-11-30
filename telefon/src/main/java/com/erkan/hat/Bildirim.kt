@@ -11,6 +11,7 @@ import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.provider.ContactsContract.PhoneLookup
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
@@ -160,12 +161,22 @@ object Bildirim {
     /** [sessiz]: arama ekranımız zaten açık; bildirim üstte belirmez, yalnız çekmecede durur. */
     internal fun gelen(c: Context, kimlik: String, numara: String, sessiz: Boolean, bilgi: BildirimKisisi, guncelleme: Boolean) {
         val tamEkran = ekran(c, kimlik, null, 10)
+        val cevapla = ekran(c, kimlik, EYLEM_CEVAPLA, 12)
+        val reddet = cagriYayini(c, kimlik, EYLEM_REDDET)
+        val arayan = kisi(c, numara, bilgi)
         val n = cagriKarti(c, if (sessiz) KANAL_GELEN_SESSIZ else KANAL_GELEN, bilgi)
             .setSmallIcon(R.drawable.ic_bildirim)
-            .setStyle(Notification.CallStyle.forIncomingCall(kisi(c, numara, bilgi),
-                cagriYayini(c, kimlik, EYLEM_REDDET), ekran(c, kimlik, EYLEM_CEVAPLA, 12))
-                .setAnswerButtonColorHint(Renk.Nane.toArgb())
-                .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setStyle(Notification.CallStyle.forIncomingCall(arayan, reddet, cevapla)
+                        .setAnswerButtonColorHint(Renk.Nane.toArgb())
+                        .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
+                } else {
+                    setContentTitle(arayan.name).setContentText(c.getString(R.string.gelen_baslik)).setLargeIcon(arayan.icon)
+                    addAction(Notification.Action.Builder(null, c.getString(R.string.cevapla), cevapla).build())
+                    addAction(Notification.Action.Builder(null, c.getString(R.string.reddet), reddet).build())
+                }
+            }
             .setFullScreenIntent(tamEkran, true)
             .setContentIntent(tamEkran)
             .setOnlyAlertOnce(guncelleme)
@@ -177,13 +188,22 @@ object Bildirim {
     internal fun gorusme(c: Context, kimlik: String, numara: String, baslangic: Long, bilgi: BildirimKisisi, tamEkran: Boolean = false): Notification =
         cagriKarti(c, KANAL_GORUSME, bilgi)
             .setSmallIcon(R.drawable.ic_bildirim_gorusme)
-            .setStyle(Notification.CallStyle.forOngoingCall(kisi(c, numara, bilgi), cagriYayini(c, kimlik, EYLEM_KAPAT))
-                .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
+            .apply {
+                val arayan = kisi(c, numara, bilgi)
+                val kapat = cagriYayini(c, kimlik, EYLEM_KAPAT)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setStyle(Notification.CallStyle.forOngoingCall(arayan, kapat)
+                        .setDeclineButtonColorHint(Renk.Kirmizi.toArgb()))
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                } else {
+                    setContentTitle(arayan.name).setContentText(c.getString(R.string.gorusme_baslik)).setLargeIcon(arayan.icon)
+                    addAction(Notification.Action.Builder(null, c.getString(R.string.kapat), kapat).build())
+                }
+            }
             .setContentIntent(ekran(c, kimlik, null, 14, gorusme = true))
             .apply { if (tamEkran) setFullScreenIntent(ekran(c, kimlik, null, 17, gorusme = true), false) }
             .apply { if (baslangic > 0) setUsesChronometer(true).setWhen(baslangic) else setShowWhen(false) }
             .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
     internal fun temayiGuncelle(c: Context) {

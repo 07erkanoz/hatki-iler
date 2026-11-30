@@ -1,0 +1,129 @@
+package com.erkan.hat.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.erkan.hat.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+// İlk üç sırayı koru: önceki Hat sürümleri seçimleri ordinal ile saklıyor.
+enum class GelenArka(@param:StringRes val ad: Int, @param:StringRes val aciklama: Int) {
+    HALKA(R.string.arka_halka, R.string.arka_halka_aciklama),
+    SADE(R.string.arka_sade, R.string.arka_sade_aciklama),
+    FOTO(R.string.arka_foto, R.string.arka_foto_aciklama),
+    YORUNGE(R.string.arka_yorunge, R.string.arka_yorunge_aciklama),
+    ISIK(R.string.arka_isik, R.string.arka_isik_aciklama),
+}
+
+enum class GelenCevaplama(@param:StringRes val ad: Int) {
+    KAYDIRICI(R.string.cevap_kaydirici),
+    YUVARLAK(R.string.cevap_dugme),
+    GENIS(R.string.cevap_genis),
+}
+
+@Composable
+internal fun GelenTemaZemini(
+    tema: GelenArka,
+    renk: Color,
+    hareketli: Boolean,
+    foto: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val dalga = if (hareketli) {
+        rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
+            infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "evre")
+    } else null
+    val zemin = lerp(Renk.Zemin, Color.Black, 0.35f)
+    val temaRengi = when (tema) {
+        GelenArka.YORUNGE -> Color(0xFF849BCF)
+        GelenArka.ISIK -> Color(0xFF548F88)
+        else -> renk
+    }
+    Box(modifier.background(zemin).drawWithCache {
+        val merkez = Offset(size.width * 0.5f, size.height * 0.40f)
+        val yaricap = (size.minDimension * 0.82f).coerceAtLeast(1f)
+        val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, Color(0xFF080E1B)))
+        val isik = Brush.radialGradient(listOf(temaRengi.copy(alpha = 0.24f), Color.Transparent), merkez, yaricap)
+        val ikinciIsik = Brush.radialGradient(listOf(Color(0xFF7993BF).copy(alpha = 0.17f), Color.Transparent), merkez, yaricap)
+        val cizgi = Stroke(1.dp.toPx(), cap = StrokeCap.Round)
+        val oval = Size(size.minDimension * 0.62f, size.minDimension * 0.53f)
+        val solUst = merkez - Offset(oval.width * 0.5f, oval.height * 0.5f)
+        val yay = Brush.sweepGradient(0f to Color.Transparent, 0.35f to Color.Transparent,
+            0.60f to temaRengi.copy(alpha = 0.56f), 0.82f to temaRengi.copy(alpha = 0.13f), 1f to Color.Transparent,
+            center = merkez)
+        onDrawBehind {
+            val konum = dalga?.value ?: 0.14f
+            val evre = konum * (2 * PI).toFloat()
+            drawRect(altZemin)
+            when (tema) {
+                GelenArka.YORUNGE -> {
+                    drawCircle(isik, yaricap, merkez)
+                    rotate(-18f, merkez) {
+                        drawOval(temaRengi.copy(alpha = 0.24f), solUst, oval, style = cizgi)
+                        val basla = konum * 360f
+                        drawArc(yay, basla, 120f, false, solUst, oval, style = cizgi)
+                    }
+                }
+                GelenArka.ISIK -> {
+                    // Hareket eden ışığın sınırı tamamen saydamdır; ekran boyutunda bir yüzey kaydırılmaz.
+                    translate(size.width * 0.12f * sin(evre), size.height * 0.045f * cos(evre)) {
+                        rotate(-22f, merkez) {
+                            scale(1.65f, 0.48f, merkez) { drawCircle(isik, yaricap, merkez) }
+                        }
+                    }
+                    translate(-size.width * 0.18f * cos(evre), size.height * 0.12f) {
+                        rotate(24f, merkez) {
+                            scale(1.42f, 0.56f, merkez) { drawCircle(ikinciIsik, yaricap, merkez) }
+                        }
+                    }
+                }
+                else -> drawCircle(isik, yaricap, merkez)
+            }
+        }
+    }) {
+        if (foto != null) {
+            val saydam = remember(foto) { Animatable(if (hareketli) 0f else 1f) }
+            LaunchedEffect(saydam, hareketli) { saydam.animateTo(1f, tween(if (hareketli) 240 else 0)) }
+            Image(foto, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    val evre = (dalga?.value ?: 0f) * (2 * PI).toFloat()
+                    val olcek = if (hareketli) 1.012f + 0.007f * (1f - cos(evre)) else 1f
+                    scaleX = olcek
+                    scaleY = olcek
+                    alpha = saydam.value
+                })
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.64f), 0.22f to Color.Black.copy(alpha = 0.10f),
+                0.43f to Color.Transparent, 0.67f to Color(0xB008101D), 1f to Color(0xFF080E1B))))
+        }
+    }
+}

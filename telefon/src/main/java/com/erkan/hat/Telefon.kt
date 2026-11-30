@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
@@ -24,6 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+@Suppress("DEPRECATION")
+internal val Call.telecomDurumu: Int
+    get() = if (Build.VERSION.SDK_INT >= 31) details.state else state
 
 /**
  * Bu telefonun kendi rehberi, arama geçmişi ve Telecom aramaları. Ekranlar yalnızca buradan okur.
@@ -361,7 +366,7 @@ object Telefon {
 
     fun tus(kimlik: String?, c: Char) {
         if (!(c.isDigit() || c == '*' || c == '#')) return
-        val call = cagri(kimlik)?.takeIf { it.details.state == Call.STATE_ACTIVE } ?: return
+        val call = cagri(kimlik)?.takeIf { it.telecomDurumu == Call.STATE_ACTIVE } ?: return
         ana.removeCallbacks(tonuBirak)
         tonuBirak.run()
         call.playDtmfTone(c)
@@ -380,16 +385,16 @@ object Telefon {
     /** Asıl aramayı bekletir ya da bekletmeden alır. */
     fun beklet(kimlik: String?) {
         val c = cagri(kimlik)?.takeIf { aramaHali(it) == AramaHali.GORUSMEDE } ?: return
-        if (c.details.state == Call.STATE_HOLDING) c.unhold() else c.hold()
+        if (c.telecomDurumu == Call.STATE_HOLDING) c.unhold() else c.hold()
     }
 
     /** İki arama varken bekleyene geçer (süren bekletilir). */
-    fun degistir() { acik().firstOrNull { it.details.state == Call.STATE_HOLDING }?.unhold() }
+    fun degistir() { acik().firstOrNull { it.telecomDurumu == Call.STATE_HOLDING }?.unhold() }
 
     /** İki aramayı konferansta birleştirir. */
     fun birlestir() {
         val l = acik()
-        val a = l.firstOrNull { it.details.state == Call.STATE_ACTIVE } ?: return
+        val a = l.firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE } ?: return
         val b = l.firstOrNull { it !== a && (a.conferenceableCalls.contains(it)) }
         if (b != null) a.conference(b) else if (a.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) a.mergeConference()
     }
@@ -481,15 +486,20 @@ object Telefon {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun titret() {
         val c = ctx ?: return
         runCatching {
-            c.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
-                .vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
+            val titresim = if (Build.VERSION.SDK_INT >= 31) {
+                c.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+            } else c.getSystemService(android.os.Vibrator::class.java)
+            titresim?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
         }
     }
 
     fun sessizDegistir() { servis?.setMuted(!_sessiz.value) }
+
+    fun otomatikHoparloruGuncelle() { servis?.otomatikHoparloruGuncelle() }
 
     internal fun sesCikisiSec(kimlik: String, cagriKimligi: String?) {
         if (_gorusme.value?.kimlik == cagriKimligi && cagri(cagriKimligi) != null) servis?.sesCikisiSec(kimlik)
@@ -535,7 +545,7 @@ object Telefon {
     internal fun sessizGeldi(sessiz: Boolean) { _sessiz.value = sessiz }
 
     private fun aramaHali(c: Call) =
-        when (c.details.state) {
+        when (c.telecomDurumu) {
             Call.STATE_RINGING -> AramaHali.CALIYOR
             Call.STATE_ACTIVE, Call.STATE_HOLDING -> AramaHali.GORUSMEDE
             Call.STATE_DISCONNECTED, Call.STATE_DISCONNECTING -> AramaHali.BOSTA
@@ -550,7 +560,7 @@ object Telefon {
             if (ayrinti.callDirection == Call.Details.DIRECTION_OUTGOING) sonAranan else ""
         }
         return Arama(aramaHali(c), gosterilen, oturumlar.kimlik(c), ayrinti.connectTimeMillis,
-            aktif = ayrinti.state == Call.STATE_ACTIVE,
+            aktif = c.telecomDurumu == Call.STATE_ACTIVE,
             hd = ayrinti.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
             wifi = ayrinti.hasProperty(Call.Details.PROPERTY_WIFI),
         )
@@ -558,13 +568,13 @@ object Telefon {
 
     private fun durumYaz() {
         val l = acik()
-        val c = l.firstOrNull { it.details.state == Call.STATE_ACTIVE }
+        val c = l.firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE }
             ?: l.firstOrNull { aramaHali(it) == AramaHali.ARANIYOR }
             ?: l.firstOrNull()
         _ek.value = if (c == null) Ek() else {
             val diger = l.firstOrNull { it !== c }
             Ek(
-                beklemede = c.details.state == Call.STATE_HOLDING,
+                beklemede = c.telecomDurumu == Call.STATE_HOLDING,
                 diger = diger?.let { aramaBilgisi(it).numara },
                 birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
                 bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),

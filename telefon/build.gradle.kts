@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId = "com.erkan.hat.telefon"
-        minSdk = 33
+        minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 6
+        versionName = "0.3.2"
     }
 
     buildTypes {
