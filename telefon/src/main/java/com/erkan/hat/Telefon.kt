@@ -278,9 +278,22 @@ object Telefon {
             .sortedBy { it.ad.lowercase(java.util.Locale.forLanguageTag("tr")) }.map { it.numara }
         val anahtarlar = yildizli.map { numaraAnahtari(it) }.toMutableSet()
         val hepsi = yildizli + Tercih.favoriler.filter { anahtarlar.add(numaraAnahtari(it)) }
-        // Kullanıcının dizdiği sıra; sırada olmayanlar (yeni eklenenler) sona.
-        val sira = Tercih.favoriSira
-        return hepsi.sortedBy { n -> sira.indexOfFirst { ayniNumara(it, n) }.let { if (it < 0) Int.MAX_VALUE else it } }
+        // Kullanıcının dizdiği sıra; sırada olmayanlar (yeni eklenenler) sona. Sıra kişi kimliğiyle tutulur: birden çok
+        // numaralı kişide rehber yeniden okununca (güncellemeden sonra) başka numarası seçilse de yeri kaybolmaz.
+        val sira = Tercih.favoriSira.map(::favoriAnahtari)
+        return hepsi.sortedBy { n -> sira.indexOf(favoriAnahtari(n)).let { if (it < 0) Int.MAX_VALUE else it } }
+    }
+
+    /** Favori sırası anahtarı: rehberdeki kişi için "k:kişiKimliği", değilse "n:son10hane". Eski kayıtlar numaradır. */
+    private fun favoriAnahtari(x: String): String = when {
+        x.startsWith("k:") || x.startsWith("n:") -> x
+        else -> kisiBul(x)?.kisiId?.takeIf { it > 0 }?.let { "k:$it" } ?: "n:" + numaraAnahtari(x)
+    }
+
+    private fun favoriSirasiniYaz(l: List<String>) {
+        // Rehber henüz yüklenmediyse kişi kimliği bilinmez; o an sıra yazılmaz (eski sıra korunur).
+        if (_rehber.value.isEmpty() && izin(Manifest.permission.READ_CONTACTS)) return
+        Tercih.favoriSira = l.map(::favoriAnahtari)
     }
 
     /** Favoriyi bir öne ([yon] = -1) ya da bir arkaya (+1) taşır. */
@@ -290,7 +303,7 @@ object Telefon {
         val j = i + yon
         if (i < 0 || j !in l.indices) return
         l[i] = l[j].also { l[j] = l[i] }
-        Tercih.favoriSira = l
+        favoriSirasiniYaz(l)
     }
 
     /** Sürükle-bırak: favoriyi [hedef] numaranın yerine taşır; aradakiler bir kayar. */
@@ -300,7 +313,7 @@ object Telefon {
         val j = l.indexOfFirst { ayniNumara(it, hedef) }
         if (i < 0 || j < 0 || i == j) return
         l.add(j, l.removeAt(i))
-        Tercih.favoriSira = l
+        favoriSirasiniYaz(l)
     }
 
     fun favoriMi(numara: String) = kisiBul(numara)?.yildiz == true || Tercih.favoriMi(numara)

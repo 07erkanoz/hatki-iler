@@ -300,6 +300,7 @@ fun AramalarEkrani(
                 else Text(stringResource(R.string.bugun_cevapsiz_yok), style = yazi(14.sp, 600, Renk.Soluk))
             })
         }
+        item(key = "guncelleme") { GuncellemeKarti() }
         if (eksikIzin) item { Spacer(Modifier.height(16.dp)); EksikIzinSeridi(ayarlarAc) }
         item {
             AramaKutusu(arama, aramaDegistir, Modifier.padding(top = 20.dp, start = 22.dp, end = 22.dp).yuksel(50))

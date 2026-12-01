@@ -77,6 +77,8 @@ object Tercih {
     }
 
     fun sayi(ad: String, varsayilan: Int) = sp.getInt(ad, varsayilan)
+    fun metin(ad: String): String = sp.getString(ad, "") ?: ""
+    fun metinYaz(ad: String, v: String) = sp.edit().putString(ad, v).apply()
     fun sayiYaz(ad: String, v: Int) = sp.edit().putInt(ad, v).apply()
 
     private fun dosya(ad: String) = File(ctx.filesDir, ad)

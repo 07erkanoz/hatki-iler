@@ -461,4 +461,23 @@
     <string name="iki_kez">2 kez</string>
     <string name="uc_kez">3 kez</string>
     <string name="oto_tekrar_aciklama">Aradığın numara meşgulse ya da açmazsa özet kartında 5 sn geri sayım olur, sonra yeniden aranır. Vazgeç ya da karta dokunmak tekrar aramayı durdurur.</string>
+    <string name="guncelleme_hazir">Yeni sürüm hazır</string>
+    <string name="guncelleme_indiriliyor">Güncelleme indiriliyor</string>
+    <string name="guncelleme_kuruluyor">Güncelleme kuruluyor</string>
+    <string name="guncelleme_hata">Güncelleme tamamlanamadı</string>
+    <string name="guncelleme_hata_aciklama">İndirme ya da kurulum yarım kaldı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="guncelleme_baslik">Hat güncellemesi</string>
+    <string name="guncelleme_denetleniyor">Denetleniyor…</string>
+    <string name="guncelleme_guncel">Hat güncel</string>
+    <string name="guncelleme_denetlenmedi">Henüz denetlenmedi</string>
+    <string name="guncelleme_indiriliyor_oran">İndiriliyor · %%%1$d</string>
+    <string name="guncelleme_indiriliyor_kisa">İndiriliyor</string>
+    <string name="guncelleme_kuruluyor_kisa">Kuruluyor</string>
+    <string name="guncelleme_denetle">Denetle</string>
+    <string name="guncelleme_otomatik">Güncellemeleri kendiliğinden denetle</string>
+    <string name="guncelle">Güncelle</string>
+    <string name="yenilikler">Yenilikler</string>
+    <string name="arka_planda">Arka planda</string>
+    <string name="sonra">Sonra</string>
+    <string name="tekrar_dene">Tekrar dene</string>
 </resources>

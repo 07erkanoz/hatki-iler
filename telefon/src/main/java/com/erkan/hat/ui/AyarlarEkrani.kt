@@ -181,6 +181,7 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                         }
                         Text(stringResource(R.string.surum, surum), style = yazi(12.sp, 600, Renk.Soluk2), textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
+                        GuncellemeAyari()
                         HataKaydiKarti()
                     }
                     AyarBolumu.GELEN -> {
@@ -734,6 +735,39 @@ private fun HataKaydiKarti() {
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2).clickable {
                     com.erkan.hat.HataKaydi.temizle(); surum++
                 }.padding(horizontal = 16.dp, vertical = 9.dp))
+        }
+    }
+}
+
+/** Hakkında: güncellemeleri denetle ve otomatik denetimi aç/kapat. */
+@Composable
+private fun GuncellemeAyari() {
+    val durum by com.erkan.hat.Guncelleme.durum.collectAsState()
+    var otomatik by remember { mutableStateOf(com.erkan.hat.Guncelleme.otomatik) }
+    Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Renk.Kart)
+        .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.guncelleme_baslik), style = yazi(14.sp, 800, Renk.Metin))
+                Text(stringResource(when (durum) {
+                    is com.erkan.hat.Guncelleme.Durum.Denetleniyor -> R.string.guncelleme_denetleniyor
+                    is com.erkan.hat.Guncelleme.Durum.Guncel -> R.string.guncelleme_guncel
+                    is com.erkan.hat.Guncelleme.Durum.Var -> R.string.guncelleme_hazir
+                    is com.erkan.hat.Guncelleme.Durum.Indiriliyor -> R.string.guncelleme_indiriliyor
+                    is com.erkan.hat.Guncelleme.Durum.Kuruluyor -> R.string.guncelleme_kuruluyor
+                    is com.erkan.hat.Guncelleme.Durum.Hata -> R.string.guncelleme_hata
+                    else -> R.string.guncelleme_denetlenmedi
+                }), style = yazi(12.sp, 500, Renk.Soluk))
+            }
+            Text(stringResource(if (durum is com.erkan.hat.Guncelleme.Durum.Var) R.string.guncelle else R.string.guncelleme_denetle),
+                style = yazi(13.sp, 800, Renk.NaneKoyu),
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Nane).clickable {
+                    if (durum is com.erkan.hat.Guncelleme.Durum.Var) GuncellemeSayfasiAcik.value = true
+                    else { com.erkan.hat.Guncelleme.denetle(); GuncellemeSayfasiAcik.value = true }
+                }.padding(horizontal = 16.dp, vertical = 9.dp))
+        }
+        Secim(stringResource(R.string.guncelleme_otomatik), listOf(R.string.acik, R.string.kapali), if (otomatik) 0 else 1) {
+            otomatik = it == 0; com.erkan.hat.Guncelleme.otomatik = otomatik
         }
     }
 }
