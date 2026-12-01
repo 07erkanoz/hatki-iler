@@ -200,14 +200,19 @@ private fun Eylem(
     modifier: Modifier, simge: String, ad: String, zemin: Color = Renk.Yuzey2, yaziRengi: Color = Renk.Metin,
     dolu: Boolean = false, tikla: () -> Unit,
 ) {
-    val cerceve = if (zemin == Renk.Yuzey2) Modifier.border(1.dp, Renk.Cizgi2, Yuvarlak22) else Modifier
+    // One UI kişi sayfası: yuvarlak düğme, adı altında.
+    val dolguRengi = if (zemin == Renk.Yuzey2) Renk.Yuzey2 else zemin
     Column(
-        modifier.height(76.dp).clip(Yuvarlak22).background(zemin).then(cerceve).basinca(0.94f, tikla),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        modifier.clip(Yuvarlak16).basinca(0.94f, tikla, ad).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Ikon(simge, yaziRengi, 22.dp, dolu = dolu, kalinlik = 2.2f)
-        Spacer(Modifier.height(6.dp))
-        Text(ad, style = yazi(12.sp, if (zemin == Renk.Nane) 800 else 700, yaziRengi))
+        Box(Modifier.size(56.dp).clip(CircleShape).background(dolguRengi)
+            .then(if (zemin == Renk.Yuzey2) Modifier.border(1.dp, Renk.Cizgi2, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center) {
+            Ikon(simge, yaziRengi, 24.dp, dolu = dolu, kalinlik = 2.2f)
+        }
+        Text(ad, style = yazi(12.sp, 700, if (zemin == Renk.Yuzey2) yaziRengi else Renk.Metin), maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -407,4 +407,7 @@
     <string name="w_secilenler">Widget\'taki kişiler (sırayla)</string>
     <string name="w_secilen_bos">Henüz kişi yok. Aşağıdan ekleyin.</string>
     <string name="w_kisi_ekle">Kişi ekle</string>
+    <string name="bugun_cevapsiz">Bugün %1$d cevapsız arama</string>
+    <string name="bugun_cevapsiz_yok">Bugün cevapsız arama yok</string>
+    <string name="favori_sayisi">%1$d favori</string>
 </resources>

@@ -405,4 +405,7 @@
     <string name="w_secilenler">People on the widget (in order)</string>
     <string name="w_secilen_bos">No one yet. Add people below.</string>
     <string name="w_kisi_ekle">Add people</string>
+    <string name="bugun_cevapsiz">%1$d missed calls today</string>
+    <string name="bugun_cevapsiz_yok">No missed calls today</string>
+    <string name="favori_sayisi">%1$d favourites</string>
 </resources>

@@ -12,9 +12,12 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 3 | Tuş takımında görünür "Yapıştır" düğmesi (şimdi yalnız uzun basınca menü) | Yapıldı, denenmedi |
 | 4 | Fold açılıp kapanınca tuş takımına yazılan numara kayboluyor olabilir (iki ayrı yerde çiziliyor) | Yapıldı, denenmedi |
 | 5 | Son aramalar widget'ında satır sayısı seçeneği | Yapıldı, denenmedi |
-| 6 | Fold iç ekranda tam ekran gelen arama: solda büyük fotoğraf/tema animasyonu, sağda cevap alanı ve kısayollar | Yok |
-| 7 | Yarı katlı (masa) duruşta ana uygulama: tuş takımı alt yarıda, numara ve öneriler üstte | Yok |
-| 8 | One UI dili: üst üçte birde büyük başlık, kaydırınca küçülür; gruplu yuvarlak kart satırlar; kişi sayfasında ortalı avatar ve yuvarlak eylemler | Yok |
+| 6 | Fold iç ekranda tam ekran gelen arama: solda büyük fotoğraf/tema animasyonu, sağda cevap alanı ve kısayollar | Yapıldı, denenmedi |
+| 7 | Yarı katlı (masa) duruşta ana uygulama: tuş takımı alt yarıda, numara ve öneriler üstte | Yapıldı, denenmedi |
+| 8 | One UI dili: üst üçte birde büyük başlık, kaydırınca küçülür; gruplu yuvarlak kart satırlar; kişi sayfasında ortalı avatar ve yuvarlak eylemler | Yapıldı, denenmedi |
+| 9 | Widget ayarları (saydamlık vb.) kaydedilince uygulanmıyor | Yapıldı, denenmedi |
+| 10 | Widget'a kişi ekleme ve sıralama zor | Yapıldı, denenmedi (seçilenler sırasıyla, ↑ ↓ ×, aramalı ekleme) |
+| 11 | Favoriler widget'ı büyük, avatarlar küçük | Yapıldı, denenmedi (avatarlar widget'ı doldurur, en çok 12 kişi) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

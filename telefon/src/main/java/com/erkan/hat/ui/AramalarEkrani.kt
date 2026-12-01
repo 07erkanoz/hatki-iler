@@ -284,21 +284,18 @@ fun AramalarEkrani(
         }
     }
 
+    val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin)
         .semantics { testTagsAsResourceId = true }.testTag("hat_arama_gecmisi").then(
         if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     ), state = liste, contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {
-        item {
-            Row(
-                Modifier.statusBarsPadding().padding(top = 18.dp, start = 22.dp, end = 22.dp).fillMaxWidth().yuksel(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HatSatiri(hazir)
-                    Text(stringResource(R.string.sekme_aramalar), style = yazi(34.sp, 800, Renk.Metin, (-1.02).sp))
-                }
-            }
+        item(key = "baslik") {
+            // One UI: ekranın üst kısmında büyük başlık ve günün özeti; kaydırınca üst çubuğa küçülür.
+            BuyukBaslik(stringResource(R.string.sekme_aramalar), solma = baslikSolma, ust = { HatSatiri(hazir) }, ozet = {
+                if (cevapsizSayi > 0) Text(stringResource(R.string.bugun_cevapsiz, cevapsizSayi), style = yazi(14.sp, 700, Renk.KirmiziAcik))
+                else Text(stringResource(R.string.bugun_cevapsiz_yok), style = yazi(14.sp, 600, Renk.Soluk))
+            })
         }
         if (eksikIzin) item { Spacer(Modifier.height(16.dp)); EksikIzinSeridi(ayarlarAc) }
         item {
@@ -358,12 +355,16 @@ fun AramalarEkrani(
         }
         gruplar.forEach { (gun, satirlar) ->
             item(key = "g$gun") {
-                Text(gunAdi(satirlar.first().first.zaman), style = yazi(12.sp, 600, Renk.Soluk2),
-                    modifier = Modifier.padding(start = 22.dp, top = 16.dp, bottom = 6.dp))
+                Text(gunAdi(satirlar.first().first.zaman).uppercase(java.util.Locale.forLanguageTag("tr")), style = BolumBasligi,
+                    modifier = Modifier.padding(start = 26.dp, top = 18.dp, bottom = 8.dp))
             }
             itemsIndexed(satirlar, key = { i, satir -> satir.first.kimlik ?: "onsuz-$gun-$i" }) { sira, (k, uyeler) ->
+                // Gün gün gruplanmış yuvarlak kart: ilk ve son satırın köşeleri yuvarlak, aralarda ince çizgi.
                 // Sola kaydırma sayfa değiştirir; silme uzun basınca açılan menüden.
-                Box(Modifier.animateItem()) {
+                val sekil = kartSekli(sira == 0, sira == satirlar.lastIndex)
+                Box(Modifier.animateItem().padding(horizontal = 12.dp).clip(sekil).background(Renk.Kart)) {
+                    if (sira > 0) Box(Modifier.padding(start = 16.dp + gorunum.avatarBoyutu + 14.dp).fillMaxWidth().height(1.dp)
+                        .background(Renk.Cizgi3))
                     var menu by remember { mutableStateOf(false) }
                     AramaSatiri(k, uyeler, gorunum, (250 + 50 * sira).coerceAtMost(900),
                         secili = seciliNumara != null && k.numara.isNotBlank() && com.erkan.hat.ayniNumara(k.numara, seciliNumara),
@@ -381,6 +382,7 @@ fun AramalarEkrani(
             }
         }
     }
+    KucukBaslik(kucukBaslik, stringResource(R.string.sekme_aramalar), Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -414,11 +416,11 @@ private fun AramaSatiri(
     }
     val sekil = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().then(if (secili) Modifier.padding(horizontal = 8.dp).clip(sekil).background(Renk.Yuzey) else Modifier)
+        Modifier.fillMaxWidth().then(if (secili) Modifier.background(Renk.Nane.copy(alpha = 0.10f)) else Modifier)
             .combinedClickable(onClick = tikla, onLongClick = {
                 dokunma.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); uzunBas()
             }).heightIn(min = 48.dp)
-            .padding(horizontal = if (secili) 14.dp else 22.dp, vertical = gorunum.dikeyBosluk)
+            .padding(horizontal = 16.dp, vertical = gorunum.dikeyBosluk + 2.dp)
             .yuksel(gecikme, sureMs = 450),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {

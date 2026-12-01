@@ -89,19 +89,17 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
     val liste = rememberLazyListState()
     val kapsam = rememberCoroutineScope()
 
+    val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
             if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
         ), contentPadding = PaddingValues(bottom = AltBosluk + 70.dp)) {
             item {
-                Column(Modifier.statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 22.dp)) {
-                    Row(Modifier.padding(top = 30.dp, start = 6.dp), verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.rehber), style = yazi(34.sp, 800, Renk.Metin, (-1).sp), modifier = Modifier.yuksel())
-                        Text(stringResource(R.string.kisi_sayisi, siralı.size), style = yazi(14.sp, 600, Renk.Soluk),
-                            modifier = Modifier.padding(bottom = 7.dp).yuksel(40))
-                    }
-                    AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 18.dp, start = 6.dp, end = 0.dp).yuksel(60))
+                BuyukBaslik(stringResource(R.string.rehber), solma = baslikSolma, ozet = {
+                    Text(stringResource(R.string.kisi_sayisi, siralı.size), style = yazi(14.sp, 600, Renk.Soluk))
+                })
+                Column(Modifier.padding(start = 16.dp, end = 22.dp)) {
+                    AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 4.dp, start = 6.dp, end = 0.dp).yuksel(60))
                     if (rehber.isEmpty()) Text(stringResource(R.string.rehber_bos), style = yazi(14.sp, 500, Renk.Soluk),
                         modifier = Modifier.padding(top = 30.dp, start = 6.dp))
                 }
