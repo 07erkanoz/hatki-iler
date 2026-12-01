@@ -480,4 +480,6 @@
     <string name="arka_planda">Arka planda</string>
     <string name="sonra">Sonra</string>
     <string name="tekrar_dene">Tekrar dene</string>
+    <string name="izin_yakin">Yakındaki cihazlar</string>
+    <string name="izin_yakin_neden">Görüşmede Bluetooth kulaklığın adının görünmesi için</string>
 </resources>

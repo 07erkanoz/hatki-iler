@@ -478,4 +478,6 @@
     <string name="arka_planda">In background</string>
     <string name="sonra">Later</string>
     <string name="tekrar_dene">Try again</string>
+    <string name="izin_yakin">Nearby devices</string>
+    <string name="izin_yakin_neden">So your Bluetooth headset\'s name shows during calls</string>
 </resources>

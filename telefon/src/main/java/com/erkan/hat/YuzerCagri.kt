@@ -187,7 +187,9 @@ internal class YuzerCagri(
                         },
                         kenaraYapis = {
                             val p = duzen ?: return@YuzerGorusmeHapi
-                            val ekranEn = wm.currentWindowMetrics.bounds.width()
+                            // Android 10'da currentWindowMetrics yok (çöküyordu); orada ekran genişliği.
+                            val ekranEn = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width()
+                                else ctx.resources.displayMetrics.widthPixels
                             val sagda = p.gravity and Gravity.END == Gravity.END
                             val sol = if (sagda) ekranEn - p.x - width else p.x
                             val bosluk = (16 * ctx.resources.displayMetrics.density).roundToInt()
