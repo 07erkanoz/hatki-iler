@@ -37,6 +37,8 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 28 | Simge kare olmasın | Yapıldı, denenmedi (simge kendi dairesini çizer) |
 | 29 | Yüzer gelen arama kartı görünmüyor, yalnız bildirimde duruyor | Yarım: kök neden telefonda görülemedi. Kart görünmezse 1,5 sn içinde üstten düşen bildirime dönülür; Ayarlar'da hata kaydı ile neden izlenecek |
 | 30 | Kapak ekranında saydam arka planda kişi sayfası listenin ve alt çubuğun üstüne biniyor | Yapıldı, denenmedi (kişi açıkken liste ve alt çubuk gizlenir) |
+| 31 | Saydam arka planda Ayarlar'daki gelen arama / görüşme önizlemesi Ayarlar'ın üstüne biniyor | Yapıldı, denenmedi |
+| 32 | Yüzer kart ve hapın iç düğmeleri saydam karta dönmesin | Yapıldı, denenmedi (opak) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

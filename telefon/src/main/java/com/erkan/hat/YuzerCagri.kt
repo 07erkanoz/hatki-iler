@@ -621,12 +621,12 @@ private fun YuzerGorusmeHapi(
                             )
                         }
                         Box(
-                            Modifier.size(30.dp).clip(CircleShape).background(Renk.Kart)
+                            Modifier.size(30.dp).clip(CircleShape).background(Renk.KartOpak)
                                 .basinca(0.92f, { acik = false }),
                             contentAlignment = Alignment.Center,
                         ) { Ikon(Simge.EKSI, Renk.Metin2, 14.dp) }
                         Box(
-                            Modifier.size(30.dp).clip(CircleShape).background(Renk.Kart)
+                            Modifier.size(30.dp).clip(CircleShape).background(Renk.KartOpak)
                                 .basinca(0.92f, { gizle(kimlik) }, stringResource(R.string.kapat)),
                             contentAlignment = Alignment.Center,
                         ) { Ikon(Simge.KAPAT, Renk.Soluk, 14.dp) }
@@ -656,7 +656,7 @@ private fun YuzerGorusmeHapi(
 private fun MiniDugme(simge: String, etkin: Boolean, tikla: () -> Unit) {
     Box(
         Modifier.size(38.dp).clip(CircleShape)
-            .background(if (etkin) Renk.Metin else Renk.Kart)
+            .background(if (etkin) Renk.Metin else Renk.KartOpak)
             .basinca(0.92f, tikla),
         contentAlignment = Alignment.Center,
     ) {

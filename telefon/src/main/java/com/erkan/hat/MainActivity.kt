@@ -284,10 +284,10 @@ private fun Uygulama() {
     // sayfalar Ayarlar açıkken gizlenir.
     val sayfaGorunurluk by androidx.compose.animation.core.animateFloatAsState(if (ayarlar) 0f else 1f, tween(200), label = "sayfa")
     val icerik: @Composable BoxScope.() -> Unit = {
-        // Dar ekranda kişi sayfası listenin üstünde açılır; saydam arka planda alttaki liste ve alt çubuk görünmesin
-        // diye kişi açıkken gizlenir.
+        // Dar ekranda kişi sayfası ve Ayarlar'daki arama ekranı önizlemesi listenin üstünde açılır; saydam arka planda
+        // alttaki liste, Ayarlar ve alt çubuk görünmesin diye bunlar açıkken gizlenir.
         val altGorunurluk by androidx.compose.animation.core.animateFloatAsState(
-            if (kisi != null && !aramaEkle) 0f else 1f, tween(220), label = "alt")
+            if ((kisi != null && !aramaEkle) || onizleme != 0) 0f else 1f, tween(220), label = "alt")
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
           HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk * altGorunurluk }.then(
