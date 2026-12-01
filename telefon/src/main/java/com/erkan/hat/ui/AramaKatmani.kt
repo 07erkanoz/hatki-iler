@@ -285,7 +285,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
     run {
         Column(
             modifier.padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
-                .shadow(22.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+                .shadow(10.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                 .graphicsLayer { translationY = (1f - giris.value) * size.height; alpha = giris.value.coerceIn(0f, 1f) }
                 .clip(sekil).background(yuzerKartZemini(Renk.KartOpak)).border(1.dp, Renk.Cizgi, sekil)
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),

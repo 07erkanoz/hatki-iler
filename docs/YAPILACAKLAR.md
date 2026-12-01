@@ -50,6 +50,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 41 | Favori sırası her güncellemede kayboluyor | Yapıldı, denenmedi (sıra kişi kimliğiyle tutulur) |
 | 42 | Uygulama içi güncelleme (GitHub'dan elle indirmeden) | Yapıldı, denenmedi (mockup 27; ilk sefer bu APK elle kurulmalı) |
 | 43 | Uygulama içi güncelleme indiriyor ama kurmuyor | Yapıldı, denenmedi (GitHub listeyi tarihe göre sıralamıyordu, eski sürüm seçiliyordu; artık en yeni ve bu derlemeden sonraki sürüm; hata nedeni gösterilir) |
+| 44 | Yüzer kart ilk açılışta saydam kalıyor (dokununca düzeliyor), etrafında kare gölge izi | Yapıldı, denenmedi (pencere donanım hızlandırmalı, kart ilk karede tam görünür, gölge pencereye sığar) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
