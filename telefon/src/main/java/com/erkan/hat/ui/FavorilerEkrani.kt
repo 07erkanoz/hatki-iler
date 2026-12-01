@@ -229,11 +229,12 @@ private fun Karo(
             // Fotoğraflı kişide karo yalnız fotoğraftır.
             androidx.compose.foundation.Image(foto, null, Modifier.matchParentSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        } else
-        // Köşeden taşan büyük, soluk baş harfler.
-        Text(bashHarfler(f.ad), style = yazi(if (buyuk) 150.sp else 64.sp, 900, Color(0x470A0A0A), (-4).sp),
-            maxLines = 1, softWrap = false,
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = if (buyuk) (-34).dp else (-14).dp))
+        } else {
+            // Köşeden taşan büyük, soluk baş harfler.
+            Text(bashHarfler(f.ad), style = yazi(if (buyuk) 150.sp else 64.sp, 900, Color(0x470A0A0A), (-4).sp),
+                maxLines = 1, softWrap = false,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = if (buyuk) (-34).dp else (-14).dp))
+        }
         // Ad karoda yazılmaz (fotoğraf ya da baş harfler yeter); erişilebilirlik için dokunma etiketinde durur.
         // Karonun üstünde ayrı arama düğmesi yok: dokununca kişi kartı açılır, oradan aranır.
         if (duzenle) {

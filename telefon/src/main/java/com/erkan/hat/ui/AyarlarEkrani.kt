@@ -173,7 +173,8 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                             AyarBolumSatiri(AyarBolumu.GORUNUM, stringResource(R.string.ayar_gorunum_ozet)) { bolum = AyarBolumu.GORUNUM }
                             AyarBolumSatiri(AyarBolumu.BILDIRIM, stringResource(if (bildirimIzni(ctx))
                                 R.string.ayar_bildirim_acik else R.string.ayar_bildirim_kapali)) { bolum = AyarBolumu.BILDIRIM }
-                            AyarBolumSatiri(AyarBolumu.HATLAR, com.erkan.hat.Hatlar.liste.value.joinToString(" · ") { it.ad }
+                            val hatListesi by com.erkan.hat.Hatlar.liste.collectAsState()
+                            AyarBolumSatiri(AyarBolumu.HATLAR, hatListesi.joinToString(" · ") { it.ad }
                                 .ifBlank { null }) { bolum = AyarBolumu.HATLAR }
                             AyarBolumSatiri(AyarBolumu.IZIN, stringResource(if (izinEksik(ctx))
                                 R.string.ayar_izin_eksik else R.string.varsayilan_evet)) { bolum = AyarBolumu.IZIN }
@@ -338,6 +339,11 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                 Ayrac()
                                 IzinSatiri(stringResource(R.string.izin_telefon), stringResource(R.string.izin_telefon_neden),
                                     izinVar(ctx, Manifest.permission.CALL_PHONE)) { izinIste.launch(Manifest.permission.CALL_PHONE) }
+                                if (Build.VERSION.SDK_INT >= 31) {
+                                    Ayrac()
+                                    IzinSatiri(stringResource(R.string.izin_yakin), stringResource(R.string.izin_yakin_neden),
+                                        izinVar(ctx, Manifest.permission.BLUETOOTH_CONNECT)) { izinIste.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+                                }
                                 Ayrac()
                                 // Uyarı şeridi bunlara da bakar; burada da görünsün ki "izinler tam" ile çelişmesin.
                                 IzinSatiri(stringResource(R.string.izin_bildirim), stringResource(R.string.izin_bildirim_neden),

@@ -151,14 +151,18 @@ internal class YuzerCagri(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             tip,
+            // Donanım hızlandırma: hizmetten eklenen pencerede varsayılan kapalı; kapalıyken kart ilk açılışta yarı
+            // saydam kalıp ancak dokununca yeniden çiziliyor, gölge de pencere sınırında kare iz bırakıyordu.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = if (mod == Mod.GELEN) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
             x = if (mod == Mod.GELEN) 0 else 24
-            y = if (mod == Mod.GELEN) durumCubuguYuksekligi() else 220
+            // Kartın gölge payı (16 dp) kadar yukarı: kart eskisi gibi durum çubuğunun hemen altında.
+            y = if (mod == Mod.GELEN) (durumCubuguYuksekligi() - 10 * ctx.resources.displayMetrics.density).roundToInt().coerceAtLeast(0) else 220
         }
         val view = ComposeView(ctx).apply {
             setViewTreeLifecycleOwner(yeniSahip)
@@ -183,7 +187,9 @@ internal class YuzerCagri(
                         },
                         kenaraYapis = {
                             val p = duzen ?: return@YuzerGorusmeHapi
-                            val ekranEn = wm.currentWindowMetrics.bounds.width()
+                            // Android 10'da currentWindowMetrics yok (çöküyordu); orada ekran genişliği.
+                            val ekranEn = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width()
+                                else ctx.resources.displayMetrics.widthPixels
                             val sagda = p.gravity and Gravity.END == Gravity.END
                             val sol = if (sagda) ekranEn - p.x - width else p.x
                             val bosluk = (16 * ctx.resources.displayMetrics.density).roundToInt()
@@ -322,9 +328,9 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val cevapla = { Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA); Unit }
 
     Box(
-        Modifier.padding(horizontal = 10.dp, vertical = 6.dp).graphicsLayer {
+        Modifier.padding(horizontal = 18.dp, vertical = 16.dp).graphicsLayer {
             translationY = (1f - giris.value) * -36.dp.toPx() + surukleme.value
-            alpha = (0.35f + 0.65f * giris.value).coerceIn(0f, 1f)
+            alpha = 1f
         }.pointerInput(kimlik) {
             val esik = 48.dp.toPx()
             detectVerticalDragGestures(
@@ -353,7 +359,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                 val sekil = RoundedCornerShape(30.dp)
                 Column(
                     Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                        .shadow(24.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+                        .shadow(12.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(sekil).background(com.erkan.hat.ui.yuzerKartZemini(p.zemin)).border(1.dp, p.kenar, sekil)
                         .drawBehind {
                             // Kartın içinde kişinin (ya da temanın) renginden hafif bir ışık; Yörünge ve Işık'ta kayar.
