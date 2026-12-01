@@ -135,7 +135,7 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                 .animateEnterExit(enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(240)) { it })
                 .graphicsLayer { translationY = asagi.value }
                 .then(if (masaustu) Modifier.background(Renk.Zemin) else Modifier
-                    .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Renk.Kart)
+                    .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Renk.KartOpak)
                     .border(1.dp, Renk.Cizgi2, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .then(if (masaustu) Modifier.statusBarsPadding() else Modifier)

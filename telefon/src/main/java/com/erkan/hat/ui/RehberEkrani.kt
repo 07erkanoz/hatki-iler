@@ -100,7 +100,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
         baslar.lastOrNull { it.second <= liste.firstVisibleItemIndex }?.first
     } }
     val cubukBoyu = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 55.dp
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
             if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
         ), contentPadding = PaddingValues(bottom = AltBosluk + 70.dp)) {
@@ -121,7 +121,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
                     // Üste yapışan harf, küçük başlık çubuğunun altında kalmasın diye çubuk kadar aşağıdan başlar.
                     val yapisik = kucukBaslik && harf == aktifHarf
                     Text(harf, style = yazi(13.sp, 800, Renk.Nane, 1.sp),
-                        modifier = Modifier.fillMaxWidth().background(Renk.Zemin.copy(alpha = 0.94f))
+                        modifier = Modifier.fillMaxWidth().background(Renk.Cubuk)
                             .padding(start = 26.dp, top = if (yapisik) cubukBoyu + 10.dp else 14.dp, bottom = 6.dp))
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->

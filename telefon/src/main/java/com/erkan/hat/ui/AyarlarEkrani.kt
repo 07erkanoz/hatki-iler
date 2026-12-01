@@ -228,6 +228,40 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                             }
                         }
 
+                        Baslik(stringResource(R.string.arka_plan))
+                        Kart(Modifier.yuksel(150)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Secim(stringResource(R.string.arka_plan_sec),
+                                    listOf(R.string.arka_duz, R.string.arka_duvar, R.string.arka_bulanik, R.string.arka_mica),
+                                    Gorunum.arkaPlan.ordinal) { Gorunum.arkaPlan = ArkaPlan.entries[it] }
+                                Text(stringResource(when (Gorunum.arkaPlan) {
+                                    ArkaPlan.DUZ -> R.string.arka_duz_aciklama
+                                    ArkaPlan.DUVAR -> R.string.arka_duvar_aciklama
+                                    ArkaPlan.BULANIK -> R.string.arka_bulanik_aciklama
+                                    ArkaPlan.MICA -> R.string.arka_mica_aciklama
+                                }), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+                                if (Gorunum.arkaPlan != ArkaPlan.DUZ) {
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(stringResource(R.string.koyuluk), style = yazi(13.sp, 700, Renk.Soluk), modifier = Modifier.weight(1f))
+                                            Text("%${Gorunum.koyuluk}", style = yazi(13.sp, 800, Renk.Nane))
+                                        }
+                                        androidx.compose.material3.Slider(Gorunum.koyuluk.toFloat(), { Gorunum.koyuluk = it.toInt() },
+                                            valueRange = KOYULUK_EN_AZ.toFloat()..KOYULUK_EN_COK.toFloat(),
+                                            colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Renk.Metin,
+                                                activeTrackColor = Renk.Nane, inactiveTrackColor = Renk.Yuzey2))
+                                        Text(stringResource(R.string.koyuluk_aciklama, KOYULUK_EN_AZ), style = yazi(12.sp, 500, Renk.Soluk))
+                                    }
+                                }
+                                if (Gorunum.arkaPlan == ArkaPlan.BULANIK) {
+                                    Secim(stringResource(R.string.bulaniklik), listOf(R.string.hafif, R.string.orta, R.string.yogun),
+                                        Gorunum.bulaniklik) { Gorunum.bulaniklik = it }
+                                    if (!Gorunum.bulaniklikDestekli.value) Text(stringResource(R.string.bulaniklik_kapali),
+                                        style = yazi(12.sp, 600, Renk.Sari).copy(lineHeight = 17.sp))
+                                }
+                            }
+                        }
+
                         Baslik(stringResource(R.string.vurgu_rengi))
                         Kart(Modifier.yuksel(160)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

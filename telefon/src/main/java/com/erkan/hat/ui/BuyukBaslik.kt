@@ -77,7 +77,7 @@ fun BuyukBaslik(
 fun KucukBaslik(gorunur: Boolean, baslik: String, modifier: Modifier = Modifier, sag: (@Composable () -> Unit)? = null) {
     AnimatedVisibility(gorunur, modifier, enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 3 },
         exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 3 }) {
-        Column(Modifier.fillMaxWidth().background(Renk.Zemin.copy(alpha = 0.96f))) {
+        Column(Modifier.fillMaxWidth().background(Renk.Cubuk)) {
             Row(Modifier.statusBarsPadding().height(54.dp).fillMaxWidth().padding(start = 24.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(baslik, style = yazi(20.sp, 800, Renk.Metin, (-0.4).sp), maxLines = 1, modifier = Modifier.weight(1f))

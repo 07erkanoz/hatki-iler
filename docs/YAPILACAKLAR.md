@@ -25,6 +25,10 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 16 | Sayfaların üstünde çok boşluk (büyük başlık ve kişi sayfası) | Yapıldı, denenmedi (telefonda ekranın %17'si, iç ekranda %11'i) |
 | 17 | İç ekranda sağ bölme her sayfada aynı kişiyi gösteriyor → sekmeye özel pano (mockup 20): Aramalar günün özeti / geri aranmayı bekleyen / en çok konuşulan; Rehber sık aranan / son eklenen-değiştirilen / rehberde olmayan sık numara; Favoriler hızlı arama 2–9 / öneriler. Kişiye dokununca profil, × ile panoya dönüş | Yapıldı, denenmedi |
 | 18 | Aynı gün aynı kişinin aramaları arada başkası olunca ayrı satır | Yapıldı, denenmedi (gün içinde kişi başına tek satır) |
+| 19 | İç ekranda başlık özeti ("Bugün N cevapsız arama") kesiliyor | Yapıldı, denenmedi |
+| 20 | Aramalar panosunda sayı kutuları farklı boyda | Yapıldı, denenmedi |
+| 21 | Arka plan seçeneği: Düz / Duvar kâğıdı / Bulanık / Mica, koyuluk ve bulanıklık ayarı (mockup 21) | Yapıldı, denenmedi |
+| 22 | Yüzer gelen arama kartı seçilen arka planı taşısın | Yapıldı, denenmedi (Bulanık'ta da Mica görünümü; aşağıya bkz.) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

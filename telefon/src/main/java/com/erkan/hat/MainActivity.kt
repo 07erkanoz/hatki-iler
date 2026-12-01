@@ -75,6 +75,9 @@ import com.erkan.hat.ui.GelenEkrani
 import com.erkan.hat.ui.GelenArka
 import com.erkan.hat.ui.GelenCevaplama
 import com.erkan.hat.ui.Gorunum
+import com.erkan.hat.ui.arkaPlanZemini
+import com.erkan.hat.ui.pencereArkaPlaniniUygula
+import android.os.Build
 import com.erkan.hat.ui.GorusmeEkrani
 import com.erkan.hat.ui.varsayilanMi
 import androidx.compose.runtime.LaunchedEffect
@@ -92,12 +95,39 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         katlanirDurumuIzle(lifecycleScope) { durus.value = it }
+        // Arka plan (düz / duvar kâğıdı / bulanık / Mica): ayar değişince pencere hemen güncellenir.
+        if (Build.VERSION.SDK_INT >= 31) {
+            Gorunum.bulaniklikDestekli.value = windowManager.isCrossWindowBlurEnabled
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, bulaniklikDinleyici)
+        }
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow {
+                listOf(Gorunum.arkaPlan, Gorunum.bulaniklik, Gorunum.bulaniklikDestekli.value, Gorunum.tema)
+            }.collect { pencereArkaPlaniniUygula() }
+        }
         if (savedInstanceState == null) isle(intent)
         setContent {
             val gecmisHazir by Telefon.gecmisHazir.collectAsStateWithLifecycle()
             ReportDrawnWhen { gecmisHazir }
             Uygulama()
         }
+    }
+
+    private val bulaniklikDinleyici = java.util.function.Consumer<Boolean> { Gorunum.bulaniklikDestekli.value = it }
+
+    override fun onResume() {
+        super.onResume()
+        Gorunum.saydamSayfa.value = true
+    }
+
+    override fun onPause() {
+        Gorunum.saydamSayfa.value = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 31) runCatching { windowManager.removeCrossWindowBlurEnabledListener(bulaniklikDinleyici) }
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -278,7 +308,7 @@ private fun Uygulama() {
         AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
             exit = fadeOut(tween(180))) {
             CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
                     AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
                         gelenOnizlemeTemasi = tema
                         gelenOnizlemeCevabi = cevaplama
@@ -360,7 +390,7 @@ private fun Uygulama() {
     }
     // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
     CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
+        BoxWithConstraints(Modifier.fillMaxSize().arkaPlanZemini()) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
             // İç ekranda sağ bölme, kişi seçili değilken o sekmenin panosunu gösterir. Sekme değişince açık kişi kapanır,
@@ -408,7 +438,7 @@ private fun Uygulama() {
                         androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
                             exit = fadeOut(tween(180))) {
                             CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                                Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
                                     AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
                                         gelenOnizlemeTemasi = tema
                                         gelenOnizlemeCevabi = cevaplama

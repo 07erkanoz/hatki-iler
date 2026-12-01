@@ -97,6 +97,14 @@ object Gorunum {
     private val _duvarRengi = mutableStateOf<Color?>(null)
     private val _otoHoparlor = mutableStateOf(false)
     private val _baglaninca = mutableStateOf(true)
+    private val _arkaPlan = mutableIntStateOf(0)
+    private val _koyuluk = mutableIntStateOf(45)
+    private val _bulaniklik = mutableIntStateOf(1)
+    private val _duvarRenkleri = mutableStateOf<List<Color>>(emptyList())
+    /** Cihaz pencere bulanıklığını şu an destekliyor mu (Android 12+, güç tasarrufu ya da erişilebilirlik kapatabilir). */
+    val bulaniklikDestekli = mutableStateOf(false)
+    /** Ana uygulama ekranı önde mi: saydam kartlar yalnız orada; arama ekranları opak kalır. */
+    val saydamSayfa = mutableStateOf(false)
     private val rehberListesi = mutableStateOf(ListeGorunumu())
     private val aramalarListesi = mutableStateOf(ListeGorunumu())
 
@@ -125,6 +133,9 @@ object Gorunum {
         _duvarVurgu.value = Tercih.sayi("vurgu_duvar", 0) == 1
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
         _baglaninca.value = Tercih.sayi("baglaninca_titres", 1) == 1
+        _arkaPlan.intValue = Tercih.sayi("arka_plan", 0).coerceIn(0, ArkaPlan.entries.size - 1)
+        _koyuluk.intValue = Tercih.sayi("arka_koyuluk", 45).coerceIn(KOYULUK_EN_AZ, KOYULUK_EN_COK)
+        _bulaniklik.intValue = Tercih.sayi("arka_bulaniklik", 1).coerceIn(0, 2)
         rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
         aramalarListesi.value = ListeGorunumu.oku(ListeTuru.ARAMALAR)
     }
@@ -172,6 +183,10 @@ object Gorunum {
             (r.secondaryColor?.takeIf { renkCanliligi(it.toArgb()) > renkCanliligi(r.primaryColor.toArgb()) } ?: r.primaryColor).toArgb()
         }.getOrNull() ?: run { _duvarRengi.value = null; return }
         val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(renk, it) }
+        runCatching {
+            val r = android.app.WallpaperManager.getInstance(c).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
+            _duvarRenkleri.value = listOfNotNull(r?.primaryColor, r?.secondaryColor, r?.tertiaryColor).map { Color(it.toArgb()) }
+        }
         hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
         hsv[2] = hsv[2].coerceAtLeast(0.86f)
         _duvarRengi.value = Color(android.graphics.Color.HSVToColor(hsv))
@@ -214,10 +229,33 @@ object Gorunum {
     var otoHoparlor: Boolean
         get() = _otoHoparlor.value
         set(v) { _otoHoparlor.value = v; Tercih.sayiYaz("oto_hoparlor", if (v) 1 else 0) }
+    /** Uygulamanın arka planı: düz, duvar kâğıdı, bulanık duvar kâğıdı ya da Mica (duvar kâğıdı renklerinden). */
+    var arkaPlan: ArkaPlan
+        get() = ArkaPlan.entries[_arkaPlan.intValue]
+        set(v) { _arkaPlan.intValue = v.ordinal; Tercih.sayiYaz("arka_plan", v.ordinal) }
+    /** Duvar kâğıdı üstündeki koyu katmanın yüzdesi; yazılar açık duvar kâğıdında da okunsun diye en az %25. */
+    var koyuluk: Int
+        get() = _koyuluk.intValue
+        set(v) { _koyuluk.intValue = v.coerceIn(KOYULUK_EN_AZ, KOYULUK_EN_COK); Tercih.sayiYaz("arka_koyuluk", _koyuluk.intValue) }
+    /** 0 hafif, 1 orta, 2 yoğun. */
+    var bulaniklik: Int
+        get() = _bulaniklik.intValue
+        set(v) { _bulaniklik.intValue = v.coerceIn(0, 2); Tercih.sayiYaz("arka_bulaniklik", _bulaniklik.intValue) }
+    /** Bulanıklık yarıçapı (piksel), seçilen düzeye göre. */
+    fun bulaniklikPiksel(yogunluk: Float): Int = ((when (_bulaniklik.intValue) { 0 -> 24; 1 -> 48; else -> 90 }) * yogunluk).toInt()
+    /** Duvar kâğıdının baskın renkleri (Mica için; izin gerektirmez). */
+    val duvarRenkleri: List<Color> get() = _duvarRenkleri.value
+    /** Ana ekran saydam mı çizilir: arka plan düz değilse ve ana uygulama öndeyse. */
+    val saydam: Boolean get() = saydamSayfa.value && _arkaPlan.intValue != 0
+
     var buyukAvatar: Boolean
         get() = _buyukAvatar.value
         set(v) { _buyukAvatar.value = v; Tercih.sayiYaz("buyuk_avatar", if (v) 1 else 0) }
 }
+
+enum class ArkaPlan { DUZ, DUVAR, BULANIK, MICA }
+const val KOYULUK_EN_AZ = 25
+const val KOYULUK_EN_COK = 90
 
 /** Tasarımdaki renkler; tema renkleri seçili temadan okunur. */
 object Renk {
@@ -225,7 +263,14 @@ object Renk {
     val Zemin get() = t.zemin
     val Yuzey get() = t.yuzey
     val Yuzey2 get() = t.yuzey2
-    val Kart get() = t.kart
+    /** Saydam arka planda kartlar yarı saydam cam olur; arama ekranlarında ve düz arka planda opak. */
+    val Kart get() = if (Gorunum.saydam) t.kart.copy(alpha = if (Gorunum.arkaPlan == ArkaPlan.DUVAR) 0.72f else 0.55f) else t.kart
+    /** Alttan açılan sayfalar ve iletişim kutuları: her zaman opak. */
+    val KartOpak get() = t.kart
+    /** Sayfaların zemini: saydam arka planda boş (arkadaki duvar kâğıdı / Mica görünür). */
+    val Sayfa get() = if (Gorunum.saydam) Color.Transparent else t.zemin
+    /** Üste yapışan çubuklar (küçük başlık, harf başlığı) için zemin. */
+    val Cubuk get() = if (Gorunum.saydam) Color(0xFF0B0C0F).copy(alpha = 0.62f) else t.zemin.copy(alpha = 0.96f)
     val Cizgi get() = t.cizgi
     val Cizgi2 get() = t.cizgi2
     val Cizgi3 get() = t.cizgi3

@@ -2,6 +2,7 @@
 package com.erkan.hat.ui
 
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.setValue
@@ -100,15 +101,23 @@ fun KisiEkrani(
         translationY = -k * 0.5f
         alpha = (1f - k / 440.dp.toPx()).coerceIn(0f, 1f)
     }
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         if (foto != null) {
             // Fotoğraf varsa ekranın üstünü kaplar, alta doğru zemine karışır; ad ve numara üstüne biner.
             // One UI: fotoğraf ortada yuvarlak; arkada aynı fotoğraf bulanık ve soluk, aşağı doğru zemine karışır.
+            // Alt kenar maskeyle yumuşakça kaybolur; saydam arka planda da (duvar kâğıdı / Mica) şerit kalmaz.
             androidx.compose.foundation.Image(foto, null, Modifier.fillMaxWidth().height(380.dp).kaydirmayla()
-                .blur(40.dp).graphicsLayer { alpha = 0.5f * pop.value.coerceAtMost(1f) },
+                .blur(40.dp).graphicsLayer {
+                    alpha = 0.5f * pop.value.coerceAtMost(1f)
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                }.drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0.45f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Box(Modifier.fillMaxWidth().height(381.dp).kaydirmayla().background(Brush.verticalGradient(
-                0f to Renk.Zemin.copy(alpha = 0.35f), 0.55f to Renk.Zemin.copy(alpha = 0.6f), 1f to Renk.Zemin)))
+                0f to Renk.Zemin.copy(alpha = 0.35f), 0.55f to Renk.Zemin.copy(alpha = 0.3f), 1f to Color.Transparent)))
         } else Canvas(Modifier.fillMaxWidth().height(320.dp).offset(y = (-120).dp).kaydirmayla()) {
             val r = 210.dp.toPx() * (1f + 0.08f * h)
             drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.30f * (0.7f + 0.3f * h)), Color.Transparent),
@@ -463,7 +472,7 @@ private fun AfisBolumu(ad: String, numara: String) {
     if (acik) androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = { acik = false },
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Renk.Kart, contentColor = Renk.Metin,
+        containerColor = Renk.KartOpak, contentColor = Renk.Metin,
     ) {
         Column(Modifier.fillMaxWidth().then(Modifier.navigationBarsPadding()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Text(stringResource(R.string.arama_afisi), style = yazi(18.sp, 800, Renk.Metin))
