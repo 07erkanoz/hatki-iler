@@ -17,6 +17,8 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 6
         versionName = "0.3.2"
         buildConfigField("String", "DERLEME", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "yerel"}\"")
+        // Derleme zamanı (ms): yalnız bundan sonra yayımlanmış sürümler güncelleme sayılır (eskisine inilmez).
+        buildConfigField("long", "DERLEME_ZAMANI", "${System.getenv("GITHUB_RUN_NUMBER")?.let { System.currentTimeMillis() } ?: 0L}L")
     }
 
     buildTypes {

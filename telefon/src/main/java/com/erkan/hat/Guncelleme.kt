@@ -22,11 +22,12 @@ import java.net.URL
  * İsteklere kişisel veri eklenmez (yalnız herkese açık yayın listesi okunur).
  */
 object Guncelleme {
-    private const val YAYINLAR = "https://api.github.com/repos/07erkanoz/hatki-iler/releases?per_page=5"
+    // GitHub bu listeyi tarihe göre sıralamıyor; hepsi alınıp en yeni yayın seçilir.
+    private const val YAYINLAR = "https://api.github.com/repos/07erkanoz/hatki-iler/releases?per_page=50"
     private const val GUN_MS = 24L * 3600 * 1000
 
     data class Surum(val etiket: String, val derleme: String, val tarih: String, val notlar: List<String>,
-                     val apk: String, val boyut: Long)
+                     val apk: String, val boyut: Long, val zaman: Long = 0)
 
     sealed interface Durum {
         data object Yok : Durum
@@ -80,15 +81,20 @@ object Guncelleme {
                         val varlik = y.optJSONArray("assets")?.let { a ->
                             (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
                         } ?: return@mapNotNull null
+                        val zaman = runCatching { java.time.Instant.parse(y.optString("published_at")).toEpochMilli() }.getOrDefault(0L)
                         Surum(etiket, etiket.substringAfterLast('-'), y.optString("published_at").take(10),
                             y.optString("body").lines().map { it.trim() }.filter { it.startsWith("- ") }.map { it.removePrefix("- ") }.take(8),
-                            varlik.optString("browser_download_url"), varlik.optLong("size"))
-                    }.firstOrNull()
+                            varlik.optString("browser_download_url"), varlik.optLong("size"), zaman)
+                    }.maxByOrNull { it.zaman }
             }
             Tercih.sayiYaz("guncelleme_son_saat", (System.currentTimeMillis() / 3600_000L).toInt())
             _durum.value = sonuc.fold(
                 onSuccess = { s ->
-                    if (s == null || s.derleme.equals(BuildConfig.DERLEME, ignoreCase = true)) Durum.Guncel else Durum.Var(s)
+                    // Yalnız bu derlemeden sonra yayımlanmış ve farklı bir sürüm güncellemedir; eskisine inilmez
+                    // (Android daha eski sürüm kodunu kurmuyor, "tamamlanamadı" hatası buydu).
+                    val yeni = s != null && !s.derleme.equals(BuildConfig.DERLEME, ignoreCase = true) &&
+                        (BuildConfig.DERLEME_ZAMANI == 0L || s.zaman > BuildConfig.DERLEME_ZAMANI)
+                    if (yeni) Durum.Var(s!!) else Durum.Guncel
                 },
                 onFailure = {
                     HataKaydi.olay("güncelleme denetlenemedi: ${it.javaClass.simpleName}")
@@ -163,8 +169,15 @@ object Guncelleme {
                 val neden = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 HataKaydi.olay("güncelleme kurulamadı: $neden")
                 val s = (_durum.value as? Durum.Kuruluyor)?.surum
-                _durum.value = if (s != null && i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_FAILURE_ABORTED)
-                    Durum.Var(s) else Durum.Hata(s, neden)
+                val kod = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0)
+                _durum.value = if (s != null && kod == PackageInstaller.STATUS_FAILURE_ABORTED) Durum.Var(s)
+                else Durum.Hata(s, when (kod) {
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Yüklü sürümle çakışıyor (daha eski ya da farklı imzalı)"
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> "Yer yetersiz"
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Bu telefonla uyumsuz"
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Kurulum engellendi"
+                    else -> neden.ifBlank { "Kurulum tamamlanamadı" }
+                })
             }
         }
     }

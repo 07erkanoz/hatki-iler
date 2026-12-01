@@ -49,6 +49,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 40 | Gelen aramada iki ayrı yüzer pencere (Hat kartı + Android bildirimi), kart geç açılıyor, dokununca kayboluyor | Yapıldı, denenmedi (yalnız Hat kartı; yedek kartı kapatmaz; giriş 220 ms) |
 | 41 | Favori sırası her güncellemede kayboluyor | Yapıldı, denenmedi (sıra kişi kimliğiyle tutulur) |
 | 42 | Uygulama içi güncelleme (GitHub'dan elle indirmeden) | Yapıldı, denenmedi (mockup 27; ilk sefer bu APK elle kurulmalı) |
+| 43 | Uygulama içi güncelleme indiriyor ama kurmuyor | Yapıldı, denenmedi (GitHub listeyi tarihe göre sıralamıyordu, eski sürüm seçiliyordu; artık en yeni ve bu derlemeden sonraki sürüm; hata nedeni gösterilir) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
