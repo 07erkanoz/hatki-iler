@@ -363,8 +363,12 @@ private fun Uygulama() {
         BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
-            LaunchedEffect(genis) {
-                if (genis && kisi == null) kisi = gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
+            // İç ekranda sağ bölme, kişi seçili değilken o sekmenin panosunu gösterir. Sekme değişince açık kişi kapanır,
+            // yeni sekmenin panosu gelir. Ayarlar açıkken son sekmenin panosu kalır.
+            var panoSekmesi by remember { mutableStateOf(Sekme.ARAMALAR) }
+            LaunchedEffect(genis, sekme) {
+                if (!genis || sekme == Sekme.AYARLAR) return@LaunchedEffect
+                if (sekme != panoSekmesi) { panoSekmesi = sekme; kisi = null }
             }
             // İç ekranda iki bölme her zaman korunur: tuş takımı ve Ayarlar sol bölmede açılır, kişi sağda kalır.
             if (genis && onizleme == 0) {
@@ -389,7 +393,7 @@ private fun Uygulama() {
                                     Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
                                         sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
                                         ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi)
-                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara)
+                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara, seciliNumara = kisi)
                                     else -> {}
                                 }
                             }
@@ -446,11 +450,16 @@ private fun Uygulama() {
                                     geri = { kisi = null }, ara = { ara(secili) }, mesaj = { mesajGonder(ctx, secili) },
                                     favoriDegistir = { Telefon.favoriDegistir(secili); favoriSurum++ })
                             }
+                            com.erkan.hat.ui.PanoyaDonDugmesi(Modifier.align(Alignment.TopEnd)) { kisi = null }
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                com.erkan.hat.ui.Ikon(com.erkan.hat.ui.Simge.KISI, Renk.Soluk2, 44.dp, kalinlik = 1.6f)
-                                Text(stringResource(R.string.kisi_secin), style = yazi(15.sp, 600, Renk.Soluk),
-                                    modifier = Modifier.padding(top = 12.dp))
+                            androidx.compose.animation.AnimatedContent(panoSekmesi, label = "pano",
+                                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { ps ->
+                                when (ps) {
+                                    Sekme.REHBER -> com.erkan.hat.ui.RehberPanosu(rehber, gecmis, kisiAc = { kisi = it })
+                                    Sekme.FAVORILER -> com.erkan.hat.ui.FavorilerPanosu(gecmis, favoriSurum, kisiAc = { kisi = it },
+                                        favorile = { Telefon.favoriDegistir(it); favoriSurum++ })
+                                    else -> com.erkan.hat.ui.AramalarPanosu(gecmis, kisiAc = { kisi = it }, ara = ara)
+                                }
                             }
                         }
                     }

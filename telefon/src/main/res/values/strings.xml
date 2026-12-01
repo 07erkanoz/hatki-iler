@@ -412,4 +412,19 @@
     <string name="favori_sayisi">%1$d favori</string>
     <string name="goruntulu_kisa">Görüntülü</string>
     <string name="mesajla_yanitla">Mesajla yanıtla</string>
+    <string name="pano_ipucu">Soldan bir kişiye dokununca burada profili açılır · × ile panoya dönülür</string>
+    <string name="pano_arama">arama</string>
+    <string name="pano_konusma">konuşma</string>
+    <string name="pano_geri_aranmayi_bekleyen">Geri aranmayı bekleyen</string>
+    <string name="pano_bekleyen_yok">Son üç günde geri dönülmemiş cevapsız arama yok.</string>
+    <string name="pano_en_cok_konusulan">Bu hafta en çok konuşulan</string>
+    <string name="pano_rehber_alt">%1$d kişi · %2$d fotoğrafsız</string>
+    <string name="pano_sik_aradiklarin">Sık aradıkların</string>
+    <string name="pano_son_eklenen">Son eklenen ya da değiştirilen</string>
+    <string name="pano_rehberde_olmayan">Rehberde olmayan sık numaralar</string>
+    <string name="pano_bu_ay_arama">Son 30 günde %1$d arama</string>
+    <string name="pano_favori_alt">Hızlı arama ve öneriler</string>
+    <string name="pano_hizli_arama">Hızlı arama</string>
+    <string name="pano_hizli_arama_aciklama">Tuş takımı boşken rakama uzun basınca o kişi aranır; sıra Favoriler\'deki sıradır.</string>
+    <string name="pano_favori_oneri">Favorilere eklemek isteyebilirsin</string>
 </resources>
