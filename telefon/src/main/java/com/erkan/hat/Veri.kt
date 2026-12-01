@@ -8,13 +8,25 @@ enum class AramaHali { BOSTA, CALIYOR, ARANIYOR, GORUSMEDE }
 data class Arama(
     val hal: AramaHali, val numara: String = "", val kimlik: String? = null, val baglanma: Long = 0,
     val aktif: Boolean = false, val hd: Boolean = false, val wifi: Boolean = false,
+    val hat: String = "", val konferans: Boolean = false,
 )
+
+data class KonferansKatilimcisi(val kimlik: String, val numara: String, val ayrilabilir: Boolean = false)
+
+data class CagriSonu(val numara: String, val sureSn: Long = 0, val nedenKodu: Int = 0)
 
 /**
  * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);
  * [birlesebilir] iki arama konferansa alınabilir; [bekletilebilir] şebeke bekletmeyi destekliyor.
  */
-data class Ek(val beklemede: Boolean = false, val diger: String? = null, val birlesebilir: Boolean = false, val bekletilebilir: Boolean = false)
+data class Ek(
+    val beklemede: Boolean = false,
+    val diger: String? = null,
+    val digerKimlik: String? = null,
+    val birlesebilir: Boolean = false,
+    val bekletilebilir: Boolean = false,
+    val katilimcilar: List<KonferansKatilimcisi> = emptyList(),
+)
 
 /** Rehberdeki bir numara. [kisiId] rehberdeki kişi numarası, [foto] kişinin fotoğrafı var mı. */
 /** [yildiz] rehberde yıldızlı (favori). */

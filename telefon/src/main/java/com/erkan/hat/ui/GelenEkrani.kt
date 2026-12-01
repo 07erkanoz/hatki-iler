@@ -34,7 +34,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +101,7 @@ private val RetZemini = Color(0xFF46272E)
  * Gelen arama (tasarim/Gelen.dc.html): 64 çubuklu ses halkası, dönen tarama, akan büyük yazılar ve
  * sağa cevaplama / sola reddetme kaydırıcısı.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GelenEkrani(
     ad: String, numara: String, kacinciArama: Int, sessiz: Boolean,
@@ -103,10 +110,13 @@ fun GelenEkrani(
     arka: GelenArka = Gorunum.gelenArka,
     cevaplama: GelenCevaplama = Gorunum.gelenCevaplama(arka),
     onizlemedenCik: (() -> Unit)? = null,
+    hat: String = "",
+    mesajlaReddet: ((String) -> Unit)? = null,
 ) {
     val renk = Renk.kisi(ad)
     val yogunluk = LocalDensity.current
     val dokunma = LocalHapticFeedback.current
+    val gorunum = LocalView.current
     val kapsam = rememberCoroutineScope()
     val MAX = with(yogunluk) { 128.dp.toPx() }
     val ESIK = with(yogunluk) { 104.dp.toPx() }
@@ -114,6 +124,7 @@ fun GelenEkrani(
     val dx = remember { Animatable(0f) }
     var surukluyor by remember { mutableStateOf(false) }
     var sonuc by remember { mutableIntStateOf(0) } // 0 sürüyor, 1 cevaplandı, -1 reddedildi
+    var hizliYanitAcik by remember { mutableStateOf(false) }
     var gecen by remember { mutableLongStateOf(0L) }
     LaunchedEffect(sonuc) { while (sonuc == 0) { delay(1000); gecen++ } }
     val hareketli = Gorunum.gelenHareket && ValueAnimator.areAnimatorsEnabled()
@@ -129,11 +140,15 @@ fun GelenEkrani(
     val gecti = abs(dx.value) >= ESIK
     val yon = if (sag) CevapRengi else RetRengi
 
-    fun bitir(v: Int) {
+    fun bitir(v: Int, reddetEylemi: () -> Unit = reddet) {
         sonuc = v
-        dokunma.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (Build.VERSION.SDK_INT >= 30) {
+            gorunum.performHapticFeedback(if (v == 1) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT)
+        } else {
+            dokunma.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
         if (hareketli) kapsam.launch { dx.animateTo(if (v == 1) MAX else -MAX, tween(150)) }
-        if (v == 1) cevapla() else reddet()
+        if (v == 1) cevapla() else reddetEylemi()
     }
 
     val sonsuz = if (hareketli && arka == GelenArka.HALKA) rememberInfiniteTransition(label = "gelen") else null
@@ -175,7 +190,7 @@ fun GelenEkrani(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (hareketli) YanipSonen() else Box(Modifier.size(6.dp).clip(CircleShape).background(Renk.Nane))
-                    Text(if (onizlemedenCik == null) hatEtiketi() else stringResource(R.string.onizle),
+                    Text(if (onizlemedenCik == null) hat.ifBlank { hatEtiketi() } else stringResource(R.string.onizle),
                         style = yazi(12.sp, 700, Renk.Metin2), maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
@@ -260,7 +275,12 @@ fun GelenEkrani(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
-                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Metin) { if (sonuc == 0) { mesaj(); bitir(-1) } }
+                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Metin) {
+                        if (sonuc == 0) {
+                            if (mesajlaReddet != null) hizliYanitAcik = true
+                            else { mesaj(); bitir(-1) }
+                        }
+                    }
                     Cip(Simge.SESSIZ, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al),
                         if (sessiz) Renk.Sari else Renk.Metin, sessizDegistir)
                     Cip(Simge.SAAT, stringResource(R.string.hatirlat), Renk.Metin) { if (sonuc == 0) { hatirlat(); bitir(-1) } }
@@ -278,7 +298,10 @@ fun GelenEkrani(
                             val once = abs(dx.value) >= ESIK
                             val yeni = (dx.value + d).coerceIn(-MAX, MAX)
                             kapsam.launch { dx.snapTo(yeni) }
-                            if (!once && abs(yeni) >= ESIK) dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (!once && abs(yeni) >= ESIK) {
+                                if (Build.VERSION.SDK_INT >= 34) gorunum.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+                                else dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
                         },
                         birak = {
                             surukluyor = false
@@ -299,6 +322,57 @@ fun GelenEkrani(
         }
 
         if (sonuc != 0 && hareketli) CagriSonucu(sonuc == 1)
+
+        if (hizliYanitAcik && sonuc == 0) {
+            val sablonlar = listOf(
+                stringResource(R.string.hizli_yanit_1),
+                stringResource(R.string.hizli_yanit_2),
+                stringResource(R.string.hizli_yanit_3),
+                stringResource(R.string.hizli_yanit_4),
+            )
+            ModalBottomSheet(
+                onDismissRequest = { hizliYanitAcik = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Renk.Yuzey2,
+                contentColor = Renk.Metin,
+            ) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.hizli_yanit_baslik), style = yazi(17.sp, 750, Renk.Metin),
+                        modifier = Modifier.padding(bottom = 4.dp))
+                    sablonlar.forEach { metin ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Renk.Kart)
+                                .border(1.dp, Renk.Cizgi, RoundedCornerShape(16.dp))
+                                .basinca(0.97f, {
+                                    hizliYanitAcik = false
+                                    bitir(-1) { mesajlaReddet?.invoke(metin) ?: reddet() }
+                                }).padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(metin, style = yazi(14.sp, 600, Renk.Metin))
+                        }
+                    }
+                    if (mesaj != null) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Renk.Nane.copy(alpha = 0.14f))
+                                .border(1.dp, Renk.Nane.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                .basinca(0.97f, {
+                                    hizliYanitAcik = false
+                                    mesaj()
+                                    bitir(-1)
+                                }).padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Ikon(Simge.MESAJ, Renk.Nane, 18.dp)
+                            Text(stringResource(R.string.hizli_yanit_ozel), style = yazi(14.sp, 700, Renk.Nane))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
     }
 }
 

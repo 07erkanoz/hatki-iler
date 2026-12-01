@@ -1,5 +1,6 @@
 package com.erkan.hat
 
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
@@ -11,12 +12,16 @@ import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.erkan.hat.ui.AramaKatmani
 import kotlinx.coroutines.flow.combine
@@ -45,6 +50,7 @@ class GelenActivity : ComponentActivity() {
     }
     private val tusIstegi = mutableIntStateOf(0)
     private val seciliGorusme = mutableStateOf<String?>(null)
+    private val katlanir = MutableStateFlow(KatlanirBilgi())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
@@ -84,10 +90,33 @@ class GelenActivity : ComponentActivity() {
                 moveTaskToBack(true)
             }
         })
-        setContent {
-            AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
-                tusIstegiTamamlandi = { tusIstegi.intValue = 0 }, bos = { if (it) finish() })
+        katlanirDurumuIzle(lifecycleScope) { yeni ->
+            katlanir.value = katlanir.value.copy(durus = yeni)
         }
+        setContent {
+            val kat by katlanir.collectAsStateWithLifecycle()
+            AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
+                tusIstegiTamamlandi = { tusIstegi.intValue = 0 },
+                katlanir = kat,
+                bos = { if (it) finish() })
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val aktif = Telefon.gorusme.value?.let { it.hal == AramaHali.GORUSMEDE || it.hal == AramaHali.ARANIYOR } == true
+        // Ekran üstünde göster izni yoksa, başka uygulamaya geçerken kompakt PiP penceresine küçül.
+        if (aktif && !Settings.canDrawOverlays(this) &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            runCatching {
+                enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 10)).build())
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        katlanir.value = katlanir.value.copy(pipModu = isInPictureInPictureMode)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -97,6 +126,7 @@ class GelenActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Telefon.ekranGorunurlugu(true)
         if (yakinlik == null) return
         mentese?.let { sensorler?.registerListener(menteseDinleyicisi, it, SensorManager.SENSOR_DELAY_NORMAL) }
         durusuGuncelle()
@@ -104,6 +134,7 @@ class GelenActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        Telefon.ekranGorunurlugu(false)
         gorunur.value = false
         sensorler?.unregisterListener(menteseDinleyicisi)
         menteseAcisi = null

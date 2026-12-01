@@ -149,10 +149,10 @@ object Bildirim {
         return Person.Builder().setName(ad).setIcon(avatar(c, bilgi)).setImportant(true).build()
     }
 
-    private fun cagriKarti(c: Context, kanal: String, bilgi: BildirimKisisi) =
+    private fun cagriKarti(c: Context, kanal: String, bilgi: BildirimKisisi, beklemede: Boolean = false) =
         Notification.Builder(c, kanal)
-            .setColor(lerp(Renk.Yuzey, Renk.Nane, 0.22f).toArgb())
-            .setColorized(true)
+            .setColor(CihazUyumu.cagriBildirimRengi(c, beklemede))
+            .setColorized(CihazUyumu.cagriBildirimiRenkliMi(c))
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
@@ -185,8 +185,11 @@ object Bildirim {
     }
 
     /** [tamEkran]: ön plan hizmeti kurulamazsa CallStyle ancak tam ekran amacıyla gösterilebilir. */
-    internal fun gorusme(c: Context, kimlik: String, numara: String, baslangic: Long, bilgi: BildirimKisisi, tamEkran: Boolean = false): Notification =
-        cagriKarti(c, KANAL_GORUSME, bilgi)
+    internal fun gorusme(
+        c: Context, kimlik: String, numara: String, baslangic: Long, bilgi: BildirimKisisi,
+        tamEkran: Boolean = false, beklemede: Boolean = false,
+    ): Notification =
+        cagriKarti(c, KANAL_GORUSME, bilgi, beklemede = beklemede)
             .setSmallIcon(R.drawable.ic_bildirim_gorusme)
             .apply {
                 val arayan = kisi(c, numara, bilgi)
@@ -198,6 +201,11 @@ object Bildirim {
                 } else {
                     setContentTitle(arayan.name).setContentText(c.getString(R.string.gorusme_baslik)).setLargeIcon(arayan.icon)
                     addAction(Notification.Action.Builder(null, c.getString(R.string.kapat), kapat).build())
+                }
+                // Android 16 / One UI Live Notifications & Now Bar canlı çağrı hapı.
+                if (Build.VERSION.SDK_INT >= 36) {
+                    addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+                    setShortCriticalText(c.getString(if (beklemede) R.string.beklemede else R.string.gorusmede))
                 }
             }
             .setContentIntent(ekran(c, kimlik, null, 14, gorusme = true))

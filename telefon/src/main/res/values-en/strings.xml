@@ -293,4 +293,26 @@
         <item quantity="one">Delete %d entry</item>
         <item quantity="other">Delete %d entries</item>
     </plurals>
+    <string name="hizli_yanit_baslik">Decline with message</string>
+    <string name="hizli_yanit_1">I can\'t talk right now, I\'ll call you back.</string>
+    <string name="hizli_yanit_2">In a meeting, I\'ll get back to you soon.</string>
+    <string name="hizli_yanit_3">On my way, I\'ll call when I can.</string>
+    <string name="hizli_yanit_4">Can\'t talk right now, could you text me?</string>
+    <string name="hizli_yanit_ozel">Write custom message…</string>
+    <string name="beklet_ve_cevapla">Hold &amp; answer</string>
+    <string name="kapat_ve_cevapla">End &amp; answer</string>
+    <string name="ikinci_gelen_arama">Call waiting</string>
+    <string name="gorusme_sona_erdi">Call ended</string>
+    <string name="neden_mesgul">Line busy</string>
+    <string name="neden_cevap_yok">No answer</string>
+    <string name="neden_ulasilamiyor">Unavailable</string>
+    <string name="neden_reddedildi">Call declined</string>
+    <string name="konferans_baslik">Conference (%1$d)</string>
+    <string name="konferanstan_ayir">Split</string>
+    <string name="ses_cikisi_sec">Choose audio output</string>
+    <string name="hoparlorle_cevapla">Speaker</string>
+    <string name="yuzer_gizle">Drag here to hide</string>
+    <string name="yuzer_buyut">Return to call</string>
+    <string name="kisi_secin">Select a contact to view details</string>
+    <string name="tam_ekran_ac">Open full screen</string>
 </resources>
