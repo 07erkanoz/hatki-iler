@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,61 +116,105 @@ private fun WZemin(a: WidgetAyari, icerik: @Composable () -> Unit) {
     Box(if (a.arka == WArka.SAYDAM) mod else mod.background(a.zemin())) { icerik() }
 }
 
+/**
+ * Widget içeriği oturum açıkken yeniden okunsun diye: Glance, oturum sürerken update() çağrısında provideGlance'ı
+ * yeniden çalıştırmaz, yalnız içeriği yeniden çizer. Ayar ve veri bu sayaca bağlı okunur; ayar kaydedilince ya da
+ * rehber/geçmiş değişince sayaç artar ve açık oturumlar da güncel ayarla yeniden çizer.
+ */
+object WidgetSurum {
+    val deger = androidx.compose.runtime.mutableIntStateOf(0)
+    fun art() = androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { deger.intValue++ }
+}
+
+private class FavVeri(val a: WidgetAyari, val kisiler: List<WKisi>, val kacanlar: Set<String>)
+
+private suspend fun favVeri(c: Context, id: GlanceId): FavVeri = withContext(Dispatchers.IO) {
+    val a = ayarOku(c, id)
+    val bugun = java.time.LocalDate.now()
+    val kacanlar = Telefon.gecmis.value.filter { it.tur == KayitTuru.CEVAPSIZ &&
+        java.time.Instant.ofEpochMilli(it.zaman).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == bugun }
+        .map { numaraAnahtari(it.numara) }.toSet()
+    FavVeri(a, kaynakNumaralari(a).take(12).map { wKisi(c, it, foto = true) }, kacanlar)
+}
+
 /** Favoriler: karo, yuvarlak ya da liste; kaynak, arka plan ve dokunma davranışı widget ayarından. */
 class FavorilerWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val a = ayarOku(context, id)
-        val bugun = java.time.LocalDate.now()
-        val kacanlar = Telefon.gecmis.value.filter { it.tur == KayitTuru.CEVAPSIZ &&
-            java.time.Instant.ofEpochMilli(it.zaman).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == bugun }
-            .map { numaraAnahtari(it.numara) }.toSet()
-        val kisiler = withContext(Dispatchers.IO) { kaynakNumaralari(a).take(8).map { wKisi(context, it, foto = true) } }
+        val ilk = favVeri(context, id)
         provideContent {
-            val boyut = LocalSize.current
-            val metin = ColorProvider(a.yazi())
-            val tikla = { k: WKisi -> if (a.hemenAra) aramaNiyeti(context, k.numara) else kisiNiyeti(context, k.numara) }
-            WZemin(a) {
-                Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
-                    if (kisiler.isEmpty()) Text(context.getString(R.string.favori_bos), style = TextStyle(color = ColorProvider(a.soluk()), fontSize = 13.sp),
-                        modifier = GlanceModifier.padding(4.dp).clickable(actionStartActivity(acilisNiyeti(context))))
-                    if (a.gorunum == WGorunum.LISTE) {
-                        val satir = ((boyut.height.value - 24f) / 46f).toInt().coerceIn(1, 6)
-                        kisiler.take(satir).forEach { k ->
-                            Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp).clickable(actionStartActivity(kisiNiyeti(context, k.numara))),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                WAvatar(k, 34, 17)
-                                Spacer(GlanceModifier.width(10.dp))
-                                Text(k.ad, maxLines = 1, style = TextStyle(color = metin, fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
-                                    modifier = GlanceModifier.defaultWeight())
-                                Box(GlanceModifier.size(32.dp).cornerRadius(16.dp).background(WYesil)
-                                    .clickable(actionStartActivity(aramaNiyeti(context, k.numara))), contentAlignment = Alignment.Center) {
-                                    Image(ImageProvider(R.drawable.ic_widget_ara), contentDescription = context.getString(R.string.ara),
-                                        modifier = GlanceModifier.size(15.dp))
+            val surum = WidgetSurum.deger.intValue
+            val veri by androidx.compose.runtime.produceState(ilk, surum) { if (surum > 0) value = favVeri(context, id) }
+            FavorilerIcerik(context, veri)
+        }
+    }
+}
+
+@Composable
+private fun FavorilerIcerik(context: Context, veri: FavVeri) {
+    val a = veri.a
+    val kisiler = veri.kisiler
+    val boyut = LocalSize.current
+    val metin = ColorProvider(a.yazi())
+    val tikla = { k: WKisi -> if (a.hemenAra) aramaNiyeti(context, k.numara) else kisiNiyeti(context, k.numara) }
+    WZemin(a) {
+        Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
+            if (kisiler.isEmpty()) Text(context.getString(R.string.favori_bos), style = TextStyle(color = ColorProvider(a.soluk()), fontSize = 13.sp),
+                modifier = GlanceModifier.padding(4.dp).clickable(actionStartActivity(acilisNiyeti(context))))
+            if (a.gorunum == WGorunum.LISTE) {
+                val satir = ((boyut.height.value - 24f) / 50f).toInt().coerceIn(1, 12)
+                kisiler.take(satir).forEach { k ->
+                    Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp).clickable(actionStartActivity(kisiNiyeti(context, k.numara))),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        WAvatar(k, 38, 19)
+                        Spacer(GlanceModifier.width(12.dp))
+                        Text(k.ad, maxLines = 1, style = TextStyle(color = metin, fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.defaultWeight())
+                        Box(GlanceModifier.size(34.dp).cornerRadius(17.dp).background(WYesil)
+                            .clickable(actionStartActivity(aramaNiyeti(context, k.numara))), contentAlignment = Alignment.Center) {
+                            Image(ImageProvider(R.drawable.ic_widget_ara), contentDescription = context.getString(R.string.ara),
+                                modifier = GlanceModifier.size(16.dp))
+                        }
+                    }
+                }
+            } else if (kisiler.isNotEmpty()) {
+                // Kişiler widget'ı doldurur: sütun sayısı, avatar en büyük olacak biçimde widget boyuna göre seçilir.
+                val en = boyut.width.value - 24f
+                val boy = boyut.height.value - 24f
+                val etiket = if (a.adlar) 24f else 0f
+                val n = kisiler.size
+                var enIyi = Triple(1, n, 0f) // sütun, satır, avatar
+                for (sutun in 1..6) {
+                    val satir = (n + sutun - 1) / sutun
+                    val av = minOf(en / sutun - 14f, boy / satir - etiket - 10f)
+                    if (av > enIyi.third) enIyi = Triple(sutun, satir, av)
+                }
+                val sutun = enIyi.first
+                // Sığmayan satırlar düşer; en az 44dp avatar.
+                val sigan = maxOf(1, (boy / (44f + etiket + 10f)).toInt())
+                val satirlar = kisiler.chunked(sutun).take(sigan)
+                val av = enIyi.third.coerceIn(44f, 112f).toInt()
+                val kose = if (a.gorunum == WGorunum.YUVARLAK) av / 2 else (av * 0.34f).toInt()
+                satirlar.forEach { grup ->
+                    Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                        grup.forEach { k ->
+                            Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(tikla(k))),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    WAvatar(k, av, kose)
+                                    if (a.cevapsizNokta && numaraAnahtari(k.numara) in veri.kacanlar)
+                                        Box(GlanceModifier.size(14.dp).cornerRadius(7.dp).background(Color(0xFFFF5D5F))) {}
+                                }
+                                if (a.adlar) {
+                                    Spacer(GlanceModifier.height(6.dp))
+                                    Text(k.ad.substringBefore(' '), maxLines = 1, style = TextStyle(color = metin,
+                                        fontSize = (if (av >= 80) 14 else 12).sp, fontWeight = FontWeight.Medium))
                                 }
                             }
                         }
-                    } else {
-                        val sutun = ((boyut.width.value - 24f) / 76f).toInt().coerceIn(2, 6)
-                        val kose = if (a.gorunum == WGorunum.YUVARLAK) 29 else 20
-                        Row(GlanceModifier.fillMaxWidth()) {
-                            kisiler.take(sutun).forEach { k ->
-                                Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(tikla(k))),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(contentAlignment = Alignment.TopEnd) {
-                                        WAvatar(k, 58, kose)
-                                        if (a.cevapsizNokta && numaraAnahtari(k.numara) in kacanlar)
-                                            Box(GlanceModifier.size(13.dp).cornerRadius(7.dp).background(Color(0xFFFF5D5F))) {}
-                                    }
-                                    if (a.adlar) {
-                                        Spacer(GlanceModifier.height(6.dp))
-                                        Text(k.ad.substringBefore(' '), maxLines = 1, style = TextStyle(color = metin,
-                                            fontSize = 11.5.sp, fontWeight = FontWeight.Medium))
-                                    }
-                                }
-                            }
-                        }
+                        // Son satır eksikse hücreler aynı genişlikte kalsın.
+                        repeat(sutun - grup.size) { Spacer(GlanceModifier.defaultWeight()) }
                     }
                 }
             }
@@ -182,17 +227,14 @@ class SonAramalarWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val a = ayarOku(context, id)
-        val coklu = Hatlar.coklu
-        val kayitlar = withContext(Dispatchers.IO) {
-            Telefon.gecmis.value.filter { !a.sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
-                .distinctBy { numaraAnahtari(it.numara).ifBlank { it.zaman.toString() } }.take(8)
-                .map { it to wKisi(context, it.numara, foto = true) }
-        }
-        val bugun = java.time.LocalDate.now()
-        val cevapsiz = Telefon.gecmis.value.count { it.tur == KayitTuru.CEVAPSIZ &&
-            java.time.Instant.ofEpochMilli(it.zaman).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == bugun }
+        val ilk = sonVeri(context, id)
         provideContent {
+            val surum = WidgetSurum.deger.intValue
+            val veri by androidx.compose.runtime.produceState(ilk, surum) { if (surum > 0) value = sonVeri(context, id) }
+            val a = veri.a
+            val kayitlar = veri.kayitlar
+            val cevapsiz = veri.cevapsiz
+            val coklu = Hatlar.coklu
             val sigan = ((LocalSize.current.height.value - 40f) / 48f).toInt().coerceIn(1, 8)
             // Seçilen satır sayısı; widget o kadar uzun değilse sığan kadarı (taşan satır kesilmesin).
             val satir = if (a.satirSayisi > 0) minOf(a.satirSayisi, sigan) else sigan.coerceAtMost(6)
@@ -246,6 +288,19 @@ class SonAramalarWidget : GlanceAppWidget() {
     }
 }
 
+private class SonVeri(val a: WidgetAyari, val kayitlar: List<Pair<Kayit, WKisi>>, val cevapsiz: Int)
+
+private suspend fun sonVeri(c: Context, id: GlanceId): SonVeri = withContext(Dispatchers.IO) {
+    val a = ayarOku(c, id)
+    val kayitlar = Telefon.gecmis.value.filter { !a.sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
+        .distinctBy { numaraAnahtari(it.numara).ifBlank { it.zaman.toString() } }.take(8)
+        .map { it to wKisi(c, it.numara, foto = true) }
+    val bugun = java.time.LocalDate.now()
+    val cevapsiz = Telefon.gecmis.value.count { it.tur == KayitTuru.CEVAPSIZ &&
+        java.time.Instant.ofEpochMilli(it.zaman).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == bugun }
+    SonVeri(a, kayitlar, cevapsiz)
+}
+
 class FavorilerWidgetAlici : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = FavorilerWidget() }
 class SonAramalarWidgetAlici : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SonAramalarWidget() }
 
@@ -258,6 +313,7 @@ object Widgetlar {
         val a = c.applicationContext
         kapsam.launch {
             combine(Telefon.rehber, Telefon.gecmis) { _, _ -> Unit }.debounce(1500).collect {
+                WidgetSurum.art()
                 runCatching { FavorilerWidget().updateAll(a) }
                 runCatching { SonAramalarWidget().updateAll(a) }
             }

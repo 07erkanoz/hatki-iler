@@ -404,4 +404,7 @@
     <string name="afis_aciklama">%1$s aradığında ekranın böyle görünür</string>
     <string name="w_satir_sayisi">Satır sayısı</string>
     <string name="w_otomatik">Otomatik</string>
+    <string name="w_secilenler">Widget\'taki kişiler (sırayla)</string>
+    <string name="w_secilen_bos">Henüz kişi yok. Aşağıdan ekleyin.</string>
+    <string name="w_kisi_ekle">Kişi ekle</string>
 </resources>

@@ -402,4 +402,7 @@
     <string name="afis_aciklama">How your screen looks when %1$s calls</string>
     <string name="w_satir_sayisi">Rows</string>
     <string name="w_otomatik">Auto</string>
+    <string name="w_secilenler">People on the widget (in order)</string>
+    <string name="w_secilen_bos">No one yet. Add people below.</string>
+    <string name="w_kisi_ekle">Add people</string>
 </resources>
