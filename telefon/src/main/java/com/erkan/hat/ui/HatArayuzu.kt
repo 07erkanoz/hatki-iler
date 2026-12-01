@@ -75,7 +75,7 @@ fun HatSecimSayfasi(numara: String, secenekler: List<SimHat>, sec: (SimHat, Bool
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .graphicsLayer { translationY = (1f - giris.value) * size.height }
-                .clip(RoundedCornerShape(32.dp)).background(Renk.Kart).border(1.dp, Renk.Cizgi, RoundedCornerShape(32.dp))
+                .clip(RoundedCornerShape(32.dp)).background(Renk.KartOpak).border(1.dp, Renk.Cizgi, RoundedCornerShape(32.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
         ) {

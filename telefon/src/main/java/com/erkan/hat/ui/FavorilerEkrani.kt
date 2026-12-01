@@ -135,7 +135,7 @@ fun FavorilerEkrani(
     val kaydirma = rememberScrollState()
     val (baslikSolma, kucukBaslik) = kaydirma.baslikDurumu()
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Renk.Zemin).verticalScroll(kaydirma)) {
+    Column(Modifier.fillMaxSize().background(Renk.Sayfa).verticalScroll(kaydirma)) {
         BuyukBaslik(stringResource(R.string.sekme_favoriler), solma = baslikSolma, ozet = {
             Text(stringResource(R.string.favori_sayisi, favoriler.size), style = yazi(14.sp, 600, Renk.Soluk))
         })

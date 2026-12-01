@@ -427,4 +427,21 @@
     <string name="pano_hizli_arama">Hızlı arama</string>
     <string name="pano_hizli_arama_aciklama">Tuş takımı boşken rakama uzun basınca o kişi aranır; sıra Favoriler\'deki sıradır.</string>
     <string name="pano_favori_oneri">Favorilere eklemek isteyebilirsin</string>
+    <string name="arka_plan">Arka plan</string>
+    <string name="arka_plan_sec">Uygulamanın arkası</string>
+    <string name="arka_duz">Düz</string>
+    <string name="arka_duvar">Duvar kâğıdı</string>
+    <string name="arka_bulanik">Bulanık</string>
+    <string name="arka_mica">Mica</string>
+    <string name="arka_duz_aciklama">Temanın koyu zemini.</string>
+    <string name="arka_duvar_aciklama">Ana ekran duvar kâğıdın listelerin arkasında görünür.</string>
+    <string name="arka_bulanik_aciklama">Duvar kâğıdın buzlu cam gibi bulanık görünür; yazılar her zeminde okunur.</string>
+    <string name="arka_mica_aciklama">Duvar kâğıdının renkleri yumuşak bir renk alanına dönüşür; desen kaybolur, pil harcamaz.</string>
+    <string name="koyuluk">Koyuluk</string>
+    <string name="koyuluk_aciklama">Açık renkli duvar kâğıdında yazılar okunsun diye en az %%%1$d</string>
+    <string name="bulaniklik">Bulanıklık</string>
+    <string name="hafif">Hafif</string>
+    <string name="orta">Orta</string>
+    <string name="yogun">Yoğun</string>
+    <string name="bulaniklik_kapali">Telefonda pencere bulanıklığı şu an kapalı (güç tasarrufu ya da erişilebilirlik ayarı); duvar kâğıdı net ve biraz daha koyu gösteriliyor.</string>
 </resources>

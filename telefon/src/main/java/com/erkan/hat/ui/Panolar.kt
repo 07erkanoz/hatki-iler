@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,10 +117,12 @@ private fun KucukDugme(simge: String, ad: String, tikla: () -> Unit) {
 
 @Composable
 private fun SayiKutusu(m: Modifier, deger: String, ad: String, renk: Color = Renk.Metin) {
-    Column(m.clip(RoundedCornerShape(18.dp)).background(Renk.Kart).border(1.dp, Renk.Cizgi3, RoundedCornerShape(18.dp))
-        .padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Text(deger, style = yazi(22.sp, 800, renk).copy(fontFeatureSettings = "tnum"))
-        Text(ad, style = yazi(11.5.sp, 500, Renk.Soluk))
+    // Üç kutu aynı boyda: değer tek satır, sığmazsa yazı küçülür ("1 sa 48 dk" alt satıra kaymaz).
+    Column(m.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Renk.Kart).border(1.dp, Renk.Cizgi3, RoundedCornerShape(18.dp))
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Text(deger, style = yazi(22.sp, 800, renk).copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 22.sp))
+        Text(ad, style = yazi(11.5.sp, 500, Renk.Soluk), maxLines = 1)
     }
 }
 
@@ -151,7 +154,8 @@ fun AramalarPanosu(gecmis: List<Kayit>, kisiAc: (String) -> Unit, ara: (String) 
     }
     val gunBicimi = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()) }
     PanoCercevesi(stringResource(R.string.bugun), bugun.format(gunBicimi).replaceFirstChar { it.titlecase() }) {
-        Row(Modifier.padding(top = 16.dp).fillMaxWidth().yuksel(80), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(80.dp).yuksel(80),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SayiKutusu(Modifier.weight(1f), "${ozet.first}", stringResource(R.string.pano_arama))
             SayiKutusu(Modifier.weight(1f), sureMetni(ozet.second).ifBlank { "0 dk" }, stringResource(R.string.pano_konusma))
             SayiKutusu(Modifier.weight(1f), "${ozet.third}", stringResource(R.string.cevapsiz).lowercase(),

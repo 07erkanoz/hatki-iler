@@ -26,6 +26,14 @@ class HatUygulamasi : Application() {
         Hatlar.baslat(this)
         Telefon.baslat(this)
         Widgetlar.baslat(this)
+        // Görüşme ekranı dışında biten aramanın özeti: yüzer pencerede.
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            kotlinx.coroutines.flow.combine(Telefon.sonBiten, Telefon.ekranGorunur) { _, _ -> Unit }.collect {
+                // Görüşme ekranı kapanırken bir an "görünmez" olur; özet orada açıksa yüzer kopya çıkmasın diye kısa bekleme.
+                kotlinx.coroutines.delay(350)
+                OzetPenceresi.guncelle(this@HatUygulamasi)
+            }
+        }
         CoroutineScope(Dispatchers.Main.immediate).launch {
             snapshotFlow { Gorunum.tema to Gorunum.vurgu }.drop(1).collect {
                 Bildirim.temayiGuncelle(this@HatUygulamasi)

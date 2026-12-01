@@ -289,7 +289,7 @@ fun AramalarEkrani(
 
     val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(Renk.Zemin)
+    LazyColumn(Modifier.fillMaxSize().background(Renk.Sayfa)
         .semantics { testTagsAsResourceId = true }.testTag("hat_arama_gecmisi").then(
         if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     ), state = liste, contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {

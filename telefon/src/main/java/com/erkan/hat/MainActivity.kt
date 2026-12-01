@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -75,6 +77,9 @@ import com.erkan.hat.ui.GelenEkrani
 import com.erkan.hat.ui.GelenArka
 import com.erkan.hat.ui.GelenCevaplama
 import com.erkan.hat.ui.Gorunum
+import com.erkan.hat.ui.arkaPlanZemini
+import com.erkan.hat.ui.pencereArkaPlaniniUygula
+import android.os.Build
 import com.erkan.hat.ui.GorusmeEkrani
 import com.erkan.hat.ui.varsayilanMi
 import androidx.compose.runtime.LaunchedEffect
@@ -92,12 +97,39 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         katlanirDurumuIzle(lifecycleScope) { durus.value = it }
+        // Arka plan (düz / duvar kâğıdı / bulanık / Mica): ayar değişince pencere hemen güncellenir.
+        if (Build.VERSION.SDK_INT >= 31) {
+            Gorunum.bulaniklikDestekli.value = windowManager.isCrossWindowBlurEnabled
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, bulaniklikDinleyici)
+        }
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow {
+                listOf(Gorunum.arkaPlan, Gorunum.bulaniklik, Gorunum.bulaniklikDestekli.value, Gorunum.tema)
+            }.collect { pencereArkaPlaniniUygula() }
+        }
         if (savedInstanceState == null) isle(intent)
         setContent {
             val gecmisHazir by Telefon.gecmisHazir.collectAsStateWithLifecycle()
             ReportDrawnWhen { gecmisHazir }
             Uygulama()
         }
+    }
+
+    private val bulaniklikDinleyici = java.util.function.Consumer<Boolean> { Gorunum.bulaniklikDestekli.value = it }
+
+    override fun onResume() {
+        super.onResume()
+        Gorunum.saydamSayfa.value = true
+    }
+
+    override fun onPause() {
+        Gorunum.saydamSayfa.value = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 31) runCatching { windowManager.removeCrossWindowBlurEnabledListener(bulaniklikDinleyici) }
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -278,7 +310,7 @@ private fun Uygulama() {
         AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
             exit = fadeOut(tween(180))) {
             CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
                     AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
                         gelenOnizlemeTemasi = tema
                         gelenOnizlemeCevabi = cevaplama
@@ -290,12 +322,14 @@ private fun Uygulama() {
 
         // Listeler çubuğun arkasında zemine karışarak kaybolur.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.65f to (if (Gorunum.saydam) Color.Black.copy(alpha = 0.45f) else Renk.Zemin))))
         // Ada: solda yüzen sekme hapı, sağda tuş takımı.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
-            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
+        // Sekme hapı ve tuş takımı düğmesi yan yana, aralarında boşluk: hap genişlese de düğmeye yapışmaz.
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.weight(1f, fill = false))
+            TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
         }
 
         AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
@@ -360,7 +394,7 @@ private fun Uygulama() {
     }
     // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
     CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
+        BoxWithConstraints(Modifier.fillMaxSize().arkaPlanZemini()) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
             // İç ekranda sağ bölme, kişi seçili değilken o sekmenin panosunu gösterir. Sekme değişince açık kişi kapanır,
@@ -399,16 +433,18 @@ private fun Uygulama() {
                             }
                         }
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
-                            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
+                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.65f to (if (Gorunum.saydam) Color.Black.copy(alpha = 0.45f) else Renk.Zemin))))
+                        // Sekme hapı ve tuş takımı düğmesi yan yana, aralarında boşluk: hap genişlese de düğmeye yapışmaz.
+                        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.weight(1f, fill = false))
+                            TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
                         }
                         androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
                             exit = fadeOut(tween(180))) {
                             CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                                Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
                                     AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
                                         gelenOnizlemeTemasi = tema
                                         gelenOnizlemeCevabi = cevaplama

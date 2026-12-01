@@ -332,7 +332,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                 Column(
                     Modifier.widthIn(max = 420.dp).fillMaxWidth()
                         .shadow(24.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(sekil).background(p.zemin).border(1.dp, p.kenar, sekil)
+                        .clip(sekil).background(com.erkan.hat.ui.yuzerKartZemini(p.zemin)).border(1.dp, p.kenar, sekil)
                         .drawBehind {
                             // Kartın içinde kişinin (ya da temanın) renginden hafif bir ışık; Yörünge ve Işık'ta kayar.
                             val tc = temaRengi(tema, renk)
@@ -492,7 +492,7 @@ private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit
     val sekil = RoundedCornerShape(26.dp)
     Row(
         Modifier.height(52.dp).shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black).clip(sekil)
-            .background(p.zemin).border(1.dp, p.kenar, sekil).clickable(onClick = ac).padding(horizontal = 7.dp),
+            .background(com.erkan.hat.ui.yuzerKartZemini(p.zemin)).border(1.dp, p.kenar, sekil).clickable(onClick = ac).padding(horizontal = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Avatar(ad, 38.dp, numara = numara)

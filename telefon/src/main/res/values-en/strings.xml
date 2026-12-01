@@ -425,4 +425,21 @@
     <string name="pano_hizli_arama">Speed dial</string>
     <string name="pano_hizli_arama_aciklama">With the keypad empty, long-press a digit to call that person; order follows Favourites.</string>
     <string name="pano_favori_oneri">You might want to add to favourites</string>
+    <string name="arka_plan">Background</string>
+    <string name="arka_plan_sec">Behind the app</string>
+    <string name="arka_duz">Solid</string>
+    <string name="arka_duvar">Wallpaper</string>
+    <string name="arka_bulanik">Blur</string>
+    <string name="arka_mica">Mica</string>
+    <string name="arka_duz_aciklama">The theme\'s dark background.</string>
+    <string name="arka_duvar_aciklama">Your home screen wallpaper shows behind the lists.</string>
+    <string name="arka_bulanik_aciklama">Your wallpaper shows like frosted glass; text stays readable on any wallpaper.</string>
+    <string name="arka_mica_aciklama">Your wallpaper\'s colours become a soft colour field; no pattern, no battery cost.</string>
+    <string name="koyuluk">Dimming</string>
+    <string name="koyuluk_aciklama">At least %1$d%% so text stays readable on light wallpapers</string>
+    <string name="bulaniklik">Blur</string>
+    <string name="hafif">Light</string>
+    <string name="orta">Medium</string>
+    <string name="yogun">Strong</string>
+    <string name="bulaniklik_kapali">Window blur is currently off on this phone (power saving or an accessibility setting); the wallpaper is shown sharp and a little darker.</string>
 </resources>

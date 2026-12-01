@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -229,6 +230,23 @@ private fun PipCagriKarti(ad: String, arama: Arama, beklemede: Boolean) {
  */
 @Composable
 private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+        // Arkada soluk büyük süre: kartın neyin özeti olduğunu gösterir.
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.gorusme_sona_erdi), style = yazi(15.sp, 500, Renk.Soluk))
+            if (sonu.sureSn > 0L) Text(sure(sonu.sureSn), style = yazi(56.sp, 300, Renk.Metin.copy(alpha = 0.35f), (-2).sp)
+                .copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 6.dp))
+        }
+        OzetKarti(sonu, kapat, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+}
+
+/**
+ * Özet kartının kendisi. Görüşme ekranında tam ekran özetin altında; görüşme başka bir yerde (Hat'ın ana ekranı, başka
+ * bir uygulama) bitince yüzer pencerede tek başına gösterilir ([com.erkan.hat.OzetPenceresi]).
+ */
+@Composable
+internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val basarisiz = sonu.sureSn == 0L && sonu.nedenKodu in setOf(DisconnectCause.BUSY, DisconnectCause.MISSED,
@@ -260,17 +278,12 @@ private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
     LaunchedEffect(Unit) { giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
     val sekil = RoundedCornerShape(32.dp)
 
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-        // Arkada soluk büyük süre: kartın neyin özeti olduğunu gösterir.
-        Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.gorusme_sona_erdi), style = yazi(15.sp, 500, Renk.Soluk))
-            if (sonu.sureSn > 0L) Text(sure(sonu.sureSn), style = yazi(56.sp, 300, Renk.Metin.copy(alpha = 0.35f), (-2).sp)
-                .copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 6.dp))
-        }
+    run {
         Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
+            modifier.padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
+                .shadow(22.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                 .graphicsLayer { translationY = (1f - giris.value) * size.height; alpha = giris.value.coerceIn(0f, 1f) }
-                .clip(sekil).background(Renk.Kart).border(1.dp, Renk.Cizgi, sekil)
+                .clip(sekil).background(Renk.KartOpak).border(1.dp, Renk.Cizgi, sekil)
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.5.dp).clip(RoundedCornerShape(3.dp))

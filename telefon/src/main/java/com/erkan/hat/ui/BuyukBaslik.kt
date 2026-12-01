@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -55,7 +56,8 @@ fun BuyukBaslik(
     sag: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().statusBarsPadding().height(buyukBaslikBoyu())
+        // En az bu kadar yüksek; içerik (hat satırı + başlık + özet) sığmazsa kutu uzar, yazı kesilmez.
+        modifier.fillMaxWidth().statusBarsPadding().heightIn(min = buyukBaslikBoyu())
             .graphicsLayer { val s = solma(); alpha = 1f - s; translationY = s * 40f }
             .padding(start = 24.dp, end = 18.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.Bottom,
@@ -75,7 +77,7 @@ fun BuyukBaslik(
 fun KucukBaslik(gorunur: Boolean, baslik: String, modifier: Modifier = Modifier, sag: (@Composable () -> Unit)? = null) {
     AnimatedVisibility(gorunur, modifier, enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 3 },
         exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 3 }) {
-        Column(Modifier.fillMaxWidth().background(Renk.Zemin.copy(alpha = 0.96f))) {
+        Column(Modifier.fillMaxWidth().background(Renk.Cubuk)) {
             Row(Modifier.statusBarsPadding().height(54.dp).fillMaxWidth().padding(start = 24.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(baslik, style = yazi(20.sp, 800, Renk.Metin, (-0.4).sp), maxLines = 1, modifier = Modifier.weight(1f))
