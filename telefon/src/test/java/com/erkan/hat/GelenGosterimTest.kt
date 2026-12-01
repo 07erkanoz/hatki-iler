@@ -1,0 +1,55 @@
+package com.erkan.hat
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Gelen aramanın gösterim kararı: 16 birleşimin hepsi ve ekran açılamazsa ikinci yol. */
+class GelenGosterimTest {
+    private fun yol(etkilesimli: Boolean, tamEkran: Boolean, ustte: Boolean, fsi: Boolean) =
+        gelenYolu(GelenOrtami(etkilesimli, tamEkran, ustte, fsi))
+
+    @Test fun telefonKullanilirkenYuzenPencereSecili() {
+        assertEquals(GelenYolu.YUZER_KART, yol(true, false, ustte = true, fsi = true))
+        assertEquals(GelenYolu.YUZER_KART, yol(true, false, ustte = true, fsi = false))
+        // İzin yoksa tek yol Android'in bildirimi.
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, yol(true, false, ustte = false, fsi = true))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, yol(true, false, ustte = false, fsi = false))
+    }
+
+    @Test fun telefonKullanilirkenTamEkranSecili() {
+        // Samsung tam ekran bildirim iznini vermese de "üstte göster" ile ekran açılır (eski hata buydu).
+        assertEquals(GelenYolu.EKRANI_AC, yol(true, true, ustte = true, fsi = false))
+        assertEquals(GelenYolu.EKRANI_AC, yol(true, true, ustte = true, fsi = true))
+        assertEquals(GelenYolu.EKRANI_AC, yol(true, true, ustte = false, fsi = true))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, yol(true, true, ustte = false, fsi = false))
+    }
+
+    @Test fun kilitliyken() {
+        for (tamEkran in listOf(true, false)) {
+            assertEquals(GelenYolu.SISTEM_TAM_EKRAN, yol(false, tamEkran, ustte = true, fsi = true))
+            assertEquals(GelenYolu.SISTEM_TAM_EKRAN, yol(false, tamEkran, ustte = false, fsi = true))
+            // Tam ekran bildirim izni yoksa Hat ekranı kilit üstünde kendisi açar.
+            assertEquals(GelenYolu.EKRANI_AC, yol(false, tamEkran, ustte = true, fsi = false))
+            assertEquals(GelenYolu.SISTEM_BILDIRIMI, yol(false, tamEkran, ustte = false, fsi = false))
+        }
+    }
+
+    @Test fun ekranAcilamazsaAndroidBildirimiSonYol() {
+        assertEquals(GelenYolu.YUZER_KART, ekranAcilamadiysa(GelenOrtami(true, true, true, false)))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, ekranAcilamadiysa(GelenOrtami(true, true, false, true)))
+        assertEquals(GelenYolu.SISTEM_TAM_EKRAN, ekranAcilamadiysa(GelenOrtami(false, false, true, true)))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, ekranAcilamadiysa(GelenOrtami(false, false, true, false)))
+    }
+
+    @Test fun ikiPencereAyniAndaCikmaz() {
+        // Hat'ın ekranı ya da kartı varken sistemin bildirimi üstten düşmez; yalnız sistem yollarında düşer.
+        assertTrue(bildirimSessiz(GelenYolu.EKRANI_AC))
+        assertTrue(bildirimSessiz(GelenYolu.YUZER_KART))
+        assertFalse(bildirimSessiz(GelenYolu.SISTEM_TAM_EKRAN))
+        assertFalse(bildirimSessiz(GelenYolu.SISTEM_BILDIRIMI))
+        assertTrue(sistemTamEkranAcsin(GelenYolu.SISTEM_TAM_EKRAN))
+        assertFalse(sistemTamEkranAcsin(GelenYolu.YUZER_KART))
+    }
+}

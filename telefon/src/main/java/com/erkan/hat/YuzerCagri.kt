@@ -124,7 +124,9 @@ internal class YuzerCagri(
         if (gorusme == null) gizlenenGorusmeKimlik = null
 
         val hedef = when {
-            calan != null && ekranAcik && !cagriEkraniAcik && !Gorunum.tamEkran && calan.kimlik != gizlenenGelenKimlik -> Mod.GELEN
+            // Gelen arama kartı yalnız tek karar noktası "yüzer kart" dediyse (GelenGosterim.kt).
+            calan != null && ekranAcik && !cagriEkraniAcik && calan.kimlik != gizlenenGelenKimlik &&
+                Telefon.gelenKarari == (calan.kimlik to GelenYolu.YUZER_KART) -> Mod.GELEN
             gorusme != null && ekranAcik && !cagriEkraniAcik && !anaEkranAcik && gorusme.kimlik != gizlenenGorusmeKimlik -> Mod.GORUSME
             else -> Mod.YOK
         }

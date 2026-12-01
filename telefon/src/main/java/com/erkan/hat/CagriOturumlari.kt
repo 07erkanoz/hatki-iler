@@ -45,5 +45,4 @@ internal class CagriOturumlari<T : Any>(private val hal: (T) -> AramaHali) {
     }
 }
 
-internal fun gelenEkraniDogrudanAc(etkilesimli: Boolean, tamEkranTercihi: Boolean, tamEkranIzni: Boolean): Boolean =
-    etkilesimli && tamEkranTercihi && tamEkranIzni
+
