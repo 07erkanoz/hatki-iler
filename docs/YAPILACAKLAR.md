@@ -35,6 +35,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 26 | Saydam arka planda Ayarlar açılınca altındaki liste görünüyor | Yapıldı, denenmedi (Ayarlar açıkken sayfalar gizlenir) |
 | 27 | Arka plan seçimi gelen arama ve görüşme ekranında da geçerli olsun | Yapıldı, denenmedi (tema animasyonları duvar kâğıdı / Mica üstünde oynar) |
 | 28 | Simge kare olmasın | Yapıldı, denenmedi (simge kendi dairesini çizer) |
+| 29 | Yüzer gelen arama kartı görünmüyor, yalnız bildirimde duruyor | Yarım: kök neden telefonda görülemedi. Kart görünmezse 1,5 sn içinde üstten düşen bildirime dönülür; Ayarlar'da hata kaydı ile neden izlenecek |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

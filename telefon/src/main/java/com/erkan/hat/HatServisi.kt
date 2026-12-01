@@ -30,6 +30,7 @@ class HatServisi : InCallService() {
     private var bildirilenCalanKimlik: String? = null
     private var acilanGelenKimlik: String? = null
     private var yuzerCagri: YuzerCagri? = null
+    private var yuzerBasarisizKimlik: String? = null
 
     private val geri = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -45,7 +46,12 @@ class HatServisi : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
-        yuzerCagri = YuzerCagri(this)
+        yuzerCagri = YuzerCagri(this) {
+            // Yüzer kart görünmedi: bu arama için üstten düşen bildirim yeniden ve sesli gönderilir.
+            yuzerBasarisizKimlik = bildirilenCalanKimlik
+            bildirilenCalanKimlik = null
+            bildir()
+        }
         Telefon.servisBasladi(this)
     }
 
@@ -233,9 +239,11 @@ class HatServisi : InCallService() {
                     }
                 }
                 // Yüzen pencere açılacaksa sistemin üstten düşen bildirimi onun üstüne ikinci kart olarak binmesin.
-                val yuzerGosterir = android.provider.Settings.canDrawOverlays(this) && !com.erkan.hat.ui.Gorunum.tamEkran &&
+                val yuzerGosterir = kimlik != yuzerBasarisizKimlik && android.provider.Settings.canDrawOverlays(this) && !com.erkan.hat.ui.Gorunum.tamEkran &&
                     getSystemService(PowerManager::class.java).isInteractive &&
                     !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                if (!guncelleme) HataKaydi.olay("gelen arama: yüzer=$yuzerGosterir tamEkranAçıldı=${acilanGelenKimlik == kimlik} " +
+                    "izin=${android.provider.Settings.canDrawOverlays(this)} tamEkranAyarı=${com.erkan.hat.ui.Gorunum.tamEkran}")
                 Bildirim.gelen(this, kimlik, calanAnahtari.numara, acilanGelenKimlik == kimlik || yuzerGosterir,
                     kisi(calanAnahtari), guncelleme)
                 bildirilenCalanKimlik = kimlik

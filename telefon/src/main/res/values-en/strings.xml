@@ -442,4 +442,7 @@
     <string name="orta">Medium</string>
     <string name="yogun">Strong</string>
     <string name="bulaniklik_kapali">Window blur is currently off on this phone (power saving or an accessibility setting); the wallpaper is shown sharp and a little darker.</string>
+    <string name="hata_kaydi">Error log</string>
+    <string name="temizle">Clear</string>
+    <string name="kayit_kopyalandi">Log copied</string>
 </resources>
