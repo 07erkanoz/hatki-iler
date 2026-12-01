@@ -444,4 +444,7 @@
     <string name="orta">Orta</string>
     <string name="yogun">Yoğun</string>
     <string name="bulaniklik_kapali">Telefonda pencere bulanıklığı şu an kapalı (güç tasarrufu ya da erişilebilirlik ayarı); duvar kâğıdı net ve biraz daha koyu gösteriliyor.</string>
+    <string name="hata_kaydi">Hata kaydı</string>
+    <string name="temizle">Temizle</string>
+    <string name="kayit_kopyalandi">Kayıt kopyalandı</string>
 </resources>

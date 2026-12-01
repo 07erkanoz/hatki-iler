@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 class HatUygulamasi : Application() {
     override fun onCreate() {
         super.onCreate()
+        HataKaydi.baslat(this)
         Tercih.baslat(this)
         Notlar.baslat(this)
         Afisler.baslat(this)

@@ -181,6 +181,7 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                         }
                         Text(stringResource(R.string.surum, surum), style = yazi(12.sp, 600, Renk.Soluk2), textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
+                        HataKaydiKarti()
                     }
                     AyarBolumu.GELEN -> {
                         Kart(Modifier.yuksel(180)) {
@@ -701,6 +702,33 @@ private fun HatAyarlari() {
                 Text(stringResource(R.string.esim_yonet), style = yazi(15.sp, 650, Renk.Metin))
                 Text(stringResource(R.string.esim_aciklama), style = yazi(12.sp, 500, Renk.Soluk))
             }
+        }
+    }
+}
+
+/** Uzaktan test için: son çökme ve yüzer pencere gibi olayların kaydı; kopyalanıp gönderilebilir. */
+@Composable
+private fun HataKaydiKarti() {
+    val ctx = LocalContext.current
+    var surum by remember { mutableIntStateOf(0) }
+    val metin = remember(surum) { com.erkan.hat.HataKaydi.metin() }
+    if (metin.isBlank()) return
+    Column(Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Renk.KartOpak)
+        .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.hata_kaydi), style = yazi(14.sp, 800, Renk.Metin))
+        Text(metin.takeLast(1800), style = yazi(11.sp, 500, Renk.Soluk).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            maxLines = 18, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.kopyala), style = yazi(13.sp, 800, Renk.NaneKoyu),
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Nane).clickable {
+                    ctx.getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Hat hata kaydı", metin))
+                    android.widget.Toast.makeText(ctx, R.string.kayit_kopyalandi, android.widget.Toast.LENGTH_SHORT).show()
+                }.padding(horizontal = 16.dp, vertical = 9.dp))
+            Text(stringResource(R.string.temizle), style = yazi(13.sp, 700, Renk.Metin),
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2).clickable {
+                    com.erkan.hat.HataKaydi.temizle(); surum++
+                }.padding(horizontal = 16.dp, vertical = 9.dp))
         }
     }
 }

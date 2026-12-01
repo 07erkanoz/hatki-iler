@@ -87,8 +87,17 @@ import kotlin.math.sin
  * 1) Açık ekranda tam ekran açılmayan gelen aramalar için One UI tarzı mini açılır kart.
  * 2) Görüşme sürerken başka bir uygulamaya geçildiğinde kenara yapışan sürüklenebilir canlı süre hapı.
  */
-internal class YuzerCagri(private val ctx: Context) {
+internal class YuzerCagri(
+    private val ctx: Context,
+    /** Gelen arama kartı açılıp ekranda görünmezse çağrılır: hizmet sistemin üstten düşen bildirimine döner. */
+    private val gelenGorunmedi: () -> Unit = {},
+) {
     private enum class Mod { YOK, GELEN, GORUSME }
+
+    companion object {
+        /** Yüzer gelen arama kartının giriş animasyonu bitti mi (pencere açıldı ama hiç çizilmediyse false kalır). */
+        @Volatile var gelenKartiCizildi = false
+    }
 
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private var pencere: ComposeView? = null
@@ -100,6 +109,7 @@ internal class YuzerCagri(private val ctx: Context) {
 
     fun guncelle() {
         if (!Settings.canDrawOverlays(ctx)) {
+            if (pencere != null || Telefon.arama.value.hal == AramaHali.CALIYOR) HataKaydi.olay("üstte göster izni yok")
             kapat()
             return
         }
@@ -200,9 +210,24 @@ internal class YuzerCagri(private val ctx: Context) {
             sahip = yeniSahip
             duzen = params
             etkinMod = mod
+            HataKaydi.olay("yüzer pencere eklendi: $mod")
+            // Kart gerçekten ekranda mı: görünmezse (boyutsuz, gizli) arama kaçmasın diye bildirime dönülür.
+            if (mod == Mod.GELEN) gelenKartiCizildi = false
+            if (mod == Mod.GELEN) view.postDelayed({
+                if (pencere !== view || etkinMod != Mod.GELEN) return@postDelayed
+                val gorunur = view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && gelenKartiCizildi
+                HataKaydi.olay("yüzer gelen kartı ${view.width}x${view.height} gösterilen=${view.isShown} " +
+                    "bağlı=${view.isAttachedToWindow} çizildi=$gelenKartiCizildi")
+                if (!gorunur) {
+                    gizlenenGelenKimlik = Telefon.arama.value.kimlik
+                    kapat()
+                    gelenGorunmedi()
+                }
+            }, 1500)
         }.onFailure {
             yeniSahip.bitir()
-            android.util.Log.w("Hat", "Yüzer çağrı penceresi açılamadı", it)
+            HataKaydi.olay("yüzer pencere açılamadı: ${it.javaClass.simpleName}: ${it.message}")
+            if (mod == Mod.GELEN) gelenGorunmedi()
         }
     }
 
@@ -288,6 +313,8 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val giris = remember(kimlik) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(kimlik) {
         giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f))
+        // Giriş bitti: kart gerçekten çizildi (pencere denetimi bunu bekler).
+        YuzerCagri.gelenKartiCizildi = true
     }
     val surukleme = remember { androidx.compose.animation.core.Animatable(0f) }
     var zaman by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
