@@ -53,6 +53,27 @@ object Telefon {
     internal val sesCikisi: StateFlow<SesCikisiDurumu> = _sesCikisi
     private val _gorusme = MutableStateFlow<Arama?>(null)
     val gorusme: StateFlow<Arama?> = _gorusme
+    private val _bekleyenGelen = MutableStateFlow<Arama?>(null)
+    val bekleyenGelen: StateFlow<Arama?> = _bekleyenGelen
+    private val _sonBiten = MutableStateFlow<CagriSonu?>(null)
+    val sonBiten: StateFlow<CagriSonu?> = _sonBiten
+    private val _ekranGorunur = MutableStateFlow(false)
+    val ekranGorunur: StateFlow<Boolean> = _ekranGorunur
+    private val _anaEkranGorunur = MutableStateFlow(false)
+    val anaEkranGorunur: StateFlow<Boolean> = _anaEkranGorunur
+    @Volatile private var hoparlorBekleyenKimlik: String? = null
+
+    internal fun ekranGorunurlugu(gorunur: Boolean) {
+        if (_ekranGorunur.value == gorunur) return
+        _ekranGorunur.value = gorunur
+        servis?.yuzerCagriGuncelle()
+    }
+
+    internal fun anaEkranGorunurlugu(gorunur: Boolean) {
+        if (_anaEkranGorunur.value == gorunur) return
+        _anaEkranGorunur.value = gorunur
+        servis?.yuzerCagriGuncelle()
+    }
 
     /** En son aranan numara (giden arama numarası Telecom'dan gecikirse ekranda bu görünür). */
     var sonAranan = ""
@@ -358,6 +379,35 @@ object Telefon {
         }
     }.onFailure { android.util.Log.w("Hat", "Çağrı eylemi gönderilemedi", it) }.getOrDefault(false)
 
+    internal fun reddetMesajla(kimlik: String?, mesaj: String): Boolean = runCatching {
+        val metin = mesaj.trim().takeIf { it.isNotEmpty() } ?: return false
+        oturumlar.uygula(kimlik, CagriEylemi.REDDET) { it.reject(true, metin) }
+    }.onFailure { android.util.Log.w("Hat", "Mesajla reddetme başarısız", it) }.getOrDefault(false)
+
+    internal fun hoparlorleCevapla(kimlik: String?): Boolean {
+        if (kimlik == null) return false
+        hoparlorBekleyenKimlik = kimlik
+        val ok = cagriEylemi(kimlik, CagriEylemi.CEVAPLA)
+        if (!ok) hoparlorBekleyenKimlik = null
+        return ok
+    }
+
+    internal fun kapatVeCevapla(gelenKimlik: String?) {
+        val aktif = acik().firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE } ?: acik().firstOrNull()
+        aktif?.let { runCatching { it.disconnect() } }
+        cagriEylemi(gelenKimlik, CagriEylemi.CEVAPLA)
+    }
+
+    internal fun konferanstanAyir(kimlik: String) {
+        cagri(kimlik)?.let { runCatching { it.splitFromConference() } }
+    }
+
+    internal fun konferanstanCikar(kimlik: String) {
+        cagri(kimlik)?.let { runCatching { it.disconnect() } }
+    }
+
+    internal fun sonBiteniTemizle() { _sonBiten.value = null }
+
     private var dtmfCagrisi: Call? = null
     private val tonuBirak = Runnable {
         dtmfCagrisi?.let { runCatching { it.stopDtmfTone() } }
@@ -493,7 +543,10 @@ object Telefon {
             val titresim = if (Build.VERSION.SDK_INT >= 31) {
                 c.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
             } else c.getSystemService(android.os.Vibrator::class.java)
-            titresim?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
+            val efekt = if (Build.VERSION.SDK_INT >= 29) {
+                android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_DOUBLE_CLICK)
+            } else android.os.VibrationEffect.createWaveform(longArrayOf(0, 45, 70, 45), -1)
+            titresim?.vibrate(efekt)
         }
     }
 
@@ -535,14 +588,47 @@ object Telefon {
             ana.removeCallbacks(tonuBirak)
             tonuBirak.run()
         }
+        val kimlik = oturumlar.kimlik(c)
+        if (kimlik != null && kimlik == hoparlorBekleyenKimlik) hoparlorBekleyenKimlik = null
+        val bitenBilgi = aramaBilgisi(c)
+        val nedenKodu = c.details.disconnectCause?.code ?: 0
+        val sureSn = if (bitenBilgi.baglanma > 0L) ((System.currentTimeMillis() - bitenBilgi.baglanma) / 1000L).coerceAtLeast(0L) else 0L
         oturumlar.kaldir(c)
         durumYaz()
+        if (_arama.value.hal == AramaHali.BOSTA && (sureSn > 0L || nedenKodu != android.telecom.DisconnectCause.LOCAL && nedenKodu != android.telecom.DisconnectCause.CANCELED)) {
+            _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu)
+        }
         yenileyiPlanla(gecmisYenileme)
     }
-    internal fun degisti(c: Call) { if (oturumlar.kimlik(c) != null) durumYaz() }
+    internal fun degisti(c: Call) {
+        if (oturumlar.kimlik(c) != null) {
+            durumYaz()
+            val hedef = hoparlorBekleyenKimlik
+            if (hedef != null && oturumlar.kimlik(c) == hedef && c.telecomDurumu == Call.STATE_ACTIVE) {
+                hoparlorBekleyenKimlik = null
+                _sesCikisi.value.secenekler.firstOrNull { it.tur == SesTuru.HOPARLOR }?.let { servis?.sesCikisiSec(it.kimlik) }
+            }
+        }
+    }
 
-    internal fun sesCikisiGeldi(durum: SesCikisiDurumu) { _sesCikisi.value = durum }
+    internal fun sesCikisiGeldi(durum: SesCikisiDurumu) {
+        _sesCikisi.value = durum
+        val hedef = hoparlorBekleyenKimlik
+        if (hedef != null && _gorusme.value?.kimlik == hedef && _gorusme.value?.aktif == true) {
+            durum.secenekler.firstOrNull { it.tur == SesTuru.HOPARLOR }?.let {
+                hoparlorBekleyenKimlik = null
+                servis?.sesCikisiSec(it.kimlik)
+            }
+        }
+    }
     internal fun sessizGeldi(sessiz: Boolean) { _sessiz.value = sessiz }
+
+    private fun hatEtiketiBul(c: Call): String {
+        val hesap = c.details.accountHandle ?: return ""
+        return runCatching {
+            ctx?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(hesap)?.label?.toString().orEmpty()
+        }.getOrDefault("")
+    }
 
     private fun aramaHali(c: Call) =
         when (c.telecomDurumu) {
@@ -563,6 +649,8 @@ object Telefon {
             aktif = c.telecomDurumu == Call.STATE_ACTIVE,
             hd = ayrinti.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
             wifi = ayrinti.hasProperty(Call.Details.PROPERTY_WIFI),
+            hat = hatEtiketiBul(c),
+            konferans = ayrinti.hasProperty(Call.Details.PROPERTY_CONFERENCE),
         )
     }
 
@@ -573,11 +661,22 @@ object Telefon {
             ?: l.firstOrNull()
         _ek.value = if (c == null) Ek() else {
             val diger = l.firstOrNull { it !== c }
+            val katilimcilar = if (c.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) {
+                c.children.mapNotNull { cocuk ->
+                    val cid = oturumlar.kimlik(cocuk) ?: return@mapNotNull null
+                    val cno = if (cocuk.details.handlePresentation == TelecomManager.PRESENTATION_ALLOWED) {
+                        cocuk.details.handle?.schemeSpecificPart.orEmpty()
+                    } else ""
+                    KonferansKatilimcisi(cid, cno, cocuk.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE))
+                }
+            } else emptyList()
             Ek(
                 beklemede = c.telecomDurumu == Call.STATE_HOLDING,
                 diger = diger?.let { aramaBilgisi(it).numara },
+                digerKimlik = diger?.let { oturumlar.kimlik(it) },
                 birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
                 bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
+                katilimcilar = katilimcilar,
             )
         }
         val gorusme = c?.let(::aramaBilgisi)
@@ -585,7 +684,9 @@ object Telefon {
         if (gorusme?.hal == AramaHali.GORUSMEDE && onceki?.hal == AramaHali.ARANIYOR &&
             gorusme.kimlik == onceki.kimlik && com.erkan.hat.ui.Gorunum.baglanincaTitres) titret()
         _gorusme.value = gorusme
-        val calan = oturumlar.cagrilar.firstOrNull { aramaHali(it) == AramaHali.CALIYOR }
-        _arama.value = calan?.let(::aramaBilgisi) ?: gorusme ?: Arama(AramaHali.BOSTA)
+        val calan = oturumlar.cagrilar.firstOrNull { aramaHali(it) == AramaHali.CALIYOR }?.let(::aramaBilgisi)
+        _bekleyenGelen.value = if (gorusme != null) calan else null
+        _arama.value = calan ?: gorusme ?: Arama(AramaHali.BOSTA)
+        if (_arama.value.hal != AramaHali.BOSTA) _sonBiten.value = null
     }
 }

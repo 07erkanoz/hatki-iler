@@ -1,0 +1,626 @@
+package com.erkan.hat
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.erkan.hat.ui.Avatar
+import com.erkan.hat.ui.Gorunum
+import com.erkan.hat.ui.Ikon
+import com.erkan.hat.ui.Renk
+import com.erkan.hat.ui.SabitNokta
+import com.erkan.hat.ui.Simge
+import com.erkan.hat.ui.YanipSonen
+import com.erkan.hat.ui.basinca
+import com.erkan.hat.ui.numaraBicimi
+import com.erkan.hat.ui.sure
+import com.erkan.hat.ui.yazi
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import com.erkan.hat.ui.GelenArka
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * Sistem geneli yüzer çağrı katmanı (SYSTEM_ALERT_WINDOW izni varsa etkinleşir):
+ * 1) Açık ekranda tam ekran açılmayan gelen aramalar için One UI tarzı mini açılır kart.
+ * 2) Görüşme sürerken başka bir uygulamaya geçildiğinde kenara yapışan sürüklenebilir canlı süre hapı.
+ */
+internal class YuzerCagri(private val ctx: Context) {
+    private enum class Mod { YOK, GELEN, GORUSME }
+
+    private val wm = ctx.getSystemService(WindowManager::class.java)
+    private var pencere: ComposeView? = null
+    private var sahip: PencereSahibi? = null
+    private var duzen: WindowManager.LayoutParams? = null
+    private var etkinMod = Mod.YOK
+    private var gizlenenGelenKimlik: String? = null
+    private var gizlenenGorusmeKimlik: String? = null
+
+    fun guncelle() {
+        if (!Settings.canDrawOverlays(ctx)) {
+            kapat()
+            return
+        }
+        val calan = Telefon.arama.value.takeIf { it.hal == AramaHali.CALIYOR }
+        val gorusme = Telefon.gorusme.value?.takeIf { it.hal == AramaHali.GORUSMEDE || it.hal == AramaHali.ARANIYOR }
+        val ekranAcik = ctx.getSystemService(PowerManager::class.java).isInteractive &&
+            !ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val cagriEkraniAcik = Telefon.ekranGorunur.value
+        val anaEkranAcik = Telefon.anaEkranGorunur.value
+
+        if (calan == null) gizlenenGelenKimlik = null
+        if (gorusme == null) gizlenenGorusmeKimlik = null
+
+        val hedef = when {
+            calan != null && ekranAcik && !cagriEkraniAcik && !Gorunum.tamEkran && calan.kimlik != gizlenenGelenKimlik -> Mod.GELEN
+            gorusme != null && ekranAcik && !cagriEkraniAcik && !anaEkranAcik && gorusme.kimlik != gizlenenGorusmeKimlik -> Mod.GORUSME
+            else -> Mod.YOK
+        }
+        if (hedef == Mod.YOK) {
+            kapat()
+            return
+        }
+        if (hedef != etkinMod || pencere == null) {
+            kapat()
+            ac(hedef)
+        }
+    }
+
+    private fun ac(mod: Mod) {
+        val yeniSahip = PencereSahibi().apply { baslat() }
+        val tip = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+        }
+        // Pencere içeriği kadar: geniş ekranda (Fold iç ekran) kart en fazla 420dp olur ve kenarlardaki boş alan
+        // alttaki uygulamanın dokunuşlarını yutmaz. Kart küçük hapa inince pencere de onunla daralır.
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            tip,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = if (mod == Mod.GELEN) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
+            x = if (mod == Mod.GELEN) 0 else 24
+            y = if (mod == Mod.GELEN) durumCubuguYuksekligi() else 220
+        }
+        val view = ComposeView(ctx).apply {
+            setViewTreeLifecycleOwner(yeniSahip)
+            setViewTreeSavedStateRegistryOwner(yeniSahip)
+            setContent {
+                when (mod) {
+                    Mod.GELEN -> YuzerGelenKarti(
+                        tamEkranAc = { kimlik ->
+                            runCatching { ctx.startActivity(GelenActivity.niyet(ctx, kimlik)) }
+                            kapat()
+                        },
+                    )
+                    Mod.GORUSME -> YuzerGorusmeHapi(
+                        surukle = { dx, dy ->
+                            val p = duzen ?: return@YuzerGorusmeHapi
+                            p.x += dx.roundToInt()
+                            p.y = (p.y + dy.roundToInt()).coerceAtLeast(48)
+                            runCatching { wm.updateViewLayout(this, p) }
+                        },
+                        kenaraYapis = {
+                            val p = duzen ?: return@YuzerGorusmeHapi
+                            val ekranEn = ctx.resources.displayMetrics.widthPixels
+                            val merkez = p.x + width / 2
+                            p.x = if (merkez < ekranEn / 2) 16 else (ekranEn - width - 16).coerceAtLeast(16)
+                            runCatching { wm.updateViewLayout(this, p) }
+                        },
+                        gizle = { kimlik ->
+                            gizlenenGorusmeKimlik = kimlik
+                            kapat()
+                        },
+                        tamEkranAc = { kimlik ->
+                            runCatching { ctx.startActivity(GelenActivity.niyet(ctx, kimlik, gorusme = true)) }
+                            kapat()
+                        },
+                    )
+                    Mod.YOK -> Unit
+                }
+            }
+        }
+        runCatching {
+            wm.addView(view, params)
+            pencere = view
+            sahip = yeniSahip
+            duzen = params
+            etkinMod = mod
+        }.onFailure {
+            yeniSahip.bitir()
+            android.util.Log.w("Hat", "Yüzer çağrı penceresi açılamadı", it)
+        }
+    }
+
+    @android.annotation.SuppressLint("InternalInsetResource", "DiscouragedApi")
+    private fun durumCubuguYuksekligi(): Int {
+        val r = ctx.resources
+        val kimlik = r.getIdentifier("status_bar_height", "dimen", "android")
+        val cubuk = if (kimlik > 0) r.getDimensionPixelSize(kimlik) else (24 * r.displayMetrics.density).roundToInt()
+        return cubuk + (2 * r.displayMetrics.density).roundToInt()
+    }
+
+    fun kapat() {
+        pencere?.let { runCatching { wm.removeViewImmediate(it) } }
+        sahip?.bitir()
+        pencere = null
+        sahip = null
+        duzen = null
+        etkinMod = Mod.YOK
+    }
+
+    private class PencereSahibi : LifecycleOwner, SavedStateRegistryOwner {
+        private val registry = LifecycleRegistry(this)
+        private val saved = SavedStateRegistryController.create(this)
+        override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+
+        fun baslat() {
+            saved.performRestore(null)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+
+        fun bitir() {
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        }
+    }
+}
+
+/** Açılır kartın açık / koyu sistem temasına göre renkleri; her ikisinde de metin kontrastı yüksek tutulur. */
+private data class KartRenkleri(
+    val zemin: Color, val kenar: Color, val metin: Color, val ikinci: Color, val hafif: Color,
+    val simZemin: Color, val simMetin: Color, val koyu: Boolean,
+)
+
+private fun kartRenkleri(koyu: Boolean) = if (koyu) KartRenkleri(
+    zemin = Color(0xF51D1F25), kenar = Color.White.copy(alpha = 0.11f), metin = Color(0xFFF4F6F8),
+    ikinci = Color(0xFFC3CAD2), hafif = Color.White.copy(alpha = 0.08f),
+    simZemin = Color(0x3860A5FA), simMetin = Color(0xFFA8CCFF), koyu = true,
+) else KartRenkleri(
+    zemin = Color(0xF8FCFCFD), kenar = Color.Black.copy(alpha = 0.07f), metin = Color(0xFF111317),
+    ikinci = Color(0xFF4C535C), hafif = Color.Black.copy(alpha = 0.05f),
+    simZemin = Color(0x293B82F6), simMetin = Color(0xFF1D4ED8), koyu = false,
+)
+
+private val RetKirmizi = Color(0xFFE5383B)
+private val CevapYesil = Color(0xFF16A34A)
+
+/**
+ * One UI tarzı açılır gelen arama kartı. Üstte yüzer; dokununca tam ekran açılır, yukarı çekince küçük hapa iner
+ * (zil çalmaya devam eder), hapa dokununca ya da aşağı çekince geri açılır. "Mesaj" hazır yanıtları kartın içinde
+ * açar. Seçili gelen arama temasının animasyonu avatarın çevresinde küçültülmüş olarak oynar.
+ */
+@Composable
+private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
+    val arama by Telefon.arama.collectAsStateWithLifecycle()
+    val kimlik = arama.kimlik ?: return
+    if (arama.hal != AramaHali.CALIYOR) return
+    val ctx = LocalContext.current
+    val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val renk = Renk.kisi(ad)
+    val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
+    val tema = Gorunum.gelenArka
+    val hareketli = Gorunum.gelenHareket
+    var kucuk by remember(kimlik) { mutableStateOf(false) }
+    var yanitlar by remember(kimlik) { mutableStateOf(false) }
+    var sessiz by remember(kimlik) { mutableStateOf(false) }
+    val kapsam = androidx.compose.runtime.rememberCoroutineScope()
+
+    // Giriş: yukarıdan yaylanarak iner.
+    val giris = remember(kimlik) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(kimlik) {
+        giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f))
+    }
+    val surukleme = remember { androidx.compose.animation.core.Animatable(0f) }
+    var zaman by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(hareketli) {
+        if (!hareketli) return@LaunchedEffect
+        val bas = androidx.compose.runtime.withFrameMillis { it }
+        while (true) androidx.compose.runtime.withFrameMillis { zaman = (it - bas) / 1000f }
+    }
+    val reddet = { Telefon.cagriEylemi(kimlik, CagriEylemi.REDDET); Unit }
+    val cevapla = { Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA); Unit }
+
+    Box(
+        Modifier.padding(horizontal = 10.dp, vertical = 6.dp).graphicsLayer {
+            translationY = (1f - giris.value) * -140.dp.toPx() + surukleme.value
+            alpha = giris.value.coerceIn(0f, 1f)
+        }.pointerInput(kimlik) {
+            val esik = 48.dp.toPx()
+            detectVerticalDragGestures(
+                onVerticalDrag = { degisim, d ->
+                    degisim.consume()
+                    val yeni = surukleme.value + if (d < 0 || surukleme.value < 0) d else d * 0.25f
+                    kapsam.launch { surukleme.snapTo(yeni) }
+                },
+                onDragEnd = {
+                    val dy = surukleme.value
+                    if (!kucuk && dy < -esik) { kucuk = true; yanitlar = false }
+                    else if (kucuk && dy > esik / 2) kucuk = false
+                    kapsam.launch { surukleme.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f)) }
+                },
+                onDragCancel = { kapsam.launch { surukleme.animateTo(0f) } },
+            )
+        },
+    ) {
+        AnimatedContent(kucuk, transitionSpec = {
+            (fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(320), initialScale = 0.85f)) togetherWith
+                (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.9f)) using
+                androidx.compose.animation.SizeTransform(clip = false)
+        }, contentAlignment = Alignment.TopCenter, label = "acilir") { hap ->
+            if (hap) GelenHap(ad, arama.numara, p, ac = { kucuk = false }, reddet = reddet, cevapla = cevapla)
+            else {
+                val sekil = RoundedCornerShape(30.dp)
+                Column(
+                    Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                        .shadow(24.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(sekil).background(p.zemin).border(1.dp, p.kenar, sekil)
+                        .drawBehind {
+                            // Kartın içinde kişinin (ya da temanın) renginden hafif bir ışık; Yörünge ve Işık'ta kayar.
+                            val tc = temaRengi(tema, renk)
+                            val kayan = tema == GelenArka.YORUNGE || tema == GelenArka.ISIK
+                            val evre = (zaman / 6f) * 2f * PI.toFloat()
+                            val merkez = if (kayan) Offset(size.width * (0.5f + 0.35f * sin(evre)), size.height * 0.4f)
+                                else Offset(42.dp.toPx(), 46.dp.toPx())
+                            val r = size.width * (if (kayan) 0.6f else 0.55f)
+                            drawCircle(Brush.radialGradient(listOf(tc.copy(alpha = if (p.koyu) 0.24f else 0.13f), Color.Transparent),
+                                merkez, r), r, merkez)
+                        }
+                        .clickable { tamEkranAc(kimlik) }
+                        .padding(start = 15.dp, end = 10.dp, top = 15.dp, bottom = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                            TemaHalkasi(tema, renk, zaman, Modifier.requiredSize(86.dp))
+                            Avatar(ad, 48.dp, numara = arama.numara)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (arama.hat.isNotBlank()) Text(arama.hat, style = yazi(10.5.sp, 700, p.simMetin, 0.2.sp),
+                                    maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(p.simZemin)
+                                        .padding(horizontal = 6.dp, vertical = 1.dp))
+                                Text(stringResource(R.string.gelen_baslik), style = yazi(12.sp, 600, p.ikinci), maxLines = 1)
+                            }
+                            Text(ad, style = yazi(18.sp, 700, p.metin, (-0.1).sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 3.dp))
+                            val alt = listOf(stringResource(R.string.mobil), numaraBicimi(arama.numara).takeIf { it != ad }.orEmpty())
+                                .filter(String::isNotBlank).joinToString(" · ")
+                            if (arama.numara.isNotBlank()) Text(alt, style = yazi(12.5.sp, 500, p.ikinci), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape).basinca(0.9f, { tamEkranAc(kimlik) },
+                                stringResource(R.string.tam_ekran_ac)),
+                            contentAlignment = Alignment.Center,
+                        ) { Ikon(Simge.BUYUT, p.ikinci, 19.dp, kalinlik = 2.2f) }
+                    }
+                    Row(Modifier.padding(top = 15.dp, end = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KartDugmesi(Modifier.weight(1f), stringResource(R.string.reddet), RetKirmizi, 135f, reddet)
+                        KartDugmesi(Modifier.weight(1f), stringResource(R.string.cevapla), CevapYesil, 0f, cevapla,
+                            uzunBas = { Telefon.hoparlorleCevapla(kimlik) })
+                    }
+                    androidx.compose.animation.AnimatedVisibility(yanitlar && arama.numara.isNotBlank(),
+                        enter = androidx.compose.animation.expandVertically() + fadeIn(),
+                        exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
+                        Column(Modifier.padding(top = 10.dp, end = 5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(R.string.hizli_yanit_1, R.string.hizli_yanit_2, R.string.hizli_yanit_3, R.string.hizli_yanit_4)
+                                .map { stringResource(it) }.forEach { metin ->
+                                    Text(metin, style = yazi(13.sp, 550, p.metin), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.hafif)
+                                            .basinca(0.98f, { Telefon.reddetMesajla(kimlik, metin) }, metin)
+                                            .padding(horizontal = 14.dp, vertical = 10.dp))
+                                }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 5.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                        if (arama.numara.isNotBlank()) Kisayol(Simge.MESAJ, stringResource(R.string.mesaj),
+                            if (yanitlar) p.metin else p.ikinci) { yanitlar = !yanitlar }
+                        Kisayol(Simge.SESSIZ, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al),
+                            if (sessiz) Renk.Sari else p.ikinci) {
+                            if (!sessiz) { sessiz = true; Telefon.zilSustur() }
+                        }
+                        if (arama.numara.isNotBlank()) Kisayol(Simge.SAAT, stringResource(R.string.hatirlat), p.ikinci) {
+                            Bildirim.hatirlatKur(ctx, arama.numara)
+                            android.widget.Toast.makeText(ctx, R.string.hatirlat_kuruldu, android.widget.Toast.LENGTH_SHORT).show()
+                            reddet()
+                        }
+                    }
+                    // Tutamak: yukarı çekilebildiğini gösterir.
+                    Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, end = 5.dp).size(38.dp, 4.5.dp)
+                        .clip(CircleShape).background(p.ikinci.copy(alpha = 0.4f)))
+                }
+            }
+        }
+    }
+}
+
+private fun temaRengi(tema: GelenArka, kisi: Color) = when (tema) {
+    GelenArka.YORUNGE -> Color(0xFF849BCF)
+    GelenArka.ISIK -> Color(0xFF548F88)
+    else -> kisi
+}
+
+/** Gelen arama temasının avatar çevresindeki küçük hali (tam ekrandaki süre ve değerlerle). */
+@Composable
+private fun TemaHalkasi(tema: GelenArka, renk: Color, t: Float, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val m = center
+        val avR = 24.dp.toPx()
+        when (tema) {
+            GelenArka.HALKA -> {
+                val r = avR + 4.dp.toPx()
+                val boy = 7.dp.toPx()
+                for (i in 0 until 64) {
+                    val kk = ((sin(i / 64f * 2 * PI) + 1) / 2).toFloat()
+                    val sure = 0.5f + ((i * 7) % 5) * 0.08f
+                    val q = ((t + i / 64f * 1.2f) / sure) % 2f
+                    val u = if (q < 1f) q else 2f - q
+                    val e = u * u * (3 - 2 * u)
+                    val a = (i / 64f * 2 * PI - PI / 2).toFloat()
+                    val h = boy * (0.25f + 1.35f * e)
+                    drawLine(androidx.compose.ui.graphics.lerp(Renk.Bebek, Renk.Nane, kk).copy(alpha = (0.22f + 0.48f * e) * 0.95f),
+                        Offset(m.x + kotlin.math.cos(a) * r, m.y + sin(a) * r),
+                        Offset(m.x + kotlin.math.cos(a) * (r + h), m.y + sin(a) * (r + h)),
+                        2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+            GelenArka.SADE, GelenArka.FOTO -> for (i in 0..1) {
+                val q = ((t / 3.6f) + i * 0.5f) % 1f
+                drawCircle(renk.copy(alpha = 0.55f * (1f - q)), avR + 4.dp.toPx() + 13.dp.toPx() * q, m,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+            }
+            GelenArka.YORUNGE, GelenArka.ISIK -> {
+                val tc = temaRengi(tema, renk)
+                val r = avR + 10.dp.toPx()
+                drawCircle(tc.copy(alpha = 0.4f), r, m, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                val o = (t / 3f % 1f) * 2f * PI.toFloat()
+                val n = Offset(m.x + kotlin.math.cos(o) * r, m.y + sin(o) * r)
+                drawCircle(Renk.Nane.copy(alpha = 0.35f), 6.dp.toPx(), n)
+                drawCircle(Renk.Nane, 3.dp.toPx(), n)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KartDugmesi(modifier: Modifier, ad: String, zemin: Color, donus: Float, tikla: () -> Unit, uzunBas: (() -> Unit)? = null) {
+    val sekil = RoundedCornerShape(25.dp)
+    Row(
+        modifier.height(50.dp).shadow(10.dp, sekil, ambientColor = zemin, spotColor = zemin).clip(sekil).background(zemin)
+            .combinedClickable(onClick = tikla, onLongClick = uzunBas, onClickLabel = ad, role = androidx.compose.ui.semantics.Role.Button),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Ikon(Simge.TELEFON, Color.White, 20.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = donus })
+        Text(ad, style = yazi(15.sp, 700, Color.White))
+    }
+}
+
+@Composable
+private fun Kisayol(simge: String, ad: String, renk: Color, tikla: () -> Unit) {
+    Row(
+        Modifier.height(40.dp).clip(RoundedCornerShape(14.dp)).basinca(0.95f, tikla, ad).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Ikon(simge, renk, 17.dp, kalinlik = 2.1f)
+        Text(ad, style = yazi(12.sp, 600, renk), maxLines = 1)
+    }
+}
+
+/** Küçültülmüş gelen arama: üstte hap; dokununca kart geri açılır, iki küçük düğme doğrudan reddeder / cevaplar. */
+@Composable
+private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit, reddet: () -> Unit, cevapla: () -> Unit) {
+    val sekil = RoundedCornerShape(26.dp)
+    Row(
+        Modifier.height(52.dp).shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black).clip(sekil)
+            .background(p.zemin).border(1.dp, p.kenar, sekil).clickable(onClick = ac).padding(horizontal = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Avatar(ad, 38.dp, numara = numara)
+        Text(ad, style = yazi(14.sp, 650, p.metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 160.dp))
+        listOf(Triple(RetKirmizi, 135f, reddet), Triple(CevapYesil, 0f, cevapla)).forEach { (zemin, donus, eylem) ->
+            Box(Modifier.size(38.dp).clip(CircleShape).background(zemin).basinca(0.9f, eylem), contentAlignment = Alignment.Center) {
+                Ikon(Simge.TELEFON, Color.White, 18.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = donus })
+            }
+        }
+    }
+}
+
+@Composable
+private fun YuzerGorusmeHapi(
+    surukle: (Float, Float) -> Unit,
+    kenaraYapis: () -> Unit,
+    gizle: (String?) -> Unit,
+    tamEkranAc: (String) -> Unit,
+) {
+    val gorusme by Telefon.gorusme.collectAsStateWithLifecycle()
+    val ek by Telefon.ek.collectAsStateWithLifecycle()
+    val sessiz by Telefon.sessiz.collectAsStateWithLifecycle()
+    val sesCikisi by Telefon.sesCikisi.collectAsStateWithLifecycle()
+    val arama = gorusme ?: return
+    val kimlik = arama.kimlik ?: return
+    val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    var acik by remember { mutableStateOf(false) }
+    var gecen by remember(arama.baglanma) { mutableLongStateOf(0L) }
+    LaunchedEffect(arama.baglanma, arama.hal) {
+        if (arama.hal == AramaHali.GORUSMEDE && arama.baglanma > 0L) {
+            while (true) {
+                val ms = (System.currentTimeMillis() - arama.baglanma).coerceAtLeast(0L)
+                gecen = ms / 1000L
+                delay(1000L - ms % 1000L)
+            }
+        }
+    }
+    val hoparlorAcik = sesCikisi.etkin?.tur == SesTuru.HOPARLOR
+    val vurgu = if (ek.beklemede) Renk.Sari else Renk.Nane
+    val sekil = RoundedCornerShape(28.dp)
+
+    Box(
+        Modifier.padding(4.dp)
+            .shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(sekil)
+            .background(Renk.Yuzey2.copy(alpha = 0.95f))
+            .border(1.dp, vurgu.copy(alpha = 0.48f), sekil)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = { kenaraYapis() },
+                    onDragCancel = { kenaraYapis() },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        surukle(amount.x, amount.y)
+                    },
+                )
+            },
+    ) {
+        AnimatedContent(acik, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(140)) }, label = "yuzer") { genis ->
+            if (!genis) {
+                Row(
+                    Modifier.clickable { acik = true }.padding(start = 7.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Avatar(ad, 34.dp, numara = arama.numara)
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            SabitNokta(vurgu)
+                            Text(
+                                if (arama.hal == AramaHali.GORUSMEDE) sure(gecen) else stringResource(R.string.araniyor),
+                                style = yazi(13.sp, 800, vurgu).copy(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                            )
+                        }
+                        Text(ad, style = yazi(11.sp, 600, Renk.Metin2), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                    }
+                }
+            } else {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Avatar(ad, 34.dp, numara = arama.numara)
+                        Column(Modifier.widthIn(min = 90.dp, max = 140.dp)) {
+                            Text(ad, style = yazi(13.sp, 800, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (ek.beklemede) stringResource(R.string.beklemede) + " · " + sure(gecen)
+                                else if (arama.hal == AramaHali.GORUSMEDE) sure(gecen) else stringResource(R.string.araniyor),
+                                style = yazi(11.sp, 700, vurgu).copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(Renk.Kart)
+                                .basinca(0.92f, { acik = false }),
+                            contentAlignment = Alignment.Center,
+                        ) { Ikon(Simge.EKSI, Renk.Metin2, 14.dp) }
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(Renk.Kart)
+                                .basinca(0.92f, { gizle(kimlik) }, stringResource(R.string.kapat)),
+                            contentAlignment = Alignment.Center,
+                        ) { Ikon(Simge.KAPAT, Renk.Soluk, 14.dp) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MiniDugme(if (sessiz) Simge.MIKROFON_KAPALI else Simge.MIKROFON, sessiz) { Telefon.sessizDegistir() }
+                        MiniDugme(Simge.HOPARLOR, hoparlorAcik) {
+                            val hedefTur = if (hoparlorAcik) SesTuru.AHIZE else SesTuru.HOPARLOR
+                            sesCikisi.secenekler.firstOrNull { it.tur == hedefTur }?.let { Telefon.sesCikisiSec(it.kimlik, kimlik) }
+                        }
+                        MiniDugme(Simge.BUYUT, false) { tamEkranAc(kimlik) }
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape).background(Renk.Kirmizi)
+                                .basinca(0.92f, { Telefon.cagriEylemi(kimlik, CagriEylemi.KAPAT) }, stringResource(R.string.bitir)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Ikon(Simge.TELEFON, Renk.KirmiziKoyu, 17.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniDugme(simge: String, etkin: Boolean, tikla: () -> Unit) {
+    Box(
+        Modifier.size(38.dp).clip(CircleShape)
+            .background(if (etkin) Renk.Metin else Renk.Kart)
+            .basinca(0.92f, tikla),
+        contentAlignment = Alignment.Center,
+    ) {
+        Ikon(simge, if (etkin) Renk.Siyah10 else Renk.Metin, 17.dp)
+    }
+}

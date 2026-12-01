@@ -29,6 +29,7 @@ class HatServisi : InCallService() {
     private val izlenenCagrilar = mutableSetOf<Call>()
     private var bildirilenCalanKimlik: String? = null
     private var acilanGelenKimlik: String? = null
+    private var yuzerCagri: YuzerCagri? = null
 
     private val geri = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -44,11 +45,14 @@ class HatServisi : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
+        yuzerCagri = YuzerCagri(this)
         Telefon.servisBasladi(this)
     }
 
     override fun onDestroy() {
         bildirimKapsami.cancel()
+        yuzerCagri?.kapat()
+        yuzerCagri = null
         sesAkisi.sifirla()
         izlenenCagrilar.forEach { it.unregisterCallback(geri) }
         izlenenCagrilar.clear()
@@ -197,15 +201,16 @@ class HatServisi : InCallService() {
                 Bildirim.aramaKaldir(this)
             } else {
                 val bilgi = kisi(gorusmeAnahtari)
+                val beklemede = Telefon.ek.value.beklemede
                 runCatching {
                     startForeground(Bildirim.NO_ARAMA,
-                        Bildirim.gorusme(this, gorusmeAnahtari.kimlik, gorusme.numara, gorusme.baglanma, bilgi),
+                        Bildirim.gorusme(this, gorusmeAnahtari.kimlik, gorusme.numara, gorusme.baglanma, bilgi, beklemede = beklemede),
                         android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
                     onPlanda = true
                 }.onFailure {
                     android.util.Log.w("Hat", "ön plan kurulamadı", it)
                     Bildirim.goster(this,
-                        Bildirim.gorusme(this, gorusmeAnahtari.kimlik, gorusme.numara, gorusme.baglanma, bilgi, tamEkran = true))
+                        Bildirim.gorusme(this, gorusmeAnahtari.kimlik, gorusme.numara, gorusme.baglanma, bilgi, tamEkran = true, beklemede = beklemede))
                 }
             }
         }.onFailure { android.util.Log.w("Hat", "görüşme bildirimi gösterilemedi", it) }
@@ -231,6 +236,12 @@ class HatServisi : InCallService() {
                 bildirilenCalanKimlik = kimlik
             }
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }
+
+        runCatching { yuzerCagri?.guncelle() }
+    }
+
+    internal fun yuzerCagriGuncelle() {
+        ana.post { runCatching { yuzerCagri?.guncelle() } }
     }
 
     internal fun bildirimTemasiniGuncelle() = bildir()

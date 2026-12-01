@@ -295,4 +295,26 @@
         <item quantity="one">%d kaydı sil</item>
         <item quantity="other">%d kaydı sil</item>
     </plurals>
+    <string name="hizli_yanit_baslik">Mesajla reddet</string>
+    <string name="hizli_yanit_1">Şu an müsait değilim, birazdan arayacağım.</string>
+    <string name="hizli_yanit_2">Toplantıdayım, sonra döneceğim.</string>
+    <string name="hizli_yanit_3">Yoldayım, ulaşabileceğim zaman ararım.</string>
+    <string name="hizli_yanit_4">Şimdi konuşamıyorum, mesaj atabilir misin?</string>
+    <string name="hizli_yanit_ozel">Özel mesaj yaz…</string>
+    <string name="beklet_ve_cevapla">Beklet ve cevapla</string>
+    <string name="kapat_ve_cevapla">Kapat ve cevapla</string>
+    <string name="ikinci_gelen_arama">Bekleyen gelen arama</string>
+    <string name="gorusme_sona_erdi">Görüşme sona erdi</string>
+    <string name="neden_mesgul">Hat meşgul</string>
+    <string name="neden_cevap_yok">Cevap verilmedi</string>
+    <string name="neden_ulasilamiyor">Ulaşılamıyor</string>
+    <string name="neden_reddedildi">Arama reddedildi</string>
+    <string name="konferans_baslik">Konferans (%1$d kişi)</string>
+    <string name="konferanstan_ayir">Ayır</string>
+    <string name="ses_cikisi_sec">Ses çıkışı seç</string>
+    <string name="hoparlorle_cevapla">Hoparlör</string>
+    <string name="yuzer_gizle">Gizlemek için buraya sürükle</string>
+    <string name="yuzer_buyut">Görüşmeye dön</string>
+    <string name="kisi_secin">Ayrıntıları görmek için bir kişi seçin</string>
+    <string name="tam_ekran_ac">Tam ekranda aç</string>
 </resources>

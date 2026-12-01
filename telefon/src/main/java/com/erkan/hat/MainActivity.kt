@@ -22,7 +22,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -92,6 +96,16 @@ class MainActivity : ComponentActivity() {
             ReportDrawnWhen { gecmisHazir }
             Uygulama()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Telefon.anaEkranGorunurlugu(true)
+    }
+
+    override fun onStop() {
+        Telefon.anaEkranGorunurlugu(false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -332,7 +346,70 @@ private fun Uygulama() {
     }
     // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
     CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
-        Box(Modifier.fillMaxSize().background(Renk.Zemin), content = icerik)
+        BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
+            val genis = maxWidth >= 600.dp
+            if (genis && !ayarlar && !tuslar && onizleme == 0 && !aramaEkle) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(0.48f).fillMaxHeight()) {
+                        CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+                            HorizontalPager(sayfa, Modifier.fillMaxSize().then(
+                                if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
+                            ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
+                                when (Sayfalar[i]) {
+                                    Sekme.FAVORILER -> {
+                                        val favoriler = remember(rehber, gecmis, favoriSurum) {
+                                            Telefon.favoriler().map { n ->
+                                                Favori(adBul(n), n, gecmis.firstOrNull { ayniNumara(it.numara, n) })
+                                            }
+                                        }
+                                        FavorilerEkrani(favoriler, gecmis, ::adBul, kisiAc = { kisi = it }, ara = ara,
+                                            cikar = { Telefon.favoriDegistir(it); favoriSurum++ },
+                                            tasi = { n, yon -> Telefon.favoriTasi(n, yon); favoriSurum++ },
+                                            tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
+                                    }
+                                    Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
+                                        sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
+                                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) })
+                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara)
+                                    else -> {}
+                                }
+                            }
+                        }
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
+                            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
+                        }
+                        androidx.compose.animation.AnimatedVisibility(devamEden != null,
+                            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
+                            enter = fadeIn(tween(220)) + slideInVertically(tween(320)) { it / 2 },
+                            exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 }) {
+                            devamEden?.let { GorusmeKarti(it) }
+                        }
+                    }
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
+                    Box(Modifier.weight(0.52f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        val secili = kisi
+                        if (secili != null) {
+                            @Suppress("UNUSED_EXPRESSION") favoriSurum
+                            CompositionLocalProvider(LocalAcilis provides remember(secili) { SystemClock.uptimeMillis() }) {
+                                KisiEkrani(adBul(secili), secili,
+                                    gecmis.filter { ayniNumara(it.numara, secili) && !com.erkan.hat.ui.KayitSilme.gizliMi(it) },
+                                    Telefon.favoriMi(secili),
+                                    geri = { kisi = null }, ara = { ara(secili) }, mesaj = { mesajGonder(ctx, secili) },
+                                    favoriDegistir = { Telefon.favoriDegistir(secili); favoriSurum++ })
+                            }
+                        } else {
+                            Text(stringResource(R.string.kisi_secin), style = yazi(15.sp, 600, Renk.Soluk))
+                        }
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), content = icerik)
+            }
+        }
     }
 }
 
