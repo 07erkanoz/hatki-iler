@@ -36,6 +36,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 27 | Arka plan seçimi gelen arama ve görüşme ekranında da geçerli olsun | Yapıldı, denenmedi (tema animasyonları duvar kâğıdı / Mica üstünde oynar) |
 | 28 | Simge kare olmasın | Yapıldı, denenmedi (simge kendi dairesini çizer) |
 | 29 | Yüzer gelen arama kartı görünmüyor, yalnız bildirimde duruyor | Yarım: kök neden telefonda görülemedi. Kart görünmezse 1,5 sn içinde üstten düşen bildirime dönülür; Ayarlar'da hata kaydı ile neden izlenecek |
+| 30 | Kapak ekranında saydam arka planda kişi sayfası listenin ve alt çubuğun üstüne biniyor | Yapıldı, denenmedi (kişi açıkken liste ve alt çubuk gizlenir) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
