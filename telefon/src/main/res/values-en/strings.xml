@@ -410,4 +410,19 @@
     <string name="favori_sayisi">%1$d favourites</string>
     <string name="goruntulu_kisa">Video</string>
     <string name="mesajla_yanitla">Reply with message</string>
+    <string name="pano_ipucu">Tap someone on the left to open their profile here · × returns to the overview</string>
+    <string name="pano_arama">calls</string>
+    <string name="pano_konusma">talk time</string>
+    <string name="pano_geri_aranmayi_bekleyen">Waiting for a call back</string>
+    <string name="pano_bekleyen_yok">No unanswered missed calls in the last three days.</string>
+    <string name="pano_en_cok_konusulan">Most talked to this week</string>
+    <string name="pano_rehber_alt">%1$d contacts · %2$d without photo</string>
+    <string name="pano_sik_aradiklarin">Frequently called</string>
+    <string name="pano_son_eklenen">Recently added or changed</string>
+    <string name="pano_rehberde_olmayan">Frequent numbers not in contacts</string>
+    <string name="pano_bu_ay_arama">%1$d calls in the last 30 days</string>
+    <string name="pano_favori_alt">Speed dial and suggestions</string>
+    <string name="pano_hizli_arama">Speed dial</string>
+    <string name="pano_hizli_arama_aciklama">With the keypad empty, long-press a digit to call that person; order follows Favourites.</string>
+    <string name="pano_favori_oneri">You might want to add to favourites</string>
 </resources>

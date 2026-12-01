@@ -172,8 +172,6 @@ private fun Uygulama() {
     }
     var tuslar by rememberSaveable { mutableStateOf(false) }
     var kisi by rememberSaveable { mutableStateOf<String?>(null) }
-    /** Geniş ekranda her sekmenin sağ bölmede gösterdiği kişi. */
-    val sekmeSecimi = remember { androidx.compose.runtime.mutableStateMapOf<Sekme, String>() }
     var favoriSurum by remember { mutableIntStateOf(0) }
     var eksik by remember { mutableStateOf(false) }
     var hazir by remember { mutableStateOf(true) }
@@ -365,22 +363,12 @@ private fun Uygulama() {
         BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
-            // Her sayfanın kendi seçimi: Aramalar'da seçilen kişi Rehber'e geçince sağda kalmaz; Rehber kendi seçtiğini
-            // (ya da ilk kişisini), Favoriler ilk favorisini gösterir. Sayfaya dönünce o sayfanın son seçimi geri gelir.
+            // İç ekranda sağ bölme, kişi seçili değilken o sekmenin panosunu gösterir. Sekme değişince açık kişi kapanır,
+            // yeni sekmenin panosu gelir. Ayarlar açıkken son sekmenin panosu kalır.
+            var panoSekmesi by remember { mutableStateOf(Sekme.ARAMALAR) }
             LaunchedEffect(genis, sekme) {
                 if (!genis || sekme == Sekme.AYARLAR) return@LaunchedEffect
-                kisi = sekmeSecimi[sekme] ?: when (sekme) {
-                    Sekme.REHBER -> {
-                        val k = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr")).apply { strength = java.text.Collator.PRIMARY }
-                        rehber.filter { it.numara.isNotBlank() }.minWithOrNull { a, b -> k.compare(a.ad, b.ad) }?.numara
-                    }
-                    Sekme.FAVORILER -> Telefon.favoriler().firstOrNull()
-                    else -> gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
-                }
-            }
-            LaunchedEffect(kisi) {
-                val k = kisi
-                if (genis && k != null && sekme != Sekme.AYARLAR) sekmeSecimi[sekme] = k
+                if (sekme != panoSekmesi) { panoSekmesi = sekme; kisi = null }
             }
             // İç ekranda iki bölme her zaman korunur: tuş takımı ve Ayarlar sol bölmede açılır, kişi sağda kalır.
             if (genis && onizleme == 0) {
@@ -462,11 +450,16 @@ private fun Uygulama() {
                                     geri = { kisi = null }, ara = { ara(secili) }, mesaj = { mesajGonder(ctx, secili) },
                                     favoriDegistir = { Telefon.favoriDegistir(secili); favoriSurum++ })
                             }
+                            com.erkan.hat.ui.PanoyaDonDugmesi(Modifier.align(Alignment.TopEnd)) { kisi = null }
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                com.erkan.hat.ui.Ikon(com.erkan.hat.ui.Simge.KISI, Renk.Soluk2, 44.dp, kalinlik = 1.6f)
-                                Text(stringResource(R.string.kisi_secin), style = yazi(15.sp, 600, Renk.Soluk),
-                                    modifier = Modifier.padding(top = 12.dp))
+                            androidx.compose.animation.AnimatedContent(panoSekmesi, label = "pano",
+                                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }) { ps ->
+                                when (ps) {
+                                    Sekme.REHBER -> com.erkan.hat.ui.RehberPanosu(rehber, gecmis, kisiAc = { kisi = it })
+                                    Sekme.FAVORILER -> com.erkan.hat.ui.FavorilerPanosu(gecmis, favoriSurum, kisiAc = { kisi = it },
+                                        favorile = { Telefon.favoriDegistir(it); favoriSurum++ })
+                                    else -> com.erkan.hat.ui.AramalarPanosu(gecmis, kisiAc = { kisi = it }, ara = ara)
+                                }
                             }
                         }
                     }

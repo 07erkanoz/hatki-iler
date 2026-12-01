@@ -23,7 +23,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 14 | Kişi sayfasında Görüntülü düğmesi (hat operatör görüntülü aramasını destekliyorsa görünür) | Yapıldı, denenmedi |
 | 15 | İç ekran gelen aramada "Mesajla yanıtla" düğme adı (mockup 15) | Yapıldı, denenmedi |
 | 16 | Sayfaların üstünde çok boşluk (büyük başlık ve kişi sayfası) | Yapıldı, denenmedi (telefonda ekranın %17'si, iç ekranda %11'i) |
-| 17 | İç ekranda sağ bölme her sayfada aynı kişiyi gösteriyor | Yapıldı, denenmedi (her sayfanın kendi seçimi; Rehber ilk kişi, Favoriler ilk favori) |
+| 17 | İç ekranda sağ bölme her sayfada aynı kişiyi gösteriyor → sekmeye özel pano (mockup 20): Aramalar günün özeti / geri aranmayı bekleyen / en çok konuşulan; Rehber sık aranan / son eklenen-değiştirilen / rehberde olmayan sık numara; Favoriler hızlı arama 2–9 / öneriler. Kişiye dokununca profil, × ile panoya dönüş | Yapıldı, denenmedi |
 | 18 | Aynı gün aynı kişinin aramaları arada başkası olunca ayrı satır | Yapıldı, denenmedi (gün içinde kişi başına tek satır) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
