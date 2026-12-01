@@ -55,6 +55,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 46 | Görüşmede Bluetooth kulaklık adı yerine "Bluetooth aygıtı 1" | Yapıldı, denenmedi (Yakındaki cihazlar izni; İzinler'de satır) |
 | 47 | Ayarlar'da Hatlar satırı hat listesi değişince güncellenmiyordu | Yapıldı |
 | 48 | "Uygulama kullanırken: Tam ekran" seçiliyken tam ekran yerine Android'in küçük bildirimi çıkıyor | Yapıldı, denenmedi (tam ekran "üstte göster" izniyle açılır; açılamazsa Hat'ın yüzer kartı; kilitliyken de) |
+| 49 | İç ekranda gelen aramada "Hatırlat" düğmesi ikiye bölünüyordu (ekran testinde bulundu) | Yapıldı |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
@@ -78,3 +79,9 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 ## Önerilip seçilmeyenler (yapılmayacak)
 
 Kenar paneli, ters çevirince sessize alma, Modlar ve Rutinler, spam filtresi.
+
+## Ekran görüntüsü testleri
+
+Telefon olmadan ana ekranların resmi: `./gradlew :telefon:testDebugUnitTest --tests 'com.erkan.hat.ui.*' -Proborazzi.test.record=true`
+Resimler `telefon/build/ekranlar/` altına yazılır (kapak ve iç ekran; Düz ve Mica; Aramalar, Rehber, Kişi, Gelen arama, Görüşme, Ayarlar).
+Her sürümden önce bu resimlere bakılır; üst üste binme, kesilen yazı, taşan düğme aranır.

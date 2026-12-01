@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.erkan.hat.ui
 
 import android.animation.ValueAnimator
@@ -292,9 +293,10 @@ fun GelenEkrani(
         }
         val altKontroller: @Composable () -> Unit = {
             Column(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
-                Row(
+                androidx.compose.foundation.layout.FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (mesaj != null) Cip(Simge.MESAJ, stringResource(if (genis) R.string.mesajla_yanitla else R.string.mesaj), Renk.Metin) {
                         if (sonuc == 0) {
@@ -550,7 +552,7 @@ private fun Cip(simge: String, ad: String, renk: Color, tikla: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Ikon(simge, renk, 16.dp)
-        Text(ad, style = yazi(13.sp, 700, renk))
+        Text(ad, style = yazi(13.sp, 700, renk), maxLines = 1, softWrap = false)
     }
 }
 
