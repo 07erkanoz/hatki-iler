@@ -98,6 +98,8 @@ object Gorunum {
     private val _otoHoparlor = mutableStateOf(false)
     private val _baglaninca = mutableStateOf(true)
     private val _arkaPlan = mutableIntStateOf(0)
+    private val _ozetModu = mutableIntStateOf(0)
+    private val _otoTekrar = mutableIntStateOf(0)
     private val _koyuluk = mutableIntStateOf(45)
     private val _bulaniklik = mutableIntStateOf(1)
     private val _duvarRenkleri = mutableStateOf<List<Color>>(emptyList())
@@ -134,6 +136,8 @@ object Gorunum {
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
         _baglaninca.value = Tercih.sayi("baglaninca_titres", 1) == 1
         _arkaPlan.intValue = Tercih.sayi("arka_plan", 0).coerceIn(0, ArkaPlan.entries.size - 1)
+        _ozetModu.intValue = Tercih.sayi("ozet_modu", 0).coerceIn(0, 2)
+        _otoTekrar.intValue = Tercih.sayi("oto_tekrar", 0).coerceIn(0, 3)
         _koyuluk.intValue = Tercih.sayi("arka_koyuluk", 45).coerceIn(KOYULUK_EN_AZ, KOYULUK_EN_COK)
         _bulaniklik.intValue = Tercih.sayi("arka_bulaniklik", 1).coerceIn(0, 2)
         rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
@@ -248,6 +252,15 @@ object Gorunum {
     /** Ana ekran saydam mı çizilir: arka plan düz değilse ve ana uygulama öndeyse. */
     val saydam: Boolean get() = saydamSayfa.value && _arkaPlan.intValue != 0
 
+    /** Görüşme sonu özeti: 0 her zaman, 1 yalnız başarısız aramalarda, 2 kapalı. */
+    var ozetModu: Int
+        get() = _ozetModu.intValue
+        set(v) { _ozetModu.intValue = v.coerceIn(0, 2); Tercih.sayiYaz("ozet_modu", _ozetModu.intValue) }
+    /** Giden arama bağlanmazsa (meşgul, cevap yok…) otomatik tekrar arama sayısı; 0 kapalı. */
+    var otoTekrar: Int
+        get() = _otoTekrar.intValue
+        set(v) { _otoTekrar.intValue = v.coerceIn(0, 3); Tercih.sayiYaz("oto_tekrar", _otoTekrar.intValue) }
+
     var buyukAvatar: Boolean
         get() = _buyukAvatar.value
         set(v) { _buyukAvatar.value = v; Tercih.sayiYaz("buyuk_avatar", if (v) 1 else 0) }
@@ -332,6 +345,7 @@ object Simge {
     const val ARA = "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M20 20l-3.5-3.5"
     const val GERI = "m15 18-6-6 6-6"
     const val YAPISTIR = "M9 4h6v3H9z M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"
+    const val PAYLAS = "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4"
     const val SAG_OK = "M9 5l7 7-7 7"
     const val GELEN_OK = "M17 7 7 17 M16 17H7V8"
     const val GIDEN_OK = "M7 17 17 7 M8 7h9v9"

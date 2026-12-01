@@ -84,4 +84,32 @@ object Kisiler {
     }
 
     fun ac(c: Context, i: Intent?) { if (i != null) runCatching { c.startActivity(i) } }
+
+    /** WhatsApp (ya da WhatsApp Business) yüklü mü. */
+    fun whatsappVar(c: Context): Boolean = paketler.any { yuklu(c, it) }
+
+    /**
+     * Numaraya WhatsApp sohbeti açar (rehberde kayıtlı olmasa da). Numara uluslararası biçime çevrilir
+     * (0544… → 90544…, ülke SIM'den).
+     */
+    fun whatsappMesaj(c: Context, numara: String): Boolean {
+        val paket = paketler.firstOrNull { yuklu(c, it) } ?: return false
+        val ulke = runCatching { c.getSystemService(android.telephony.TelephonyManager::class.java).simCountryIso.uppercase() }
+            .getOrNull().orEmpty().ifBlank { "TR" }
+        val e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(numara, ulke) ?: numara
+        val rakam = e164.filter { it.isDigit() }.ifBlank { return false }
+        return runCatching {
+            c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$rakam")).setPackage(paket)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+    }
+
+    /** Numarayı (ve varsa adı) paylaşım sayfasıyla gönderir. */
+    fun numaraPaylas(c: Context, ad: String?, numara: String) {
+        val metin = listOfNotNull(ad?.takeIf { it.isNotBlank() && it != numara }, numara).joinToString("\n")
+        runCatching {
+            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, metin), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 }

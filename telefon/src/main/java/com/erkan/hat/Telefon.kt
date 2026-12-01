@@ -472,6 +472,10 @@ object Telefon {
 
     internal fun sonBiteniTemizle() { _sonBiten.value = null }
 
+    /** Otomatik tekrar aramada kaç deneme yapıldı (numara anahtarına göre); başarı ya da vazgeçince silinir. */
+    private val tekrarSayaci = HashMap<String, Int>()
+    internal fun tekrardanVazgec(numara: String) { tekrarSayaci.remove(numaraAnahtari(numara)) }
+
     private var dtmfCagrisi: Call? = null
     private val tonuBirak = Runnable {
         dtmfCagrisi?.let { runCatching { it.stopDtmfTone() } }
@@ -660,8 +664,23 @@ object Telefon {
         oturumlar.kaldir(c)
         durumYaz()
         hatSecimiDenetle()
-        if (_arama.value.hal == AramaHali.BOSTA && (sureSn > 0L || nedenKodu != android.telecom.DisconnectCause.LOCAL && nedenKodu != android.telecom.DisconnectCause.CANCELED)) {
-            _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu)
+        val giden = runCatching { c.details.callDirection == Call.Details.DIRECTION_OUTGOING }.getOrDefault(false)
+        val kendimKapattim = nedenKodu == android.telecom.DisconnectCause.LOCAL || nedenKodu == android.telecom.DisconnectCause.CANCELED
+        val basarisiz = sureSn == 0L && !kendimKapattim
+        val anahtar = numaraAnahtari(bitenBilgi.numara)
+        // Otomatik tekrar arama: giden arama bağlanmadıysa (meşgul, cevap yok, ulaşılamıyor) ayardaki sayı kadar.
+        val sinir = com.erkan.hat.ui.Gorunum.otoTekrar
+        val deneme = if (giden && basarisiz && sinir > 0 && anahtar.isNotBlank()) (tekrarSayaci[anahtar] ?: 0) + 1 else 0
+        if (deneme in 1..sinir) tekrarSayaci[anahtar] = deneme else tekrarSayaci.remove(anahtar)
+        val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
+        val ozetGoster = (sureSn > 0L || !kendimKapattim) && when (ozetModu) {
+            0 -> true
+            1 -> basarisiz
+            else -> false
+        }
+        if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
+            _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
+                tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir)
         }
         yenileyiPlanla(gecmisYenileme)
     }

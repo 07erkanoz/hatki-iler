@@ -1,5 +1,7 @@
 package com.erkan.hat.ui
 
+import androidx.compose.foundation.combinedClickable
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -173,10 +175,17 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit, secili: Boolean = false) {
+    // Uzun basınca: Ara, WhatsApp'tan mesaj, numarayı kopyala, paylaş.
+    var menu by remember { mutableStateOf(false) }
+    val dokunma = LocalHapticFeedback.current
+    Box {
     Row(
-        Modifier.fillMaxWidth().then(if (secili) Modifier.background(Renk.Nane.copy(alpha = 0.10f)) else Modifier).clickable(onClick = ac).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().then(if (secili) Modifier.background(Renk.Nane.copy(alpha = 0.10f)) else Modifier)
+            .combinedClickable(onClick = ac, onLongClick = { dokunma.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
+            .heightIn(min = 48.dp)
             .padding(start = 22.dp, end = 34.dp, top = gorunum.dikeyBosluk, bottom = gorunum.dikeyBosluk),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -193,5 +202,18 @@ private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: (
                 Ikon(Simge.TELEFON, Renk.Nane, 17.dp, dolu = true)
             }
         }
+    }
+    androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = Renk.Yuzey2,
+        offset = androidx.compose.ui.unit.DpOffset(72.dp, 0.dp)) {
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.ara), style = yazi(15.sp, 600)) },
+            leadingIcon = { Ikon(Simge.TELEFON, Renk.Nane, 18.dp, dolu = true) },
+            onClick = { menu = false; ara() })
+        NumaraMenuOgeleri(k.numara) { menu = false }
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.kisiyi_ac), style = yazi(15.sp, 600)) },
+            leadingIcon = { Ikon(Simge.KISI, Renk.Metin, 18.dp, kalinlik = 2.2f) },
+            onClick = { menu = false; ac() })
+    }
     }
 }

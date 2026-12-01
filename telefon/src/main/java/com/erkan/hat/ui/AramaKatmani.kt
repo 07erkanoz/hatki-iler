@@ -269,10 +269,14 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
     var notMetni by remember { mutableStateOf("") }
     var favori by remember { mutableStateOf(sonu.numara.isNotBlank() && Telefon.favoriMi(sonu.numara)) }
     val geri = remember { androidx.compose.animation.core.Animatable(1f) }
+    // Otomatik tekrar aramada 5 sn geri sayım sonunda numara yeniden aranır; kullanıcı dokunursa (Vazgeç, not,
+    // favori) geri sayım durur ve tekrar arama yapılmaz.
+    val tekrar = sonu.tekrarDenemesi > 0 && sonu.numara.isNotBlank()
     LaunchedEffect(tutuldu) {
         if (tutuldu) return@LaunchedEffect
-        geri.animateTo(0f, tween((6000 * geri.value).toInt(), easing = androidx.compose.animation.core.LinearEasing))
+        geri.animateTo(0f, tween(((if (tekrar) 5000 else 6000) * geri.value).toInt(), easing = androidx.compose.animation.core.LinearEasing))
         kapat()
+        if (tekrar) Telefon.ara(sonu.numara)
     }
     val giris = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
@@ -283,7 +287,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             modifier.padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .shadow(22.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                 .graphicsLayer { translationY = (1f - giris.value) * size.height; alpha = giris.value.coerceIn(0f, 1f) }
-                .clip(sekil).background(Renk.KartOpak).border(1.dp, Renk.Cizgi, sekil)
+                .clip(sekil).background(yuzerKartZemini(Renk.KartOpak)).border(1.dp, Renk.Cizgi, sekil)
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.5.dp).clip(RoundedCornerShape(3.dp))
@@ -305,8 +309,15 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
                     Text(ad, style = yazi(19.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(altMetin, style = yazi(13.sp, 600, if (basarisiz) Renk.KirmiziAcik else Renk.Metin2)
                         .copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 3.dp))
+                    if (tekrar && !tutuldu) Text(stringResource(R.string.tekrar_aranacak, sonu.tekrarDenemesi, sonu.tekrarSiniri),
+                        style = yazi(13.sp, 800, Renk.Nane), modifier = Modifier.padding(top = 3.dp))
                 }
-                Box(Modifier.size(40.dp).clip(CircleShape).basinca(0.9f, kapat, stringResource(R.string.kapat)),
+                if (tekrar && !tutuldu) Text(stringResource(R.string.vazgec), style = yazi(13.sp, 800, Renk.Metin),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
+                        .basinca(0.95f, { Telefon.tekrardanVazgec(sonu.numara); tutuldu = true; kapat() }, stringResource(R.string.vazgec))
+                        .padding(horizontal = 14.dp, vertical = 8.dp))
+                else Box(Modifier.size(40.dp).clip(CircleShape).basinca(0.9f, { Telefon.tekrardanVazgec(sonu.numara); kapat() },
+                    stringResource(R.string.kapat)),
                     contentAlignment = Alignment.Center) { Ikon(Simge.KAPAT, Renk.Soluk, 20.dp, kalinlik = 2.2f) }
             }
             if (sonu.numara.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {

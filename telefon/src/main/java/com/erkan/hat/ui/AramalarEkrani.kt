@@ -453,6 +453,7 @@ private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet:
             text = { Text(stringResource(R.string.ara), style = yazi(15.sp, 600)) },
             leadingIcon = { Ikon(Simge.TELEFON, Renk.Nane, 18.dp, dolu = true) },
             onClick = { kapat(); Telefon.ara(numara) })
+        if (numara != null) NumaraMenuOgeleri(numara, kapat)
         androidx.compose.material3.DropdownMenuItem(
             text = { Text(stringResource(R.string.kisiyi_ac), style = yazi(15.sp, 600)) },
             leadingIcon = { Ikon(Simge.KISI, Renk.Metin, 18.dp, kalinlik = 2.2f) },
@@ -473,4 +474,28 @@ private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet:
             leadingIcon = { Ikon(Simge.COP, Renk.KirmiziAcik, 18.dp, kalinlik = 2.2f) },
             onClick = { kapat(); sil() })
     }
+}
+
+/** Uzun basınca açılan menülerde ortak: WhatsApp'tan mesaj, numarayı kopyala, paylaş. */
+@Composable
+internal fun NumaraMenuOgeleri(numara: String, kapat: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val wa = remember { com.erkan.hat.Kisiler.whatsappVar(ctx) }
+    if (wa) androidx.compose.material3.DropdownMenuItem(
+        text = { Text(stringResource(R.string.whatsapp_mesaj), style = yazi(15.sp, 600)) },
+        leadingIcon = { Ikon(Simge.MESAJ, Color(0xFF25D366), 18.dp, kalinlik = 2.2f) },
+        onClick = { kapat(); com.erkan.hat.Kisiler.whatsappMesaj(ctx, numara) })
+    androidx.compose.material3.DropdownMenuItem(
+        text = { Text(stringResource(R.string.numarayi_kopyala), style = yazi(15.sp, 600)) },
+        leadingIcon = { Ikon(Simge.YAPISTIR, Renk.Metin, 18.dp, kalinlik = 2.2f) },
+        onClick = {
+            kapat()
+            ctx.getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("numara", numara))
+            android.widget.Toast.makeText(ctx, R.string.kopyalandi, android.widget.Toast.LENGTH_SHORT).show()
+        })
+    androidx.compose.material3.DropdownMenuItem(
+        text = { Text(stringResource(R.string.paylas), style = yazi(15.sp, 600)) },
+        leadingIcon = { Ikon(Simge.PAYLAS, Renk.Metin, 18.dp, kalinlik = 2.2f) },
+        onClick = { kapat(); com.erkan.hat.Kisiler.numaraPaylas(ctx, com.erkan.hat.Telefon.kisiAdi(numara), numara) })
 }

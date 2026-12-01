@@ -199,6 +199,11 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                     AyarBolumu.SES -> {
                         Kart(Modifier.yuksel(220)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Secim(stringResource(R.string.ozet_ayari), listOf(R.string.ozet_her_zaman, R.string.ozet_basarisiz, R.string.kapali),
+                                    Gorunum.ozetModu) { Gorunum.ozetModu = it }
+                                Secim(stringResource(R.string.oto_tekrar_ayari), listOf(R.string.kapali, R.string.bir_kez, R.string.iki_kez, R.string.uc_kez),
+                                    Gorunum.otoTekrar) { Gorunum.otoTekrar = it }
+                                Text(stringResource(R.string.oto_tekrar_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
                                 Secim(stringResource(R.string.secim_oto_hoparlor), listOf(R.string.acik, R.string.kapali),
                                     if (Gorunum.otoHoparlor) 0 else 1) {
                                     Gorunum.otoHoparlor = it == 0

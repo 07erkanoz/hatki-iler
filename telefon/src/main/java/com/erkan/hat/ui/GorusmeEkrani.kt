@@ -86,6 +86,9 @@ import com.erkan.hat.SesTuru
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.clipToBounds
@@ -128,6 +131,9 @@ internal fun GorusmeEkrani(
         }
     }
     var tuslar by rememberSaveable { mutableStateOf(false) }
+    // Görüşme sürerken not: açılınca yazma alanı çıkar, kaydedilen not kişinin notlarına eklenir.
+    var notAcik by rememberSaveable { mutableStateOf(false) }
+    BackHandler(notAcik) { notAcik = false }
     var basilan by rememberSaveable { mutableStateOf("") }
     var konferansSayfasi by remember { mutableStateOf(false) }
     LaunchedEffect(tusIstegi) {
@@ -322,7 +328,7 @@ internal fun GorusmeEkrani(
         val kontrolVeBitir: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp).widthIn(max = 360.dp)
+                    Modifier.padding(horizontal = 12.dp).widthIn(max = 400.dp)
                         .fillMaxWidth().clip(RoundedCornerShape(28.dp))
                         .background(Renk.Yuzey.copy(alpha = 0.7f)).border(1.dp, Renk.Cizgi, RoundedCornerShape(28.dp))
                         .padding(vertical = 12.dp, horizontal = 8.dp).yuksel(200),
@@ -333,13 +339,16 @@ internal fun GorusmeEkrani(
                         modifier = Modifier.weight(1f))
                     SesCikisiKontrolu(sesCikisi, sekil, sesCikisiSec, modifier = Modifier.weight(1f))
                     Kontrol(Simge.TUS_TAKIMI, stringResource(R.string.tuslar), tuslar, sekil,
-                        kalinlik = 3.2f, tikla = tusGonder?.let { { tuslar = !tuslar } }, modifier = Modifier.weight(1f))
+                        kalinlik = 3.2f, tikla = tusGonder?.let { { tuslar = !tuslar; if (tuslar) notAcik = false } }, modifier = Modifier.weight(1f))
                     Kontrol(Simge.BEKLET, stringResource(if (beklemede) R.string.devam else R.string.beklet), beklemede, sekil,
                         tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, modifier = Modifier.weight(1f))
                     if (birlestir != null && ek.birlesebilir) Kontrol(Simge.BIRLESTIR, stringResource(R.string.birlestir), false, sekil,
                         tikla = birlestir.takeIf { baglandi }, modifier = Modifier.weight(1f))
                     else Kontrol(Simge.ARTI, stringResource(R.string.ekle_kisa), false, sekil,
                         tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, modifier = Modifier.weight(1f))
+                    Kontrol(Simge.KALEM, stringResource(R.string.not_kisa), notAcik, sekil,
+                        tikla = numara.takeIf { it.isNotBlank() }?.let { { notAcik = !notAcik; if (notAcik) tuslar = false } },
+                        modifier = Modifier.weight(1f))
                 }
                 Row(
                     Modifier.padding(top = 14.dp, bottom = 22.dp).width(196.dp).height(58.dp)
@@ -479,13 +488,19 @@ internal fun GorusmeEkrani(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     digerAramaKarti()
-                    androidx.compose.animation.AnimatedContent(tuslar, Modifier.weight(1f).fillMaxWidth(), label = "sag",
+                    androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
                         transitionSpec = {
                             (fadeIn(tween(260, 60)) + androidx.compose.animation.scaleIn(tween(360), 0.94f)) togetherWith
                                 (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), 0.97f))
                         }) { t ->
-                        if (t) tusTakimiPaneli(Modifier.fillMaxSize())
-                        else GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize())
+                        when (t) {
+                            1 -> tusTakimiPaneli(Modifier.fillMaxSize())
+                            2 -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+                                GorusmeNotu(numara, { notAcik = false }, Modifier)
+                            }
+                            else -> GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize(),
+                                notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
+                        }
                     }
                     // 3×2 büyük düğme; sırayla aşağıdan gelir.
                     val ctx = LocalContext.current
@@ -553,6 +568,9 @@ internal fun GorusmeEkrani(
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
                     digerAramaKarti()
                     if (tuslar) tusTakimiPaneli(Modifier.weight(1f).fillMaxWidth())
+                    else if (notAcik) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        GorusmeNotu(numara, { notAcik = false }, Modifier.padding(horizontal = 16.dp).imePadding())
+                    }
                     else Spacer(Modifier.weight(1f))
                     kontrolVeBitir()
                 }
@@ -561,7 +579,14 @@ internal fun GorusmeEkrani(
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 ustBilgi()
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    if (!tuslar) {
+                    if (notAcik) {
+                        Text(if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
+                            style = yazi(15.sp, 600, Renk.Nane, 0.5.sp).copy(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(start = 24.dp, top = 6.dp))
+                        Spacer(Modifier.weight(1f))
+                        GorusmeNotu(numara, { notAcik = false }, Modifier.padding(horizontal = 16.dp).imePadding())
+                        Spacer(Modifier.height(12.dp))
+                    } else if (!tuslar) {
                         Spacer(Modifier.weight(0.8f))
                         dalgaVeSure()
                         Spacer(Modifier.weight(1f))
@@ -836,7 +861,7 @@ private fun Kontrol(
 
 /** Geniş görüşme ekranının sağ üstü: bu kişiyle son üç arama ve en son not. Hiçbiri yoksa sade bir ilk görüşme yazısı. */
 @Composable
-internal fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) {
+internal fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier, notEkle: (() -> Unit)? = null) {
     val gecmis by com.erkan.hat.Telefon.gecmis.collectAsState()
     val son = remember(gecmis, numara) {
         if (numara.isBlank()) emptyList() else gecmis.asSequence().filter { com.erkan.hat.ayniNumara(it.numara, numara) }.take(3).toList()
@@ -845,6 +870,14 @@ internal fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) 
     val not = remember(numara, notSurum) { com.erkan.hat.Notlar.oku(numara).firstOrNull() }
     val ilkAd = ad.trim().substringBefore(' ').ifBlank { ad }
     val tr = java.util.Locale.forLanguageTag("tr")
+    if (son.isEmpty() && not == null) {
+        Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.gorusme_ilk), style = yazi(14.sp, 500, Renk.Soluk), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().yuksel(120))
+            if (notEkle != null) NotEkleDugmesi(notEkle, Modifier.padding(top = 14.dp))
+        }
+        return
+    }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
         if (son.isNotEmpty()) {
@@ -867,9 +900,13 @@ internal fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) 
                 }
             }
         }
+        if (notEkle != null && not == null) NotEkleDugmesi(notEkle, Modifier.padding(top = 10.dp))
         if (not != null) {
-            Text(stringResource(R.string.not_baslik).uppercase(tr), style = BolumBasligi,
-                modifier = Modifier.padding(top = 8.dp, start = 2.dp).yuksel(180))
+            Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.not_baslik).uppercase(tr), style = BolumBasligi,
+                    modifier = Modifier.weight(1f).padding(start = 2.dp).yuksel(180))
+                if (notEkle != null) NotEkleDugmesi(notEkle)
+            }
             Text(not.metin, style = yazi(15.sp, 500, Renk.Metin), maxLines = 4, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().yuksel(220, 18.dp).clip(RoundedCornerShape(20.dp)).background(Renk.Kart)
                     .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 14.dp))
@@ -885,5 +922,52 @@ private fun gorusmeTarihi(zaman: Long): String {
         bugun -> stringResource(R.string.bugun) + " " + saat(zaman)
         bugun.minusDays(1) -> stringResource(R.string.dun) + " " + saat(zaman)
         else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
+    }
+}
+
+@Composable
+private fun NotEkleDugmesi(tikla: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Nane.copy(alpha = 0.16f))
+        .basinca(0.95f, tikla, stringResource(R.string.not_ekle)).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Ikon(Simge.KALEM, Renk.Nane, 15.dp, kalinlik = 2.4f)
+        Text(stringResource(R.string.not_ekle), style = yazi(13.sp, 800, Renk.Nane))
+    }
+}
+
+/** Görüşme sürerken not yazma alanı: açılınca klavye gelir; Kaydet notu kişinin notlarına ekler. */
+@Composable
+private fun GorusmeNotu(numara: String, kapat: () -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    var metin by rememberSaveable { mutableStateOf("") }
+    val odak = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { delay(120); runCatching { odak.requestFocus() } }
+    val sekil = RoundedCornerShape(24.dp)
+    Column(modifier.widthIn(max = 520.dp).fillMaxWidth().clip(sekil).background(Renk.KartOpak).border(1.dp, Renk.Cizgi, sekil)
+        .padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.gorusme_notu), style = yazi(13.sp, 800, Renk.Soluk, 1.sp))
+        androidx.compose.foundation.text.BasicTextField(metin, { metin = it },
+            textStyle = yazi(16.sp, 500, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
+                .padding(14.dp).focusRequester(odak),
+            decorationBox = { alan ->
+                if (metin.isEmpty()) Text(stringResource(R.string.not_ipucu), style = yazi(16.sp, 500, Renk.Soluk))
+                alan()
+            })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            Text(stringResource(R.string.vazgec), style = yazi(14.sp, 700, Renk.Metin),
+                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Renk.Yuzey2)
+                    .basinca(0.95f, kapat).padding(horizontal = 18.dp, vertical = 10.dp))
+            Text(stringResource(R.string.kaydet), style = yazi(14.sp, 800, if (metin.isBlank()) Renk.Soluk else Renk.NaneKoyu),
+                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (metin.isBlank()) Renk.Yuzey2 else Renk.Nane)
+                    .basinca(0.95f, {
+                        if (metin.isNotBlank()) {
+                            com.erkan.hat.Notlar.ekle(numara, metin)
+                            Toast.makeText(ctx, R.string.not_kaydedildi, Toast.LENGTH_SHORT).show()
+                            metin = ""
+                            kapat()
+                        }
+                    }).padding(horizontal = 18.dp, vertical = 10.dp))
+        }
     }
 }

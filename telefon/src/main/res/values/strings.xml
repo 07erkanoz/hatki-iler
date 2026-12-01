@@ -447,4 +447,18 @@
     <string name="hata_kaydi">Hata kaydı</string>
     <string name="temizle">Temizle</string>
     <string name="kayit_kopyalandi">Kayıt kopyalandı</string>
+    <string name="paylas">Paylaş</string>
+    <string name="whatsapp_mesaj">WhatsApp\'tan mesaj</string>
+    <string name="numarayi_kopyala">Numarayı kopyala</string>
+    <string name="not_kisa">Not</string>
+    <string name="gorusme_notu">GÖRÜŞME NOTU</string>
+    <string name="tekrar_aranacak">Tekrar aranacak · %1$d/%2$d</string>
+    <string name="ozet_ayari">Görüşme sonu özeti</string>
+    <string name="ozet_her_zaman">Her zaman</string>
+    <string name="ozet_basarisiz">Başarısızda</string>
+    <string name="oto_tekrar_ayari">Bağlanmayan aramayı otomatik tekrar ara</string>
+    <string name="bir_kez">1 kez</string>
+    <string name="iki_kez">2 kez</string>
+    <string name="uc_kez">3 kez</string>
+    <string name="oto_tekrar_aciklama">Aradığın numara meşgulse ya da açmazsa özet kartında 5 sn geri sayım olur, sonra yeniden aranır. Vazgeç ya da karta dokunmak tekrar aramayı durdurur.</string>
 </resources>

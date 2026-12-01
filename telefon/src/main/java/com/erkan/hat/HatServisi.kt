@@ -192,6 +192,8 @@ class HatServisi : InCallService() {
         }.bilgi
 
     private fun bildir() {
+        // Yüzer kart bildirim (kişi fotoğrafı, CallStyle) hazırlanmadan önce açılır; yoksa kart geç geliyordu.
+        runCatching { yuzerCagri?.guncelle() }
         val calan = Telefon.arama.value.takeIf { it.hal == AramaHali.CALIYOR }
         val gorusme = Telefon.gorusme.value
         val calanAnahtari = kisiAnahtari(calan)
