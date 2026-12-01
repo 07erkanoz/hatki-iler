@@ -64,7 +64,8 @@ internal fun GelenTemaZemini(
         rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
             infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "evre")
     } else null
-    val zemin = lerp(Renk.Zemin, Color.Black, 0.35f)
+    // Saydam arka planda temanın zemini saydam: ışık, halka ve hareketler duvar kâğıdı / Mica üstünde oynar.
+    val zemin = if (Gorunum.saydam) Color.Transparent else lerp(Renk.Zemin, Color.Black, 0.35f)
     val temaRengi = when (tema) {
         GelenArka.YORUNGE -> Color(0xFF849BCF)
         GelenArka.ISIK -> Color(0xFF548F88)
@@ -83,7 +84,7 @@ internal fun GelenTemaZemini(
     Box(modifier.background(zemin).drawWithCache {
         val merkez = Offset(size.width * 0.5f, size.height * 0.40f)
         val yaricap = (size.minDimension * 0.82f).coerceAtLeast(1f)
-        val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, Color(0xFF080E1B)))
+        val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, if (Gorunum.saydam) Color.Black.copy(alpha = 0.35f) else Color(0xFF080E1B)))
         val isik = Brush.radialGradient(listOf(temaRengi.copy(alpha = 0.24f), Color.Transparent), merkez, yaricap)
         val ikinciIsik = Brush.radialGradient(listOf(Color(0xFF7993BF).copy(alpha = 0.17f), Color.Transparent), merkez, yaricap)
         val cizgi = Stroke(1.dp.toPx(), cap = StrokeCap.Round)

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -279,10 +280,13 @@ private fun Uygulama() {
         }
     }
 
+    // Ayarlar sayfaların üstünde açılır; saydam arka planda (duvar kâğıdı / Mica) altındaki liste görünmesin diye
+    // sayfalar Ayarlar açıkken gizlenir.
+    val sayfaGorunurluk by androidx.compose.animation.core.animateFloatAsState(if (ayarlar) 0f else 1f, tween(200), label = "sayfa")
     val icerik: @Composable BoxScope.() -> Unit = {
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-          HorizontalPager(sayfa, Modifier.fillMaxSize().then(
+          HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk }.then(
               if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
           ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
             when (Sayfalar[i]) {
@@ -409,7 +413,7 @@ private fun Uygulama() {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(0.48f).fillMaxHeight()) {
                         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                            HorizontalPager(sayfa, Modifier.fillMaxSize().then(
+                            HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk }.then(
                                 if (sayfa.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
                             ), beyondViewportPageCount = 1, key = { Sayfalar[it] }) { i ->
                                 when (Sayfalar[i]) {
