@@ -75,7 +75,8 @@ fun Activity.pencereArkaPlaniniUygula() {
  * için Bulanık seçeneğinde de kart Mica görünümündedir.
  */
 fun yuzerKartZemini(opak: Color): Brush {
-    if (Gorunum.arkaPlan == ArkaPlan.DUZ) return Brush.linearGradient(listOf(opak.copy(alpha = 1f), opak.copy(alpha = 1f)))
+    // Düz: kartın eski (sevilen) görünümü, rengi aynen.
+    if (Gorunum.arkaPlan == ArkaPlan.DUZ) return Brush.linearGradient(listOf(opak, opak))
     // Duvar kâğıdı renkleri belirgin; koyuluk ayarı arttıkça kartın kendi zeminine yaklaşır.
     val r = Gorunum.duvarRenkleri.ifEmpty { listOf(Renk.Nane, Renk.Bebek) }
     val k = (0.18f + Gorunum.koyuluk / 140f).coerceIn(0.2f, 0.85f)

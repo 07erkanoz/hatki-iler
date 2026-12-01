@@ -46,6 +46,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 37 | Görüşme sonu özeti ayarı: her zaman / yalnız başarısızda / kapalı | Yapıldı, denenmedi (Ayarlar > Görüşme ve Ses) |
 | 38 | Bağlanmayan giden aramayı otomatik tekrar ara (1-3 kez) | Yapıldı, denenmedi (özet kartında 5 sn geri sayım, Vazgeç) |
 | 39 | Hatırlat güvenilir çalışsın | Yapıldı, denenmedi (telefon uykudayken de 10 dk sonra; her numaranın ayrı hatırlatması; hata kaydına yazılır) |
+| 40 | Gelen aramada iki ayrı yüzer pencere (Hat kartı + Android bildirimi), kart geç açılıyor, dokununca kayboluyor | Yapıldı, denenmedi (yalnız Hat kartı; yedek kartı kapatmaz; giriş 220 ms) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

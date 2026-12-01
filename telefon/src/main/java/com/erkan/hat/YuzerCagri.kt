@@ -211,19 +211,13 @@ internal class YuzerCagri(
             duzen = params
             etkinMod = mod
             HataKaydi.olay("yüzer pencere eklendi: $mod")
-            // Kart gerçekten ekranda mı: görünmezse (boyutsuz, gizli) arama kaçmasın diye bildirime dönülür.
-            if (mod == Mod.GELEN) gelenKartiCizildi = false
+            // Tek pencere: kart açıldıktan sonra sistemin üstten düşen bildirimi hiç gösterilmez (iki ayrı yüzer pencere
+            // çıkıyordu). Yalnız durum hata kaydına yazılır; sisteme dönüş sadece pencere hiç eklenemezse (aşağıda).
             if (mod == Mod.GELEN) view.postDelayed({
-                if (pencere !== view || etkinMod != Mod.GELEN) return@postDelayed
-                val gorunur = view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && gelenKartiCizildi
+                if (pencere !== view) return@postDelayed
                 HataKaydi.olay("yüzer gelen kartı ${view.width}x${view.height} gösterilen=${view.isShown} " +
-                    "bağlı=${view.isAttachedToWindow} çizildi=$gelenKartiCizildi")
-                if (!gorunur) {
-                    gizlenenGelenKimlik = Telefon.arama.value.kimlik
-                    kapat()
-                    gelenGorunmedi()
-                }
-            }, 1500)
+                    "bağlı=${view.isAttachedToWindow} girişBitti=$gelenKartiCizildi")
+            }, 2000)
         }.onFailure {
             yeniSahip.bitir()
             HataKaydi.olay("yüzer pencere açılamadı: ${it.javaClass.simpleName}: ${it.message}")
@@ -312,7 +306,8 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     // Giriş: yukarıdan yaylanarak iner.
     val giris = remember(kimlik) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(kimlik) {
-        giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f))
+        // Hızlı giriş: ilk karede görünür, 220 ms'de yerine oturur (yaylı giriş kartı geç açılmış gibi gösteriyordu).
+        giris.animateTo(1f, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         // Giriş bitti: kart gerçekten çizildi (pencere denetimi bunu bekler).
         YuzerCagri.gelenKartiCizildi = true
     }
@@ -328,8 +323,8 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
 
     Box(
         Modifier.padding(horizontal = 10.dp, vertical = 6.dp).graphicsLayer {
-            translationY = (1f - giris.value) * -140.dp.toPx() + surukleme.value
-            alpha = giris.value.coerceIn(0f, 1f)
+            translationY = (1f - giris.value) * -36.dp.toPx() + surukleme.value
+            alpha = (0.35f + 0.65f * giris.value).coerceIn(0f, 1f)
         }.pointerInput(kimlik) {
             val esik = 48.dp.toPx()
             detectVerticalDragGestures(
