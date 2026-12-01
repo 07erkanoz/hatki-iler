@@ -239,9 +239,9 @@
     <string name="onizle">Preview</string>
     <string name="ornek_kisi">Sample Contact</string>
     <string name="mesajlari_ac">Open messages</string>
-    <string name="secim_gosterim">Display</string>
+    <string name="secim_gosterim">While using apps</string>
     <string name="gosterim_tam">Full screen</string>
-    <string name="gosterim_bildirim">Floating notification</string>
+    <string name="gosterim_bildirim">Pop-up</string>
     <string name="vurgu_rengi">Accent colour</string>
     <string name="vurgu_tema">Theme colour</string>
     <string name="vurgu_aciklama">Buttons, selected items and the call screen ring use this colour. T is the theme\'s own colour.</string>

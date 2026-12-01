@@ -174,8 +174,8 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                     AyarBolumu.GELEN -> {
                         Kart(Modifier.yuksel(180)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Secim(stringResource(R.string.secim_gosterim), listOf(R.string.gosterim_tam, R.string.gosterim_bildirim),
-                                    if (Gorunum.tamEkran) 0 else 1) { Gorunum.tamEkran = it == 0 }
+                                Secim(stringResource(R.string.secim_gosterim), listOf(R.string.gosterim_bildirim, R.string.gosterim_tam),
+                                    if (Gorunum.tamEkran) 1 else 0) { Gorunum.tamEkran = it == 1 }
                                 Secim(stringResource(R.string.gelen_hareket), listOf(R.string.acik, R.string.kapali),
                                     if (Gorunum.gelenHareket) 0 else 1) { Gorunum.gelenHareket = it == 0 }
                                 Secim(stringResource(R.string.secim_akan_yazi), listOf(R.string.acik, R.string.kapali),
