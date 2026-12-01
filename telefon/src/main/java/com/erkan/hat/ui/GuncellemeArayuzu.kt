@@ -151,7 +151,8 @@ fun GuncellemeSayfasi() {
                         Box(Modifier.fillMaxWidth(oran).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Renk.Nane))
                     }
                 }
-                is Guncelleme.Durum.Hata -> Text(stringResource(R.string.guncelleme_hata_aciklama), style = yazi(13.sp, 600, Renk.KirmiziAcik),
+                is Guncelleme.Durum.Hata -> Text(stringResource(R.string.guncelleme_hata_aciklama) + "\n" +
+                    (durum as Guncelleme.Durum.Hata).neden, style = yazi(13.sp, 600, Renk.KirmiziAcik),
                     modifier = Modifier.padding(top = 14.dp))
                 else -> Unit
             }
