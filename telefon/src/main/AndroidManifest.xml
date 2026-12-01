@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Uygulama içi güncelleme: GitHub'daki son sürümü denetleyip indirmek ve kurmak için. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11+: kurulu olup olmadıklarını görebilmek için (WhatsApp satırı, Google Kişiler'de düzenleme/ekleme). -->
     <queries>
@@ -90,6 +93,9 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".GuncellemeAlici"
+            android:exported="false" />
         <receiver
             android:name=".BildirimAlici"
             android:exported="false" />

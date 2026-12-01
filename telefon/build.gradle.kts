@@ -12,8 +12,11 @@ android {
         applicationId = "com.erkan.hat.telefon"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
+        // GitHub derlemesinde sürüm kodu her derlemede artar (uygulama içi güncelleme ve Android eski/yeni ayrımı için);
+        // yerelde 6 kalır. Derlemenin kimliği (commit kısa SHA) güncelleme denetiminde karşılaştırılır.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100) ?: 6
         versionName = "0.3.2"
+        buildConfigField("String", "DERLEME", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "yerel"}\"")
     }
 
     buildTypes {

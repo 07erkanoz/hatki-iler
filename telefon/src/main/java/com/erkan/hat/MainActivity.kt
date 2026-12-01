@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Guncelleme.gerekirseDenetle()
         Telefon.anaEkranGorunurlugu(true)
     }
 
@@ -514,6 +515,7 @@ private fun Uygulama() {
             } else {
                 Box(Modifier.fillMaxSize(), content = icerik)
             }
+            com.erkan.hat.ui.GuncellemeSayfasi()
             // Giden arama tercihi "her seferinde sor" ise: hangi hatla?
             val hatSorusu by Telefon.hatSorusu.collectAsStateWithLifecycle()
             val hatlar by Hatlar.liste.collectAsStateWithLifecycle()

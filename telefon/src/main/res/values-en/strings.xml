@@ -459,4 +459,23 @@
     <string name="iki_kez">Twice</string>
     <string name="uc_kez">3 times</string>
     <string name="oto_tekrar_aciklama">If the number is busy or doesn\'t answer, the summary card counts down 5 s and calls again. Cancel, or touching the card, stops redialling.</string>
+    <string name="guncelleme_hazir">New version ready</string>
+    <string name="guncelleme_indiriliyor">Downloading update</string>
+    <string name="guncelleme_kuruluyor">Installing update</string>
+    <string name="guncelleme_hata">Update didn\'t finish</string>
+    <string name="guncelleme_hata_aciklama">Download or install stopped. Check your connection and try again.</string>
+    <string name="guncelleme_baslik">Hat update</string>
+    <string name="guncelleme_denetleniyor">Checking…</string>
+    <string name="guncelleme_guncel">Hat is up to date</string>
+    <string name="guncelleme_denetlenmedi">Not checked yet</string>
+    <string name="guncelleme_indiriliyor_oran">Downloading · %1$d%%</string>
+    <string name="guncelleme_indiriliyor_kisa">Downloading</string>
+    <string name="guncelleme_kuruluyor_kisa">Installing</string>
+    <string name="guncelleme_denetle">Check</string>
+    <string name="guncelleme_otomatik">Check for updates automatically</string>
+    <string name="guncelle">Update</string>
+    <string name="yenilikler">What\'s new</string>
+    <string name="arka_planda">In background</string>
+    <string name="sonra">Later</string>
+    <string name="tekrar_dene">Try again</string>
 </resources>
