@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -55,7 +56,8 @@ fun BuyukBaslik(
     sag: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().statusBarsPadding().height(buyukBaslikBoyu())
+        // En az bu kadar yüksek; içerik (hat satırı + başlık + özet) sığmazsa kutu uzar, yazı kesilmez.
+        modifier.fillMaxWidth().statusBarsPadding().heightIn(min = buyukBaslikBoyu())
             .graphicsLayer { val s = solma(); alpha = 1f - s; translationY = s * 40f }
             .padding(start = 24.dp, end = 18.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.Bottom,
