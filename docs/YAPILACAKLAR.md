@@ -1,0 +1,47 @@
+# Hat · konuşulanlar ve durumları
+
+Kural: "Yapıldı" yalnız kodda karşılığı varsa yazılır. Telefonda denenmeyen madde ayrıca "denenmedi" diye işaretlenir.
+Bu liste kapanmadan yeni özelliğe geçilmez.
+
+## Açık işler (sırayla)
+
+| # | Madde | Durum |
+|---|-------|-------|
+| 1 | "Üstte gösterme" izni istenmiyor; yüzer gelen arama kartı bu izin olmadan hiç çıkmıyor. İzinler'e satır + eksik izin uyarısı | Yapıldı, denenmedi |
+| 2 | Arama afişi kişi detayında çok yer kaplıyor → tek satır, dokununca alttan düzenleme sayfası (mockup 14) | Yapıldı, denenmedi |
+| 3 | Tuş takımında görünür "Yapıştır" düğmesi (şimdi yalnız uzun basınca menü) | Yapıldı, denenmedi |
+| 4 | Fold açılıp kapanınca tuş takımına yazılan numara kayboluyor olabilir (iki ayrı yerde çiziliyor) | Yapıldı, denenmedi |
+| 5 | Son aramalar widget'ında satır sayısı seçeneği | Yapıldı, denenmedi |
+| 6 | Fold iç ekranda tam ekran gelen arama: solda büyük fotoğraf/tema animasyonu, sağda cevap alanı ve kısayollar | Yapıldı, denenmedi |
+| 7 | Yarı katlı (masa) duruşta ana uygulama: tuş takımı alt yarıda, numara ve öneriler üstte | Yapıldı, denenmedi |
+| 8 | One UI dili: üst üçte birde büyük başlık, kaydırınca küçülür; gruplu yuvarlak kart satırlar; kişi sayfasında ortalı avatar ve yuvarlak eylemler | Yapıldı, denenmedi |
+| 9 | Widget ayarları (saydamlık vb.) kaydedilince uygulanmıyor | Yapıldı, denenmedi |
+| 10 | Widget'a kişi ekleme ve sıralama zor | Yapıldı, denenmedi (seçilenler sırasıyla, ↑ ↓ ×, aramalı ekleme) |
+| 11 | Favoriler widget'ı büyük, avatarlar küçük | Yapıldı, denenmedi (avatarlar widget'ı doldurur, en çok 12 kişi) |
+| 12 | Rehber'de kaydırınca ince başlık çubuğu (harf başlıkları altına yapışır) | Yapıldı, denenmedi |
+| 13 | Kişi sayfası mockup 17'ye eşit: ortada yuvarlak fotoğraf, numara kartı, yuvarlak eylemler | Yapıldı, denenmedi |
+| 14 | Kişi sayfasında Görüntülü düğmesi (hat operatör görüntülü aramasını destekliyorsa görünür) | Yapıldı, denenmedi |
+| 15 | İç ekran gelen aramada "Mesajla yanıtla" düğme adı (mockup 15) | Yapıldı, denenmedi |
+
+## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
+
+- Cevapsız bildirimi yeni görünüm, Aramalar açılınca temizlenir
+- Mesajlar sekmesi yerine Rehber (SMS okuma bilgisi varsayılan SMS uygulaması olmadan verilemez)
+- Görüşme ekranı: Bitir hep görünür, dalga, Sessiz/Ses/Tuşlar/Beklet/Ekle/Birleştir
+- Geri tuşu görüşmeyi kapatmaz; alttaki görüşme kartıyla geri dönülür
+- Manrope yazı tipi, Ada alt çubuk
+- Arama kutusu otomatik klavye açmaz, × ile temizlenir
+- Favoriler: düzenleme için uzun basılı tutma; kişi fotoğrafı kaydırınca üste binmez; sık arananlar 90 gün / 20 kayıt
+- Başka uygulamalar numara gönderebilir (DIAL / tel: / CALL)
+- Arama kaydı silme (kişi sayfasında kaydır + Sil, listede uzun bas menüsü, geri al)
+- Engellenen aramalar "Engelli aradı" olarak listede
+- Birleşik arama listesi, SIM filtresi
+- Fold iç ekran iki bölmeli liste/detay; kapak ekranı düzeni düzeltildi
+- Altı görsel özellik: Hat teması, arama afişi, görüşme özeti + notlar, 30 günlük grafik, duvar kâğıdı rengi, özelleştirilebilir widget'lar
+- Yüzer gelen arama kartı; "Uygulama kullanırken: Yüzen pencere / Tam ekran" ayarı (denenmedi)
+- Çift SIM / eSIM: hat seçimi, tuş takımında iki arama düğmesi, Ayarlar > Hatlar, operatör adı (denenmedi)
+- Fold iç ekran hareketli geniş görüşme ekranı (denenmedi)
+
+## Önerilip seçilmeyenler (yapılmayacak)
+
+Kenar paneli, ters çevirince sessize alma, Modlar ve Rutinler, spam filtresi.

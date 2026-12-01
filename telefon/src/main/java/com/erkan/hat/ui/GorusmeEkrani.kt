@@ -834,7 +834,7 @@ private fun Kontrol(
 
 /** Geniş görüşme ekranının sağ üstü: bu kişiyle son üç arama ve en son not. Hiçbiri yoksa sade bir ilk görüşme yazısı. */
 @Composable
-private fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) {
+internal fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) {
     val gecmis by com.erkan.hat.Telefon.gecmis.collectAsState()
     val son = remember(gecmis, numara) {
         if (numara.isBlank()) emptyList() else gecmis.asSequence().filter { com.erkan.hat.ayniNumara(it.numara, numara) }.take(3).toList()
@@ -844,13 +844,7 @@ private fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) {
     val ilkAd = ad.trim().substringBefore(' ').ifBlank { ad }
     val tr = java.util.Locale.forLanguageTag("tr")
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (son.isEmpty() && not == null) {
-            Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.gorusme_ilk), style = yazi(14.sp, 500, Renk.Soluk), textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().yuksel(120))
-            Spacer(Modifier.weight(1f))
-            return@Column
-        }
+
         if (son.isNotEmpty()) {
             Text(stringResource(R.string.gorusme_son_aramalar, ilkAd).uppercase(tr), style = BolumBasligi,
                 modifier = Modifier.padding(top = 6.dp, start = 2.dp).yuksel(100))

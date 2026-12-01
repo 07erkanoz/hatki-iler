@@ -369,7 +369,14 @@ object Telefon {
      * Arar. [hat] verilirse o hattan; verilmezse kişiye özel ya da genel hat tercihi uygulanır. Tercih "her seferinde
      * sor" ise [hatSorusu] dolar ve arama, kullanıcı hattı seçince ([hatlaAra]) başlar.
      */
-    fun ara(numara: String, hat: SimHat? = null) {
+    /** Hatlardan biri operatör görüntülü aramasını (VoLTE/ViLTE) destekliyor mu. */
+    fun goruntuluDestekli(): Boolean = runCatching {
+        val t = ctx?.getSystemService(TelecomManager::class.java) ?: return false
+        @Suppress("MissingPermission")
+        t.callCapablePhoneAccounts.any { t.getPhoneAccount(it)?.hasCapabilities(android.telecom.PhoneAccount.CAPABILITY_VIDEO_CALLING) == true }
+    }.getOrDefault(false)
+
+    fun ara(numara: String, hat: SimHat? = null, goruntulu: Boolean = false) {
         val c = ctx ?: return
         val n = arananNumarayiHazirla(numara)
         if (n.isEmpty()) return
@@ -378,6 +385,7 @@ object Telefon {
         sonAranan = n
         val ekler = Bundle().apply {
             karar.hat?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it.tutamac) }
+            if (goruntulu) putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
         }
         runCatching {
             c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), ekler)

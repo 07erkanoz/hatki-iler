@@ -1,5 +1,9 @@
 package com.erkan.hat.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -89,28 +93,34 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
     val liste = rememberLazyListState()
     val kapsam = rememberCoroutineScope()
 
+    val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
+    val aktifHarf by remember(baslar) { androidx.compose.runtime.derivedStateOf {
+        baslar.lastOrNull { it.second <= liste.firstVisibleItemIndex }?.first
+    } }
+    val cubukBoyu = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 55.dp
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
             if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
         ), contentPadding = PaddingValues(bottom = AltBosluk + 70.dp)) {
             item {
-                Column(Modifier.statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 22.dp)) {
-                    Row(Modifier.padding(top = 30.dp, start = 6.dp), verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.rehber), style = yazi(34.sp, 800, Renk.Metin, (-1).sp), modifier = Modifier.yuksel())
-                        Text(stringResource(R.string.kisi_sayisi, siralı.size), style = yazi(14.sp, 600, Renk.Soluk),
-                            modifier = Modifier.padding(bottom = 7.dp).yuksel(40))
+                Column {
+                    BuyukBaslik(stringResource(R.string.rehber), solma = baslikSolma, ozet = {
+                        Text(stringResource(R.string.kisi_sayisi, siralı.size), style = yazi(14.sp, 600, Renk.Soluk))
+                    })
+                    Column(Modifier.padding(start = 16.dp, end = 22.dp)) {
+                        AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 4.dp, start = 6.dp, end = 0.dp).yuksel(60))
+                        if (rehber.isEmpty()) Text(stringResource(R.string.rehber_bos), style = yazi(14.sp, 500, Renk.Soluk),
+                            modifier = Modifier.padding(top = 30.dp, start = 6.dp))
                     }
-                    AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 18.dp, start = 6.dp, end = 0.dp).yuksel(60))
-                    if (rehber.isEmpty()) Text(stringResource(R.string.rehber_bos), style = yazi(14.sp, 500, Renk.Soluk),
-                        modifier = Modifier.padding(top = 30.dp, start = 6.dp))
                 }
             }
             gruplar.forEach { (harf, kisiler) ->
                 stickyHeader(key = "h$harf") {
+                    // Üste yapışan harf, küçük başlık çubuğunun altında kalmasın diye çubuk kadar aşağıdan başlar.
+                    val yapisik = kucukBaslik && harf == aktifHarf
                     Text(harf, style = yazi(13.sp, 800, Renk.Nane, 1.sp),
                         modifier = Modifier.fillMaxWidth().background(Renk.Zemin.copy(alpha = 0.94f))
-                            .padding(start = 26.dp, top = 14.dp, bottom = 6.dp))
+                            .padding(start = 26.dp, top = if (yapisik) cubukBoyu + 10.dp else 14.dp, bottom = 6.dp))
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
                     RehberSatiri(k, gorunum, { kisiAc(k.numara) }, { ara(k.numara) })
@@ -119,6 +129,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
         }
 
         // Sağdaki harf dizini: dokununca ya da sürükleyince o harfe atlar.
+        KucukBaslik(kucukBaslik, stringResource(R.string.rehber), Modifier.align(Alignment.TopCenter))
         if (sorgu.isBlank() && baslar.size > 4) {
             val dokunma = LocalHapticFeedback.current
             var yukseklik by remember { mutableStateOf(1) }

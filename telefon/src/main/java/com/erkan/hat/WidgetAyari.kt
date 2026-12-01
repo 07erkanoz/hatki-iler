@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -68,6 +69,8 @@ data class WidgetAyari(
     val kaynak: WKaynak = WKaynak.FAVORI, val gorunum: WGorunum = WGorunum.KARO, val arka: WArka = WArka.KOYU,
     val opaklik: Int = 88, val adlar: Boolean = true, val hemenAra: Boolean = true, val cevapsizNokta: Boolean = false,
     val secilenler: List<String> = emptyList(), val sadeceCevapsiz: Boolean = false,
+    /** Son aramalar widget'ında satır sayısı; 0 = widget boyuna göre. */
+    val satirSayisi: Int = 0,
 ) {
     /** Arka plan rengi ve üstündeki yazı rengi. */
     fun zemin(): Color = when (arka) {
@@ -87,11 +90,13 @@ data class WidgetAyari(
             return WidgetAyari(e(WKaynak.entries, 0, WKaynak.FAVORI), e(WGorunum.entries, 1, WGorunum.KARO),
                 e(WArka.entries, 2, WArka.KOYU), p.getOrNull(3)?.toIntOrNull() ?: 88, p.getOrNull(4) != "0",
                 p.getOrNull(5) != "0", p.getOrNull(6) == "1", p.getOrNull(7).orEmpty().split(',').filter { it.isNotBlank() },
-                p.getOrNull(8) == "1")
+                p.getOrNull(8) == "1", p.getOrNull(9)?.toIntOrNull()?.takeIf { it in SatirSecenekleri } ?: 0)
         }
         fun yaz(c: Context, kimlik: Int, a: WidgetAyari) = sp(c).edit().putString("w$kimlik", listOf(a.kaynak.ordinal,
             a.gorunum.ordinal, a.arka.ordinal, a.opaklik, if (a.adlar) 1 else 0, if (a.hemenAra) 1 else 0,
-            if (a.cevapsizNokta) 1 else 0, a.secilenler.joinToString(","), if (a.sadeceCevapsiz) 1 else 0).joinToString("|")).apply()
+            if (a.cevapsizNokta) 1 else 0, a.secilenler.joinToString(","), if (a.sadeceCevapsiz) 1 else 0, a.satirSayisi).joinToString("|")).apply()
+        /** Son aramalar widget'ı satır sayısı seçenekleri; 0 otomatik. */
+        val SatirSecenekleri = listOf(0, 3, 4, 5, 6, 8)
     }
 }
 
@@ -115,6 +120,7 @@ class WidgetAyarActivity : ComponentActivity() {
                     runCatching {
                         val gm = GlanceAppWidgetManager(this@WidgetAyarActivity)
                         val gid = gm.getGlanceIdBy(kimlik)
+                        WidgetSurum.art()
                         if (sonAramalar) SonAramalarWidget().update(this@WidgetAyarActivity, gid)
                         else FavorilerWidget().update(this@WidgetAyarActivity, gid)
                     }
@@ -129,6 +135,7 @@ class WidgetAyarActivity : ComponentActivity() {
 @Composable
 private fun WidgetDuzenleyici(ilk: WidgetAyari, sonAramalar: Boolean, kaydet: (WidgetAyari) -> Unit) {
     var a by remember { mutableStateOf(ilk) }
+    var arama by remember { mutableStateOf("") }
     val rehber by Telefon.rehber.collectAsState()
     Column(Modifier.fillMaxSize().background(Renk.Zemin).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(start = 22.dp, end = 16.dp, top = 14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -150,6 +157,19 @@ private fun WidgetDuzenleyici(ilk: WidgetAyari, sonAramalar: Boolean, kaydet: (W
                     Baslik(R.string.w_gorunum)
                     Ciplar(WGorunum.entries.map { it.ad }, a.gorunum.ordinal) { a = a.copy(gorunum = WGorunum.entries[it]) }
                 }
+                if (sonAramalar) {
+                    Baslik(R.string.w_satir_sayisi)
+                    val secenekler = WidgetAyari.SatirSecenekleri
+                    Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        secenekler.forEach { n ->
+                            val secili = a.satirSayisi == n
+                            val ad = if (n == 0) stringResource(R.string.w_otomatik) else "$n"
+                            Text(ad, style = yazi(12.5.sp, 650, if (secili) Renk.Siyah10 else Renk.Metin), maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (secili) Renk.Metin else Renk.Yuzey2)
+                                    .basinca(0.95f, { a = a.copy(satirSayisi = n) }).padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                }
                 Baslik(R.string.w_arka_plan)
                 Ciplar(WArka.entries.map { it.ad }, a.arka.ordinal) { a = a.copy(arka = WArka.entries[it]) }
                 if (a.arka != WArka.SAYDAM) Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -168,21 +188,54 @@ private fun WidgetDuzenleyici(ilk: WidgetAyari, sonAramalar: Boolean, kaydet: (W
                         Anahtar(R.string.w_cevapsiz_nokta, a.cevapsizNokta) { a = a.copy(cevapsizNokta = it) }
                     }
                 }
-                if (!sonAramalar && a.kaynak == WKaynak.SECILEN) Baslik(R.string.w_kisileri_sec)
             }
             if (!sonAramalar && a.kaynak == WKaynak.SECILEN) {
+                // Seçilenler sırasıyla üstte: yukarı/aşağı ile sıralanır, × ile çıkarılır. Widget bu sırayla gösterir.
+                item {
+                    Baslik(R.string.w_secilenler)
+                    if (a.secilenler.isEmpty()) Text(stringResource(R.string.w_secilen_bos), style = yazi(13.sp, 500, Renk.Soluk),
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp))
+                }
+                itemsIndexed(a.secilenler, key = { _, n -> "s-$n" }) { i, n ->
+                    val ad = Telefon.kisiAdi(n) ?: com.erkan.hat.ui.numaraBicimi(n)
+                    Row(Modifier.animateItem().padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Renk.Kart).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${i + 1}", style = yazi(13.sp, 800, Renk.Nane), modifier = Modifier.width(18.dp))
+                        Avatar(ad, 38.dp, numara = n)
+                        Text(ad, style = yazi(15.sp, 650, Renk.Metin), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        SiraDugmesi("↑", i > 0) { a = a.copy(secilenler = a.secilenler.toMutableList().apply { add(i - 1, removeAt(i)) }) }
+                        SiraDugmesi("↓", i < a.secilenler.size - 1) { a = a.copy(secilenler = a.secilenler.toMutableList().apply { add(i + 1, removeAt(i)) }) }
+                        SiraDugmesi("×", true) { a = a.copy(secilenler = a.secilenler.filterIndexed { j, _ -> j != i }) }
+                    }
+                }
+                item {
+                    Baslik(R.string.w_kisi_ekle)
+                    androidx.compose.material3.OutlinedTextField(arama, { arama = it }, singleLine = true,
+                        placeholder = { Text(stringResource(R.string.ara_ipucu), style = yazi(14.sp, 500, Renk.Soluk)) },
+                        shape = RoundedCornerShape(18.dp), textStyle = yazi(15.sp, 600, Renk.Metin),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Renk.Nane, unfocusedBorderColor = Renk.Cizgi, cursorColor = Renk.Nane,
+                            focusedContainerColor = Renk.Kart, unfocusedContainerColor = Renk.Kart),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth())
+                }
+                val tr = java.util.Locale.forLanguageTag("tr")
+                val q = arama.trim().lowercase(tr)
                 val kisiler = rehber.distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }
-                    .sortedBy { it.ad.lowercase(java.util.Locale.forLanguageTag("tr")) }
+                    .filter { k -> a.secilenler.none { ayniNumara(it, k.numara) } }
+                    .filter { q.isEmpty() || it.ad.lowercase(tr).contains(q) || it.numara.filter(Char::isDigit).contains(q.filter(Char::isDigit).ifEmpty { "\u0000" }) }
+                    .sortedBy { it.ad.lowercase(tr) }
                 items(kisiler, key = { "${it.kisiId}-${it.numara}" }) { k ->
-                    val secili = a.secilenler.any { ayniNumara(it, k.numara) }
-                    Row(Modifier.fillMaxWidth().clickable {
-                        a = a.copy(secilenler = if (secili) a.secilenler.filterNot { ayniNumara(it, k.numara) }
-                            else (a.secilenler + k.numara).take(8))
+                    val dolu = a.secilenler.size >= 12
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !dolu) {
+                        a = a.copy(secilenler = a.secilenler + k.numara)
                     }.padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(k.ad, 38.dp, numara = k.numara)
-                        Text(k.ad, style = yazi(15.sp, 600, Renk.Metin), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(if (secili) Renk.Nane else Renk.Yuzey2))
+                        Text(k.ad, style = yazi(15.sp, 600, if (dolu) Renk.Soluk else Renk.Metin), modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(if (dolu) Renk.Yuzey2 else Renk.Nane.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center) { Text("+", style = yazi(18.sp, 800, if (dolu) Renk.Soluk else Renk.Nane)) }
                     }
                 }
             }
@@ -199,7 +252,8 @@ private fun WidgetOnizleme(a: WidgetAyari, sonAramalar: Boolean) {
         .then(if (a.arka == WArka.SAYDAM) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), sekil)).padding(12.dp)) {
         if (sonAramalar) {
             Text(stringResource(R.string.son_aramalar), style = yazi(12.sp, 700, a.soluk()), modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-            ornek.take(3).forEachIndexed { i, (ad, n) ->
+            val ornekler = (ornek + ornek).take(if (a.satirSayisi == 0) 3 else a.satirSayisi.coerceAtMost(5))
+            ornekler.forEachIndexed { i, (ad, n) ->
                 val kacan = a.sadeceCevapsiz || i == 0
                 Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Avatar(ad, 32.dp, numara = n)
@@ -242,6 +296,14 @@ private fun Ciplar(adlar: List<Int>, secili: Int, sec: (Int) -> Unit) {
                 modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (i == secili) Renk.Metin else Renk.Yuzey2)
                     .basinca(0.95f, { sec(i) }).padding(horizontal = 12.dp, vertical = 8.dp))
         }
+    }
+}
+
+@Composable
+private fun SiraDugmesi(isaret: String, etkin: Boolean, tikla: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Yuzey2).clickable(enabled = etkin, onClick = tikla),
+        contentAlignment = Alignment.Center) {
+        Text(isaret, style = yazi(17.sp, 800, if (etkin) Renk.Metin else Renk.Soluk.copy(alpha = 0.4f)))
     }
 }
 

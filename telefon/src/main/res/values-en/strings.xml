@@ -41,7 +41,7 @@
     <string name="reddedilen">Declined</string>
     <string name="gecmis_bos">Call history hasn\'t arrived yet</string>
     <string name="sik_arananlar">Frequently called</string>
-    <string name="son_30_gun">last 90 days</string>
+    <string name="son_90_gun">last 90 days</string>
     <string name="arama_sayisi">%1$d calls</string>
     <string name="duzenle">Edit</string>
     <string name="bitti">Done</string>
@@ -394,4 +394,20 @@
     <string name="gorusme_kisi">Contact</string>
     <string name="gorusme_ilk">Your first call with this number</string>
     <string name="not_baslik">Note</string>
+    <string name="izin_ust_goster">Display over other apps</string>
+    <string name="izin_ust_goster_neden">So incoming calls appear as a pop-up while you use other apps</string>
+    <string name="eksik_ust_goster">Display over other apps is off: incoming calls won\'t appear as a pop-up</string>
+    <string name="kaldir">Remove</string>
+    <string name="afis_resim">Picture</string>
+    <string name="afis_aciklama">How your screen looks when %1$s calls</string>
+    <string name="w_satir_sayisi">Rows</string>
+    <string name="w_otomatik">Auto</string>
+    <string name="w_secilenler">People on the widget (in order)</string>
+    <string name="w_secilen_bos">No one yet. Add people below.</string>
+    <string name="w_kisi_ekle">Add people</string>
+    <string name="bugun_cevapsiz">%1$d missed calls today</string>
+    <string name="bugun_cevapsiz_yok">No missed calls today</string>
+    <string name="favori_sayisi">%1$d favourites</string>
+    <string name="goruntulu_kisa">Video</string>
+    <string name="mesajla_yanitla">Reply with message</string>
 </resources>

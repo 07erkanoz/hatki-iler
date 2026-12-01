@@ -95,8 +95,17 @@ fun numaraBicimi(ham: String): String {
 @Composable
 fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit, rehberAc: () -> Unit,
     /** Çift hatta her hat için ayrı ara düğmesi; verilmezse tek düğme. */
-    araHat: ((String, com.erkan.hat.SimHat) -> Unit)? = null) {
-    var numara by rememberSaveable(ilk) { mutableStateOf(arananNumarayiHazirla(ilk)) }
+    araHat: ((String, com.erkan.hat.SimHat) -> Unit)? = null,
+    /** Fold yarı katlı masa duruşu: üst yarıda numara ve öneriler, menteşenin altında tuşlar. */
+    masaustu: Boolean = false) {
+    // Fold açılıp kapanınca tuş takımı dar ve geniş düzende ayrı yerlerde çizilir; az önce kapanan tuş takımındaki
+    // numara yeni yerde kaldığı yerden sürer. Kullanıcı kendisi kapatıp sonra açarsa boş başlar.
+    var numara by rememberSaveable(ilk) {
+        val devam = TusTakimiHafizasi.al().takeIf { ilk.isBlank() }
+        mutableStateOf(devam ?: arananNumarayiHazirla(ilk))
+    }
+    val guncelNumara = androidx.compose.runtime.rememberUpdatedState(numara)
+    DisposableEffect(Unit) { onDispose { TusTakimiHafizasi.birak(guncelNumara.value) } }
     val baglam = androidx.compose.ui.platform.LocalContext.current
     val tusSesi = remember(baglam) { TusSesi(baglam.applicationContext) }
     DisposableEffect(tusSesi) { onDispose { tusSesi.birak() } }
@@ -122,19 +131,24 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = geri))
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .then(if (masaustu) Modifier.fillMaxSize() else Modifier)
                 .animateEnterExit(enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(240)) { it })
                 .graphicsLayer { translationY = asagi.value }
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Renk.Kart)
-                .border(1.dp, Renk.Cizgi2, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .then(if (masaustu) Modifier.background(Renk.Zemin) else Modifier
+                    .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(Renk.Kart)
+                    .border(1.dp, Renk.Cizgi2, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .then(if (masaustu) Modifier.statusBarsPadding() else Modifier)
                 .navigationBarsPadding().padding(bottom = 18.dp)
         ) {
-            // Tutamak ve numara: aşağı sürükleyince kapanır.
+            // Tutamak ve numara: aşağı sürükleyince kapanır. Masa duruşunda üst yarının tamamı, dikeyde ortalı.
             Column(
-                Modifier.fillMaxWidth().draggable(surukle, Orientation.Vertical, onDragStopped = {
+                Modifier.fillMaxWidth().then(if (masaustu) Modifier.weight(1f) else Modifier)
+                    .draggable(surukle, Orientation.Vertical, onDragStopped = {
                     if (asagi.value > kapatEsik) geri() else kapsam.launch { asagi.animateTo(0f, spring(dampingRatio = 0.7f)) }
                 }),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (masaustu) Arrangement.Center else Arrangement.Top,
             ) {
                 Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Renk.Cizgi))
                 eslesenler.forEach { k ->
@@ -198,8 +212,37 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                         contentAlignment = Alignment.Center
                     ) { if (numara.isNotEmpty()) Ikon(Simge.SIL, Renk.Soluk, 24.dp) }
                 }
+                // Panoda metin varsa ve numara boşsa görünür "Yapıştır" düğmesi. Pano içeriği yalnız dokununca okunur
+                // (Android'in "panodan yapıştırıldı" uyarısı boşuna çıkmasın).
+                val panoMetinVar = remember(numara.isEmpty()) {
+                    runCatching {
+                        baglam.getSystemService(android.content.ClipboardManager::class.java).primaryClipDescription
+                            ?.let { it.hasMimeType("text/*") } == true
+                    }.getOrDefault(false)
+                }
+                if (numara.isEmpty() && panoMetinVar) {
+                    val panoBos2 = stringResource(R.string.panoda_numara_yok)
+                    Row(
+                        Modifier.padding(top = 2.dp, bottom = 2.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Yuzey2)
+                            .basinca(0.95f, {
+                                val pk = baglam.getSystemService(android.content.ClipboardManager::class.java)
+                                val metin = pk.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(baglam)?.toString().orEmpty()
+                                val yeni = arananNumarayiHazirla(metin)
+                                if (yeni.any { it.isDigit() }) numara = yeni.take(16)
+                                else android.widget.Toast.makeText(baglam, panoBos2, android.widget.Toast.LENGTH_SHORT).show()
+                            }, stringResource(R.string.yapistir)).padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Ikon(Simge.YAPISTIR, Renk.Nane, 16.dp)
+                        Text(stringResource(R.string.yapistir), style = yazi(13.5.sp, 700, Renk.Nane))
+                    }
+                }
             }
 
+            // Masa duruşunda menteşe çizgisi; altındaki yarı tuşlara ayrılır.
+            if (masaustu) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
+            Column(Modifier.fillMaxWidth().then(if (masaustu) Modifier.weight(1f) else Modifier),
+                verticalArrangement = if (masaustu) Arrangement.Center else Arrangement.Top) {
             val tuslar = listOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#')
             Column(Modifier.padding(horizontal = 34.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tuslar.chunked(3).forEach { s ->
@@ -275,6 +318,7 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                         contentAlignment = Alignment.Center) { Ikon(Simge.GERI, Renk.Soluk, 22.dp, modifier = Modifier.graphicsLayer { rotationZ = -90f }) }
                 }
             }
+            }
         }
     }
 }
@@ -293,5 +337,17 @@ private fun Tus(d: Char, l: String, modifier: Modifier, bas: () -> Unit, uzun: (
     ) {
         Text(d.toString(), style = yazi(25.sp, 600))
         Text(l, style = yazi(9.sp, 700, Renk.Soluk2, 1.6.sp), modifier = Modifier.heightIn(min = 10.dp))
+    }
+}
+
+/** Düzen değişirken (Fold aç/kapa) tuş takımı yeniden kurulurken yazılan numarayı kısa süre tutar. */
+private object TusTakimiHafizasi {
+    private var numara = ""
+    private var zaman = 0L
+    fun birak(n: String) { numara = n; zaman = android.os.SystemClock.elapsedRealtime() }
+    fun al(): String? {
+        val n = numara.takeIf { it.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - zaman < 1500 }
+        numara = ""
+        return n
     }
 }

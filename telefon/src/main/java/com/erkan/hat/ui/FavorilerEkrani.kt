@@ -132,15 +132,13 @@ fun FavorilerEkrani(
         gecmis.filter { k -> k.zaman >= sinir && favoriler.none { com.erkan.hat.ayniNumara(it.numara, k.numara) } }.groupBy { numaraAnahtari(it.numara) }
             .map { (_, l) -> l.first() to l.size }.sortedByDescending { it.second }.take(SIK_SINIRI)
     }
+    val kaydirma = rememberScrollState()
+    val (baslikSolma, kucukBaslik) = kaydirma.baslikDurumu()
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Renk.Zemin).verticalScroll(rememberScrollState())) {
-        Row(
-            Modifier.statusBarsPadding().padding(top = 18.dp, start = 22.dp, end = 22.dp).fillMaxWidth().yuksel(),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(stringResource(R.string.sekme_favoriler), style = yazi(34.sp, 800, Renk.Metin, (-1.02).sp),
-                modifier = Modifier.weight(1f))
-        }
+    Column(Modifier.fillMaxSize().background(Renk.Zemin).verticalScroll(kaydirma)) {
+        BuyukBaslik(stringResource(R.string.sekme_favoriler), solma = baslikSolma, ozet = {
+            Text(stringResource(R.string.favori_sayisi, favoriler.size), style = yazi(14.sp, 600, Renk.Soluk))
+        })
 
         if (favoriler.isEmpty()) {
             Text(stringResource(R.string.favori_bos), style = yazi(14.sp, 600, Renk.Soluk2),
@@ -179,7 +177,7 @@ fun FavorilerEkrani(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(stringResource(R.string.sik_arananlar).uppercase(), style = BolumBasligi, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.son_30_gun), style = yazi(12.sp, 600, Renk.Soluk2))
+                Text(stringResource(R.string.son_90_gun), style = yazi(12.sp, 600, Renk.Soluk2))
             }
             val enCok = sik.first().second.toFloat()
             sik.forEachIndexed { i, (k, adet) ->
@@ -201,6 +199,7 @@ fun FavorilerEkrani(
             Text(stringResource(R.string.bitti), style = yazi(14.sp, 800, Renk.NaneKoyu))
         }
     }
+    KucukBaslik(kucukBaslik, stringResource(R.string.sekme_favoriler), Modifier.align(Alignment.TopCenter))
     }
 }
 

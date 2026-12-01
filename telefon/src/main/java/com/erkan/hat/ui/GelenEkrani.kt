@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -190,8 +191,11 @@ fun GelenEkrani(
                 Modifier.offset(y = 452.dp))
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        // Fold açık iç ekran / geniş pencere: sol yarı kişi ve temanın animasyonu, sağ yarı karar alanı (son aramalar,
+        // not, hızlı yanıt ve cevaplama). Dar ekranda eskisi gibi tek sütun.
+        val yapilandirma = androidx.compose.ui.platform.LocalConfiguration.current
+        val genis = yapilandirma.screenWidthDp >= 600 && yapilandirma.screenHeightDp >= 460 && onizlemedenCik == null
+        val ustSatir: @Composable () -> Unit = {
             Row(
                 Modifier.padding(top = 12.dp, start = 20.dp, end = 20.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -212,7 +216,9 @@ fun GelenEkrani(
                 } else Text(stringResource(R.string.caliyor, sure(gecen)), style = yazi(13.sp, 700, Color(0xFFDDE6F3)))
             }
 
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+        }
+        val merkez: @Composable (Modifier) -> Unit = { m ->
+            BoxWithConstraints(m.fillMaxWidth().padding(horizontal = 16.dp),
                 contentAlignment = if (foto != null) Alignment.BottomCenter else Alignment.Center) {
                 val kisa = maxHeight < 238.dp
                 val gorselBoyut = minOf(300.dp, maxWidth, maxHeight * 0.66f)
@@ -283,12 +289,14 @@ fun GelenEkrani(
                 }
             }
 
+        }
+        val altKontroller: @Composable () -> Unit = {
             Column(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
-                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Metin) {
+                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(if (genis) R.string.mesajla_yanitla else R.string.mesaj), Renk.Metin) {
                         if (sonuc == 0) {
                             if (mesajlaReddet != null) hizliYanitAcik = true
                             else { mesaj(); bitir(-1) }
@@ -331,6 +339,28 @@ fun GelenEkrani(
                         cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
                     Spacer(Modifier.height(16.dp))
                 }
+            }
+        }
+        if (genis) {
+            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ustSatir()
+                    merkez(Modifier.weight(1f))
+                    Spacer(Modifier.height(24.dp))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, end = 28.dp, top = 56.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    GorusmeBilgiPaneli(ad, numara, Modifier.weight(1f).fillMaxWidth().yuksel(120, 20.dp))
+                    Spacer(Modifier.height(16.dp))
+                    altKontroller()
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                ustSatir()
+                merkez(Modifier.weight(1f))
+                altKontroller()
             }
         }
 

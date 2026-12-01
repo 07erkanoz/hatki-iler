@@ -43,7 +43,7 @@
     <string name="reddedilen">Reddedilen</string>
     <string name="gecmis_bos">Arama geçmişi henüz gelmedi</string>
     <string name="sik_arananlar">Sık arananlar</string>
-    <string name="son_30_gun">son 90 gün</string>
+    <string name="son_90_gun">son 90 gün</string>
     <string name="arama_sayisi">%1$d arama</string>
     <string name="duzenle">Düzenle</string>
     <string name="bitti">Bitti</string>
@@ -396,4 +396,20 @@
     <string name="gorusme_kisi">Kişi</string>
     <string name="gorusme_ilk">Bu numarayla ilk görüşmeniz</string>
     <string name="not_baslik">Not</string>
+    <string name="izin_ust_goster">Üstte göster</string>
+    <string name="izin_ust_goster_neden">Uygulama kullanırken gelen aramanın yüzen pencere olarak çıkması için</string>
+    <string name="eksik_ust_goster">Üstte göster izni kapalı: gelen arama yüzen pencere olarak çıkmaz</string>
+    <string name="kaldir">Kaldır</string>
+    <string name="afis_resim">Resim</string>
+    <string name="afis_aciklama">%1$s aradığında ekranın böyle görünür</string>
+    <string name="w_satir_sayisi">Satır sayısı</string>
+    <string name="w_otomatik">Otomatik</string>
+    <string name="w_secilenler">Widget\'taki kişiler (sırayla)</string>
+    <string name="w_secilen_bos">Henüz kişi yok. Aşağıdan ekleyin.</string>
+    <string name="w_kisi_ekle">Kişi ekle</string>
+    <string name="bugun_cevapsiz">Bugün %1$d cevapsız arama</string>
+    <string name="bugun_cevapsiz_yok">Bugün cevapsız arama yok</string>
+    <string name="favori_sayisi">%1$d favori</string>
+    <string name="goruntulu_kisa">Görüntülü</string>
+    <string name="mesajla_yanitla">Mesajla yanıtla</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.erkan.hat
 
+import androidx.lifecycle.lifecycleScope
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        katlanirDurumuIzle(lifecycleScope) { durus.value = it }
         if (savedInstanceState == null) isle(intent)
         setContent {
             val gecmisHazir by Telefon.gecmisHazir.collectAsStateWithLifecycle()
@@ -141,6 +143,8 @@ class MainActivity : ComponentActivity() {
         /** Widget'tan: bu numaranın kişi sayfasını aç. */
         internal const val EYLEM_KISI_AC = "com.erkan.hat.KISI_AC"
         internal val acilacakKisi = mutableStateOf<String?>(null)
+        /** Fold duruşu: yarı katlı masa duruşunda tuş takımı menteşenin iki yanına bölünür. */
+        internal val durus = mutableStateOf(EkranDurusu.NORMAL)
         internal val aramaEkleIstegi = mutableStateOf(false)
     }
 }
@@ -298,7 +302,8 @@ private fun Uygulama() {
             TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
                 ara = { tuslariKapat(); ara(it) },
                 rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) },
-                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) })
+                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) },
+                masaustu = MainActivity.durus.value == EkranDurusu.MASAUSTU)
         }
 
         AnimatedVisibility(kisi != null && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
@@ -423,7 +428,8 @@ private fun Uygulama() {
                             TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
                                 ara = { tuslariKapat(); ara(it) },
                                 rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) },
-                                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) })
+                                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) },
+                masaustu = MainActivity.durus.value == EkranDurusu.MASAUSTU)
                         }
                         com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                             .padding(bottom = 88.dp + if (devamEden != null) 66.dp else 0.dp))
