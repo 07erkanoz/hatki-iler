@@ -18,7 +18,9 @@ data class HatSecimi(val kimlik: String, val numara: String, val secenekler: Lis
 
 data class KonferansKatilimcisi(val kimlik: String, val numara: String, val ayrilabilir: Boolean = false)
 
-data class CagriSonu(val numara: String, val sureSn: Long = 0, val nedenKodu: Int = 0)
+data class CagriSonu(val numara: String, val sureSn: Long = 0, val nedenKodu: Int = 0,
+    /** Başarısız giden aramada otomatik tekrar: kaçıncı deneme (1…), 0 ise yok. */
+    val tekrarDenemesi: Int = 0, val tekrarSiniri: Int = 0)
 
 /**
  * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);

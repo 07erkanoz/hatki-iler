@@ -35,11 +35,16 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 26 | Saydam arka planda Ayarlar açılınca altındaki liste görünüyor | Yapıldı, denenmedi (Ayarlar açıkken sayfalar gizlenir) |
 | 27 | Arka plan seçimi gelen arama ve görüşme ekranında da geçerli olsun | Yapıldı, denenmedi (tema animasyonları duvar kâğıdı / Mica üstünde oynar) |
 | 28 | Simge kare olmasın | Yapıldı, denenmedi (simge kendi dairesini çizer) |
-| 29 | Yüzer gelen arama kartı görünmüyor, yalnız bildirimde duruyor | Yarım: kök neden telefonda görülemedi. Kart görünmezse 1,5 sn içinde üstten düşen bildirime dönülür; Ayarlar'da hata kaydı ile neden izlenecek |
+| 29 | Yüzer gelen arama kartı görünmüyor, yalnız bildirimde duruyor | Telefonda çalıştı (kullanıcı). Görünmezse bildirime dönme yedeği ve hata kaydı duruyor |
 | 30 | Kapak ekranında saydam arka planda kişi sayfası listenin ve alt çubuğun üstüne biniyor | Yapıldı, denenmedi (kişi açıkken liste ve alt çubuk gizlenir) |
 | 31 | Saydam arka planda Ayarlar'daki gelen arama / görüşme önizlemesi Ayarlar'ın üstüne biniyor | Yapıldı, denenmedi |
 | 32 | Yüzer kart ve hapın iç düğmeleri saydam karta dönmesin | Yapıldı, denenmedi (opak) |
 | 33 | Rehber ve Aramalar'da uzun basınca: numarayı kopyala, paylaş, WhatsApp'tan mesaj | Yapıldı, denenmedi |
+| 34 | Görüşme sırasında not ekleme | Yapıldı, denenmedi |
+| 35 | Yüzer gelen arama kartı geç geliyor | Yapıldı, denenmedi (kart bildirim hazırlanmadan önce açılır) |
+| 36 | Yüzer kart ve görüşme özeti Mica / koyuluk ayarını takip etsin | Yapıldı, denenmedi (duvar kâğıdı renkleri belirgin; Bulanık'ta da Mica görünümü) |
+| 37 | Görüşme sonu özeti ayarı: her zaman / yalnız başarısızda / kapalı | Yapıldı, denenmedi (Ayarlar > Görüşme ve Ses) |
+| 38 | Bağlanmayan giden aramayı otomatik tekrar ara (1-3 kez) | Yapıldı, denenmedi (özet kartında 5 sn geri sayım, Vazgeç) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

@@ -450,4 +450,13 @@
     <string name="numarayi_kopyala">Copy number</string>
     <string name="not_kisa">Note</string>
     <string name="gorusme_notu">CALL NOTE</string>
+    <string name="tekrar_aranacak">Redialling · %1$d/%2$d</string>
+    <string name="ozet_ayari">After-call summary</string>
+    <string name="ozet_her_zaman">Always</string>
+    <string name="ozet_basarisiz">If failed</string>
+    <string name="oto_tekrar_ayari">Redial calls that don\'t connect</string>
+    <string name="bir_kez">Once</string>
+    <string name="iki_kez">Twice</string>
+    <string name="uc_kez">3 times</string>
+    <string name="oto_tekrar_aciklama">If the number is busy or doesn\'t answer, the summary card counts down 5 s and calls again. Cancel, or touching the card, stops redialling.</string>
 </resources>

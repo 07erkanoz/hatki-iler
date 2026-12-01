@@ -98,6 +98,8 @@ object Gorunum {
     private val _otoHoparlor = mutableStateOf(false)
     private val _baglaninca = mutableStateOf(true)
     private val _arkaPlan = mutableIntStateOf(0)
+    private val _ozetModu = mutableIntStateOf(0)
+    private val _otoTekrar = mutableIntStateOf(0)
     private val _koyuluk = mutableIntStateOf(45)
     private val _bulaniklik = mutableIntStateOf(1)
     private val _duvarRenkleri = mutableStateOf<List<Color>>(emptyList())
@@ -134,6 +136,8 @@ object Gorunum {
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
         _baglaninca.value = Tercih.sayi("baglaninca_titres", 1) == 1
         _arkaPlan.intValue = Tercih.sayi("arka_plan", 0).coerceIn(0, ArkaPlan.entries.size - 1)
+        _ozetModu.intValue = Tercih.sayi("ozet_modu", 0).coerceIn(0, 2)
+        _otoTekrar.intValue = Tercih.sayi("oto_tekrar", 0).coerceIn(0, 3)
         _koyuluk.intValue = Tercih.sayi("arka_koyuluk", 45).coerceIn(KOYULUK_EN_AZ, KOYULUK_EN_COK)
         _bulaniklik.intValue = Tercih.sayi("arka_bulaniklik", 1).coerceIn(0, 2)
         rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
@@ -247,6 +251,15 @@ object Gorunum {
     val duvarRenkleri: List<Color> get() = _duvarRenkleri.value
     /** Ana ekran saydam mı çizilir: arka plan düz değilse ve ana uygulama öndeyse. */
     val saydam: Boolean get() = saydamSayfa.value && _arkaPlan.intValue != 0
+
+    /** Görüşme sonu özeti: 0 her zaman, 1 yalnız başarısız aramalarda, 2 kapalı. */
+    var ozetModu: Int
+        get() = _ozetModu.intValue
+        set(v) { _ozetModu.intValue = v.coerceIn(0, 2); Tercih.sayiYaz("ozet_modu", _ozetModu.intValue) }
+    /** Giden arama bağlanmazsa (meşgul, cevap yok…) otomatik tekrar arama sayısı; 0 kapalı. */
+    var otoTekrar: Int
+        get() = _otoTekrar.intValue
+        set(v) { _otoTekrar.intValue = v.coerceIn(0, 3); Tercih.sayiYaz("oto_tekrar", _otoTekrar.intValue) }
 
     var buyukAvatar: Boolean
         get() = _buyukAvatar.value
