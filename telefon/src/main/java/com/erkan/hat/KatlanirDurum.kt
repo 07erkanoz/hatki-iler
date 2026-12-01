@@ -39,7 +39,11 @@ internal fun Activity.katlanirDurumuIzle(
             val yariAcik = kat?.state == FoldingFeature.State.HALF_OPENED
             val yatay = kat?.orientation == FoldingFeature.Orientation.HORIZONTAL
             val dikey = kat?.orientation == FoldingFeature.Orientation.VERTICAL
-            val enDp = resources.configuration.screenWidthDp
+            // Yapılandırma geç güncellenebilir; pencerenin o anki gerçek genişliği ölçülür.
+            val enDp = runCatching {
+                val olcu = androidx.window.layout.WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(this@katlanirDurumuIzle)
+                (olcu.bounds.width() / resources.displayMetrics.density).toInt()
+            }.getOrElse { resources.configuration.screenWidthDp }
             degisti(katlanirDurusHesapla(enDp, yariAcik, yatay, dikey))
         }
 }

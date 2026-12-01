@@ -162,17 +162,23 @@ internal class YuzerCagri(private val ctx: Context) {
                         },
                     )
                     Mod.GORUSME -> YuzerGorusmeHapi(
+                        // Hap hangi kenardaysa o kenara sabitlenir (sağda Gravity.END): büyüyüp küçülürken
+                        // genişlik değişse de yapıştığı kenar yerinde kalır, ekran dışına taşıp geri itilmez.
                         surukle = { dx, dy ->
                             val p = duzen ?: return@YuzerGorusmeHapi
-                            p.x += dx.roundToInt()
+                            val sagda = p.gravity and Gravity.END == Gravity.END
+                            p.x += if (sagda) -dx.roundToInt() else dx.roundToInt()
                             p.y = (p.y + dy.roundToInt()).coerceAtLeast(48)
                             runCatching { wm.updateViewLayout(this, p) }
                         },
                         kenaraYapis = {
                             val p = duzen ?: return@YuzerGorusmeHapi
-                            val ekranEn = ctx.resources.displayMetrics.widthPixels
-                            val merkez = p.x + width / 2
-                            p.x = if (merkez < ekranEn / 2) 16 else (ekranEn - width - 16).coerceAtLeast(16)
+                            val ekranEn = wm.currentWindowMetrics.bounds.width()
+                            val sagda = p.gravity and Gravity.END == Gravity.END
+                            val sol = if (sagda) ekranEn - p.x - width else p.x
+                            val bosluk = (16 * ctx.resources.displayMetrics.density).roundToInt()
+                            p.gravity = Gravity.TOP or (if (sol + width / 2 < ekranEn / 2) Gravity.START else Gravity.END)
+                            p.x = bosluk
                             runCatching { wm.updateViewLayout(this, p) }
                         },
                         gizle = { kimlik ->
@@ -271,7 +277,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val renk = Renk.kisi(ad)
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
-    val tema = Gorunum.gelenArka
+    val tema = remember(arama.numara) { Afisler.oku(arama.numara)?.tema } ?: Gorunum.gelenArka
     val hareketli = Gorunum.gelenHareket
     var kucuk by remember(kimlik) { mutableStateOf(false) }
     var yanitlar by remember(kimlik) { mutableStateOf(false) }
@@ -318,7 +324,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
         AnimatedContent(kucuk, transitionSpec = {
             (fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(320), initialScale = 0.85f)) togetherWith
                 (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.9f)) using
-                androidx.compose.animation.SizeTransform(clip = false)
+                androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
         }, contentAlignment = Alignment.TopCenter, label = "acilir") { hap ->
             if (hap) GelenHap(ad, arama.numara, p, ac = { kucuk = false }, reddet = reddet, cevapla = cevapla)
             else {
@@ -441,7 +447,7 @@ private fun TemaHalkasi(tema: GelenArka, renk: Color, t: Float, modifier: Modifi
                 drawCircle(renk.copy(alpha = 0.55f * (1f - q)), avR + 4.dp.toPx() + 13.dp.toPx() * q, m,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
             }
-            GelenArka.YORUNGE, GelenArka.ISIK -> {
+            GelenArka.YORUNGE, GelenArka.ISIK, GelenArka.HAT -> {
                 val tc = temaRengi(tema, renk)
                 val r = avR + 10.dp.toPx()
                 drawCircle(tc.copy(alpha = 0.4f), r, m, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
@@ -545,7 +551,12 @@ private fun YuzerGorusmeHapi(
                 )
             },
     ) {
-        AnimatedContent(acik, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(140)) }, label = "yuzer") { genis ->
+        // Boyut kare kare canlandırılmaz: yüzer pencere her karede yeniden yerleşip titriyordu. Boyut tek seferde
+        // değişir, içerik yumuşakça belirir.
+        AnimatedContent(acik, transitionSpec = {
+            fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(90)) using
+                androidx.compose.animation.SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.snap() }
+        }, label = "yuzer") { genis ->
             if (!genis) {
                 Row(
                     Modifier.clickable { acik = true }.padding(start = 7.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),

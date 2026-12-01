@@ -189,6 +189,7 @@ object Telefon {
             CallLog.Calls.INCOMING_TYPE, CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> KayitTuru.GELEN
             CallLog.Calls.OUTGOING_TYPE -> KayitTuru.GIDEN
             CallLog.Calls.MISSED_TYPE, CallLog.Calls.VOICEMAIL_TYPE -> KayitTuru.CEVAPSIZ
+            CallLog.Calls.BLOCKED_TYPE -> KayitTuru.ENGELLI
             else -> KayitTuru.REDDEDILEN
         }
         val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED

@@ -102,5 +102,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Ana ekran widget'ları: Favoriler ve Son aramalar. -->
+        <receiver android:name=".FavorilerWidgetAlici" android:exported="false" android:label="@string/sekme_favoriler">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_favoriler" />
+        </receiver>
+        <receiver android:name=".SonAramalarWidgetAlici" android:exported="false" android:label="@string/son_aramalar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_son_aramalar" />
+        </receiver>
     </application>
 </manifest>

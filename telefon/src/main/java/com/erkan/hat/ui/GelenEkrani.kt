@@ -86,6 +86,8 @@ import androidx.compose.ui.unit.sp
 import com.erkan.hat.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.collectAsState
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
@@ -153,13 +155,22 @@ fun GelenEkrani(
 
     val sonsuz = if (hareketli && arka == GelenArka.HALKA) rememberInfiniteTransition(label = "gelen") else null
     val flas = sonsuz?.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "flas")
-    val foto = if (arka == GelenArka.FOTO) kisiFotosu(ad, numara, portre = true) else null
+    // Kişiye özel arama afişi: varsa onun görseli tam ekran gösterilir (rehber fotoğrafı, seçilen resim ya da renk).
+    val afisSurum by com.erkan.hat.Afisler.surum.collectAsState()
+    val afis = remember(numara, afisSurum) { com.erkan.hat.Afisler.oku(numara) }
+    val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, numara, afis) {
+        value = afis?.let { com.erkan.hat.Afisler.gorsel(numara, it)?.asImageBitmap() }
+    }
+    val rehberFotosu = if (arka == GelenArka.FOTO || afis?.tur == com.erkan.hat.AfisTuru.FOTO) kisiFotosu(ad, numara, portre = true) else null
+    val foto = afisGorsel ?: rehberFotosu
 
     Box(Modifier.fillMaxSize().background(Renk.Zemin).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             foto, Modifier.fillMaxSize())
+        // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter).
+        if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {
             val evre = flas.value
             val parlama = when {
@@ -204,7 +215,7 @@ fun GelenEkrani(
                 val kisa = maxHeight < 238.dp
                 val gorselBoyut = minOf(300.dp, maxWidth, maxHeight * 0.66f)
                 val avatarGoster = foto == null && maxHeight >= 140.dp
-                val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK
+                val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK || arka == GelenArka.HAT
                 Column(Modifier.padding(bottom = if (foto != null) 24.dp else 8.dp).widthIn(max = 580.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (avatarGoster) {
@@ -604,6 +615,51 @@ private fun CagriSonucu(cevap: Boolean) {
             val renk = if (cevap) CevapRengi else RetRengi
             Ikon(if (cevap) Simge.TAMAM else Simge.KAPAT, renk, 21.dp, kalinlik = 2.4f)
             Text(stringResource(if (cevap) R.string.baglaniyor else R.string.reddedildi), style = yazi(16.sp, 750, Color.White))
+        }
+    }
+}
+
+/**
+ * Arama afişinin üstünde temanın animasyonu: ekranın üst üçte birinde Halka'nın ses halkası, Sade'nin nabzı ya da
+ * Hat'ın çizgisi. Açık renkli görsellerde de görünsün diye arkasında yumuşak koyu bir hale vardır.
+ */
+@Composable
+private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        val merkezY = maxHeight * 0.30f
+        when (tema) {
+            GelenArka.HALKA, GelenArka.SADE -> Box(
+                Modifier.align(Alignment.TopCenter).offset(y = merkezY - 130.dp).size(260.dp)
+                    .drawBehind {
+                        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.32f), Color.Transparent)),
+                            size.minDimension * 0.62f)
+                    }
+            ) {
+                if (tema == GelenArka.HALKA) { if (hareketli) SesHalkasi(Modifier.fillMaxSize()) }
+                else Nabiz(renk, hareketli)
+            }
+            GelenArka.HAT -> {
+                var t by remember { mutableFloatStateOf(0.6f) }
+                LaunchedEffect(hareketli) {
+                    if (!hareketli) return@LaunchedEffect
+                    val bas = withFrameMillis { it }
+                    while (true) withFrameMillis { t = (it - bas) / 1000f }
+                }
+                Canvas(Modifier.fillMaxWidth().height(160.dp).align(Alignment.TopCenter).offset(y = merkezY - 80.dp)) {
+                    val orta = size.height / 2
+                    val zil = if (hareketli) 0.35f + 0.65f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.7f
+                    val yol = androidx.compose.ui.graphics.Path()
+                    for (i in 0..220) {
+                        val u = i / 220f
+                        val d = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
+                        val y = orta + sin(PI.toFloat() * u) * zil * d * orta * 0.62f
+                        if (i == 0) yol.moveTo(0f, y) else yol.lineTo(size.width * u, y)
+                    }
+                    drawPath(yol, Color.Black.copy(alpha = 0.25f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(yol, Renk.Nane, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+            else -> Unit
         }
     }
 }

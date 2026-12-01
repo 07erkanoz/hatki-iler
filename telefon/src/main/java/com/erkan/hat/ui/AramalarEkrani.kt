@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erkan.hat.GecmisSayfasi
 import com.erkan.hat.Kayit
 import com.erkan.hat.KayitTuru
@@ -182,6 +183,7 @@ fun turAdi(t: KayitTuru) = stringResource(when (t) {
     KayitTuru.GIDEN -> R.string.giden
     KayitTuru.CEVAPSIZ -> R.string.cevapsiz
     KayitTuru.REDDEDILEN -> R.string.reddedilen
+    KayitTuru.ENGELLI -> R.string.engelli_aradi
 })
 
 @Composable
@@ -189,6 +191,7 @@ fun TurSimgesi(t: KayitTuru, boyut: androidx.compose.ui.unit.Dp = 14.dp) = when 
     KayitTuru.GELEN -> Ikon(Simge.GELEN_OK, Renk.Nane, boyut, kalinlik = 2.2f)
     KayitTuru.GIDEN -> Ikon(Simge.GIDEN_OK, Renk.Mavi, boyut, kalinlik = 2.2f)
     KayitTuru.CEVAPSIZ, KayitTuru.REDDEDILEN -> Ikon(Simge.CEVAPSIZ_OK, Renk.Rozet, boyut, kalinlik = 2.2f)
+    KayitTuru.ENGELLI -> Ikon(Simge.ENGEL, Renk.Soluk, boyut, kalinlik = 2.2f)
 }
 
 @Composable
@@ -197,6 +200,8 @@ fun AramalarEkrani(
     gecmis: List<Kayit>, rehber: List<com.erkan.hat.Kisi>, hazir: Boolean, eksikIzin: Boolean,
     sadeceCevapsiz: Boolean, filtreDegistir: (Boolean) -> Unit, arama: String, aramaDegistir: (String) -> Unit,
     kisiAc: (String) -> Unit, ayarlarAc: () -> Unit,
+    /** Fold iç ekranda sağda açık olan kişi; listede vurgulanır. */
+    seciliNumara: String? = null,
 ) {
     val liste = rememberLazyListState()
     val gorunum = Gorunum.liste(ListeTuru.ARAMALAR)
@@ -249,7 +254,8 @@ fun AramalarEkrani(
                 val birlesik = ArrayList<Pair<Kayit, MutableList<Kayit>>>()
                 for (kayit in kayitlar) {
                     val son = birlesik.lastOrNull()
-                    if (son != null && son.first.tur == kayit.tur && kayit.numara.isNotBlank() &&
+                    // Aynı kişiyle art arda aramalar türünden bağımsız tek satır (cevapsız, giden, gelen birlikte).
+                    if (son != null && kayit.numara.isNotBlank() &&
                         com.erkan.hat.ayniNumara(son.first.numara, kayit.numara)) {
                         son.second.add(kayit)
                     } else birlesik.add(kayit to mutableListOf(kayit))
@@ -340,7 +346,8 @@ fun AramalarEkrani(
                 // Sola kaydırma sayfa değiştirir; silme uzun basınca açılan menüden.
                 Box(Modifier.animateItem()) {
                     var menu by remember { mutableStateOf(false) }
-                    AramaSatiri(k, uyeler.size, gorunum, (250 + 50 * sira).coerceAtMost(900),
+                    AramaSatiri(k, uyeler, gorunum, (250 + 50 * sira).coerceAtMost(900),
+                        secili = seciliNumara != null && k.numara.isNotBlank() && com.erkan.hat.ayniNumara(k.numara, seciliNumara),
                         uzunBas = { menu = true }) { kisiAc(k.numara) }
                     SatirMenusu(menu, { menu = false }, k.numara.takeIf { it.isNotBlank() }, uyeler.size,
                         kisiAc = { kisiAc(k.numara) }, sil = { KayitSilme.sil(uyeler.toList()) })
@@ -370,27 +377,42 @@ private fun Segment(ad: String, secili: Boolean, seciliZemin: Color, seciliYazi:
 }
 
 @Composable
-private fun AramaSatiri(k: Kayit, adet: Int, gorunum: ListeGorunumu, gecikme: Int, uzunBas: () -> Unit, tikla: () -> Unit) {
+private fun AramaSatiri(
+    k: Kayit, uyeler: List<Kayit>, gorunum: ListeGorunumu, gecikme: Int, secili: Boolean = false,
+    uzunBas: () -> Unit, tikla: () -> Unit,
+) {
     val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
-    val cevapsiz = k.tur == KayitTuru.CEVAPSIZ
-    val meta = turAdi(k.tur) + (if (!cevapsiz && k.sure > 0) " · " + sureMetni(k.sure) else "") +
-        if (adet > 1) "  ·  " + stringResource(R.string.kez, adet) else ""
+    val cevapsizVar = uyeler.any { it.tur == KayitTuru.CEVAPSIZ }
+    val tekTur = uyeler.all { it.tur == k.tur }
+    val toplamSure = uyeler.sumOf { it.sure }
+    // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
+    val meta = when {
+        uyeler.size == 1 -> turAdi(k.tur) + (if (k.tur != KayitTuru.CEVAPSIZ && k.sure > 0) " · " + sureMetni(k.sure) else "")
+        tekTur -> turAdi(k.tur) + " · " + stringResource(R.string.kez, uyeler.size) +
+            (if (toplamSure > 0) " · " + sureMetni(toplamSure) else "")
+        else -> stringResource(R.string.arama_sayisi_kisa, uyeler.size) + (if (toplamSure > 0) " · " + sureMetni(toplamSure) else "")
+    }
+    val sekil = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = tikla, onLongClick = {
+        Modifier.fillMaxWidth().then(if (secili) Modifier.padding(horizontal = 8.dp).clip(sekil).background(Renk.Yuzey) else Modifier)
+            .combinedClickable(onClick = tikla, onLongClick = {
                 dokunma.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); uzunBas()
             }).heightIn(min = 48.dp)
-            .padding(horizontal = 22.dp, vertical = gorunum.dikeyBosluk)
+            .padding(horizontal = if (secili) 14.dp else 22.dp, vertical = gorunum.dikeyBosluk)
             .yuksel(gecikme, sureMs = 450),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Avatar(ad, gorunum.avatarBoyutu, numara = k.numara)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(ad, style = gorunum.adStili(if (cevapsiz) Renk.KirmiziAcik else Renk.Metin),
+            Text(ad, style = gorunum.adStili(if (cevapsizVar) Renk.KirmiziAcik else Renk.Metin),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TurSimgesi(k.tur)
-                Text(meta, style = gorunum.ayrintiStili())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Her aramanın küçük tür simgesi (en yeniden eskiye, en çok dört); fazlası "+n".
+                uyeler.take(4).forEach { TurSimgesi(it.tur) }
+                if (uyeler.size > 4) Text("+${uyeler.size - 4}", style = gorunum.ayrintiStili())
+                Text(meta, style = gorunum.ayrintiStili(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 3.dp))
             }
         }
         Text(saat(k.zaman), style = gorunum.ayrintiStili(Renk.Soluk))
@@ -410,6 +432,15 @@ private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet:
             text = { Text(stringResource(R.string.kisiyi_ac), style = yazi(15.sp, 600)) },
             leadingIcon = { Ikon(Simge.KISI, Renk.Metin, 18.dp, kalinlik = 2.2f) },
             onClick = { kapat(); kisiAc() })
+        // Engelle / engeli kaldır: Android'in sistem engel listesine yazar (Samsung ayarlarıyla ortak).
+        if (numara != null) {
+            val engelliler by Telefon.engelli.collectAsStateWithLifecycle()
+            val engelli = engelliler.any { com.erkan.hat.ayniNumara(it, numara) }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(if (engelli) R.string.engeli_kaldir else R.string.engelle), style = yazi(15.sp, 600)) },
+                leadingIcon = { Ikon(Simge.ENGEL, if (engelli) Renk.Metin else Renk.KirmiziAcik, 18.dp, kalinlik = 2.2f) },
+                onClick = { kapat(); Telefon.engelDegistir(numara) })
+        }
         Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().height(1.dp).background(Renk.Cizgi))
         androidx.compose.material3.DropdownMenuItem(
             text = { Text(if (adet > 1) androidx.compose.ui.res.pluralStringResource(R.plurals.kayitlari_sil, adet, adet)

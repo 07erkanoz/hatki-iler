@@ -1,5 +1,10 @@
 package com.erkan.hat.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.horizontalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
@@ -32,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,6 +147,7 @@ fun KisiEkrani(
                         tikla = { com.erkan.hat.Kisiler.ac(ctx, it) }) }
                 }
             }
+            AfisBolumu(ad, numara)
             val toplam = kayitlar.sumOf { it.sure }
             val cevapsiz = kayitlar.count { it.tur == KayitTuru.CEVAPSIZ }
             Row(
@@ -153,6 +160,8 @@ fun KisiEkrani(
                 Box(Modifier.size(1.dp, 74.dp).background(Renk.Cizgi3))
                 Sayi(Modifier.weight(1f), "$cevapsiz", stringResource(R.string.cevapsiz).lowercase(), Renk.KirmiziAcik)
             }
+            AramaGrafigi(kayitlar)
+            KisiNotlari(numara)
             if (kayitlar.isNotEmpty()) {
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,
                     modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
@@ -224,11 +233,13 @@ private fun GecmisSatiri(k: Kayit, gecikme: Int) {
     val (renk, zemin) = when (k.tur) {
         KayitTuru.GELEN -> Renk.Nane to Renk.Nane.copy(alpha = 0.14f)
         KayitTuru.GIDEN -> Renk.Mavi to Color(0xFF151C33)
+        KayitTuru.ENGELLI -> Renk.Soluk to Renk.Yuzey2
         else -> Renk.KirmiziAcik to Color(0xFF2E1214)
     }
     val yol = when (k.tur) {
         KayitTuru.GELEN -> Simge.GELEN_OK
         KayitTuru.GIDEN -> Simge.GIDEN_OK
+        KayitTuru.ENGELLI -> Simge.ENGEL
         else -> Simge.CEVAPSIZ_OK
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).yuksel(gecikme, sureMs = 450),
@@ -237,7 +248,11 @@ private fun GecmisSatiri(k: Kayit, gecikme: Int) {
             Ikon(yol, renk, 16.dp, kalinlik = 2.4f)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(turAdi(k.tur), style = yazi(15.sp, 700, if (k.tur == KayitTuru.CEVAPSIZ) Renk.KirmiziAcik else Renk.Metin))
+            Text(turAdi(k.tur), style = yazi(15.sp, 700, when (k.tur) {
+                KayitTuru.CEVAPSIZ -> Renk.KirmiziAcik
+                KayitTuru.ENGELLI -> Renk.Soluk
+                else -> Renk.Metin
+            }))
             Text(Instant.ofEpochMilli(k.zaman).atZone(ZoneId.systemDefault()).format(tarihSaat), style = yazi(13.sp, 500, Renk.Soluk))
         }
         Text(if (k.sure > 0) sure(k.sure.toLong()) else "—", style = yazi(13.sp, 700, Renk.Metin2))
@@ -246,3 +261,211 @@ private fun GecmisSatiri(k: Kayit, gecikme: Int) {
 
 @Suppress("unused")
 private fun kullanilmayan(c: Context) = c
+
+/**
+ * Son 30 günün arama grafiği: her gün bir çubuk (yüksekliği o günkü konuşma süresi), cevapsız günlerin üstünde kırmızı
+ * nokta. Altında toplam süre, görüşme sayısı, ortalama ve en çok konuşulan iki saatlik aralık. Çubuklar açılırken yükselir.
+ */
+@Composable
+private fun AramaGrafigi(kayitlar: List<Kayit>) {
+    val bolge = ZoneId.systemDefault()
+    val bugun = java.time.LocalDate.now(bolge)
+    val ozet = remember(kayitlar) {
+        val ilk = bugun.minusDays(29)
+        val son30 = kayitlar.filter { !Instant.ofEpochMilli(it.zaman).atZone(bolge).toLocalDate().isBefore(ilk) }
+        val sure = IntArray(30)
+        val cevapsizGun = BooleanArray(30)
+        val saatler = IntArray(24)
+        for (k in son30) {
+            val an = Instant.ofEpochMilli(k.zaman).atZone(bolge)
+            val gun = java.time.temporal.ChronoUnit.DAYS.between(ilk, an.toLocalDate()).toInt().coerceIn(0, 29)
+            sure[gun] += k.sure
+            if (k.tur == KayitTuru.CEVAPSIZ) cevapsizGun[gun] = true
+            if (k.sure > 0) saatler[an.hour] += k.sure
+        }
+        val konusulan = son30.filter { it.sure > 0 }
+        val enCokSaat = (0 until 24 step 2).maxByOrNull { saatler[it] + saatler[it + 1] }
+            ?.takeIf { saatler[it] + saatler[it + 1] > 0 }
+        GrafikOzeti(sure, cevapsizGun, son30.size, son30.count { it.tur == KayitTuru.CEVAPSIZ },
+            sure.sum(), if (konusulan.isEmpty()) 0 else konusulan.sumOf { it.sure } / konusulan.size, enCokSaat)
+    }
+    if (ozet.adet == 0) return
+    val acilis = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { acilis.animateTo(1f, tween(900, 150, Yay)) }
+    val enFazla = (ozet.sure.maxOrNull() ?: 0).coerceAtLeast(60)
+    val tarih = DateTimeFormatter.ofPattern("d MMM")
+
+    Text(stringResource(R.string.son_30_gun_baslik).uppercase(), style = BolumBasligi,
+        modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
+    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(Yuvarlak22).background(Renk.Kart)
+        .border(1.dp, Renk.Cizgi3, Yuvarlak22).padding(16.dp)) {
+        Text(sureUzun(ozet.toplam), style = yazi(28.sp, 300, Renk.Metin, (-0.8).sp))
+        Text(stringResource(R.string.grafik_alt, ozet.adet, ozet.cevapsiz), style = yazi(12.sp, 500, Renk.Soluk),
+            modifier = Modifier.padding(top = 2.dp))
+        val vurgu = Renk.Nane
+        val kirmizi = Renk.KirmiziAcik
+        Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(110.dp)) {
+            val bw = size.width / 30f
+            val tavan = size.height - 10.dp.toPx()
+            for (i in 0 until 30) {
+                val oran = (acilis.value * 1.4f - i / 45f).coerceIn(0f, 1f)
+                val h = maxOf(3.dp.toPx(), ozet.sure[i].toFloat() / enFazla * tavan) * oran
+                val renk = if (i == 29) vurgu else vurgu.copy(alpha = 0.5f)
+                drawRoundRect(renk, Offset(i * bw + bw * 0.18f, size.height - h),
+                    androidx.compose.ui.geometry.Size(bw * 0.64f, h),
+                    androidx.compose.ui.geometry.CornerRadius(minOf(3.dp.toPx(), bw / 3f)))
+                if (ozet.cevapsizGun[i]) drawCircle(kirmizi, 2.5.dp.toPx(), Offset(i * bw + bw / 2, size.height - h - 6.dp.toPx()))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(bugun.minusDays(29), bugun.minusDays(14)).forEach { Text(it.format(tarih), style = yazi(10.5.sp, 500, Renk.Soluk2)) }
+            Text(stringResource(R.string.bugun), style = yazi(10.5.sp, 500, Renk.Soluk2))
+        }
+        Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GrafikKutusu(Modifier.weight(1f), stringResource(R.string.ortalama), if (ozet.ortalama > 0) sureUzun(ozet.ortalama) else "—")
+            GrafikKutusu(Modifier.weight(1f), stringResource(R.string.en_cok),
+                ozet.enCokSaat?.let { "%02d–%02d".format(it, (it + 2) % 24) } ?: "—")
+        }
+    }
+}
+
+private class GrafikOzeti(
+    val sure: IntArray, val cevapsizGun: BooleanArray, val adet: Int, val cevapsiz: Int,
+    val toplam: Int, val ortalama: Int, val enCokSaat: Int?,
+)
+
+@Composable
+private fun GrafikKutusu(modifier: Modifier, ad: String, deger: String) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2).padding(12.dp)) {
+        Text(ad, style = yazi(11.5.sp, 600, Renk.Soluk))
+        Text(deger, style = yazi(16.sp, 700, Renk.Metin), modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** 8040 sn → "2 sa 14 dk"; 446 sn → "7 dk 26 sn". */
+private fun sureUzun(sn: Int): String = when {
+    sn >= 3600 -> "${sn / 3600} sa ${(sn % 3600) / 60} dk"
+    sn >= 60 -> "${sn / 60} dk ${sn % 60} sn"
+    else -> "$sn sn"
+}
+
+/** Görüşme sonrası özetten eklenen notlar; en yenisi üstte, sağdaki çarpıyla silinir. */
+@Composable
+private fun KisiNotlari(numara: String) {
+    val surum by com.erkan.hat.Notlar.surum.collectAsState()
+    val notlar = remember(numara, surum) { com.erkan.hat.Notlar.oku(numara) }
+    if (notlar.isEmpty()) return
+    Text(stringResource(R.string.notlar).uppercase(), style = BolumBasligi,
+        modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
+    Column(Modifier.padding(horizontal = 18.dp).clip(Yuvarlak22).background(Renk.Kart).border(1.dp, Renk.Cizgi3, Yuvarlak22)) {
+        notlar.forEachIndexed { i, n ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi3))
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+                verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(n.metin, style = yazi(14.5.sp, 500, Renk.Metin))
+                    Text(Instant.ofEpochMilli(n.zaman).atZone(ZoneId.systemDefault()).format(tarihSaat),
+                        style = yazi(12.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
+                }
+                Box(Modifier.size(36.dp).clip(CircleShape).basinca(0.9f, { com.erkan.hat.Notlar.sil(numara, n.zaman) },
+                    stringResource(R.string.sil)), contentAlignment = Alignment.Center) {
+                    Ikon(Simge.KAPAT, Renk.Soluk, 16.dp, kalinlik = 2.2f)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Kişiye özel arama afişi düzenleyicisi: arka plan (Varsayılan / Fotoğraf / Resim seç / Renk), renk paleti ve
+ * gelen arama animasyonu. Soldaki küçük önizleme seçimle anında değişir; kayıt hemen yapılır.
+ */
+@Composable
+private fun AfisBolumu(ad: String, numara: String) {
+    if (numara.isBlank()) return
+    val ctx = LocalContext.current
+    val kapsam = rememberCoroutineScope()
+    val surum by com.erkan.hat.Afisler.surum.collectAsState()
+    val afis = remember(numara, surum) { com.erkan.hat.Afisler.oku(numara) }
+    val rehberFotosu = kisiFotosu(ad, numara, portre = true)
+    val gorsel by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, numara, afis, surum) {
+        value = afis?.let { com.erkan.hat.Afisler.gorsel(numara, it)?.asImageBitmap() }
+    }
+    val onizleme = gorsel ?: if (afis?.tur == com.erkan.hat.AfisTuru.FOTO) rehberFotosu else null
+    val sec = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) kapsam.launch {
+            if (com.erkan.hat.Afisler.resimKaydet(numara, uri))
+                com.erkan.hat.Afisler.yaz(numara, com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RESIM, afis?.palet ?: 0, afis?.tema))
+            else Toast.makeText(ctx, R.string.afis_resim_hata, Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun yaz(yeni: com.erkan.hat.Afis?) = com.erkan.hat.Afisler.yaz(numara, yeni)
+
+    Text(stringResource(R.string.arama_afisi).uppercase(), style = BolumBasligi,
+        modifier = Modifier.padding(top = 26.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
+    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(Yuvarlak22).background(Renk.Kart)
+        .border(1.dp, Renk.Cizgi3, Yuvarlak22).padding(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Küçük önizleme: gelen arama ekranının oranında.
+            Box(Modifier.size(92.dp, 168.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Yuzey2)
+                .border(1.dp, Renk.Cizgi, RoundedCornerShape(18.dp))) {
+                if (onizleme != null) androidx.compose.foundation.Image(onizleme, null, Modifier.matchParentSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else Box(Modifier.align(Alignment.Center)) { Avatar(ad, 46.dp, numara = numara) }
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.3f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+                Text(ad, style = yazi(15.sp, 800, Color.White, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 6.dp, bottom = 22.dp))
+                Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 7.dp).fillMaxWidth().height(10.dp)
+                    .clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.45f)))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.afis_arka_plan), style = yazi(12.sp, 600, Renk.Soluk))
+                val tur = afis?.tur
+                AfisCipleri(buildList {
+                    add(Triple(stringResource(R.string.varsayilan), tur == null) { yaz(null) })
+                    if (rehberFotosu != null) add(Triple(stringResource(R.string.afis_fotograf), tur == com.erkan.hat.AfisTuru.FOTO) {
+                        yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.FOTO, afis?.palet ?: 0, afis?.tema))
+                    })
+                    add(Triple(stringResource(R.string.afis_resim_sec), tur == com.erkan.hat.AfisTuru.RESIM) {
+                        sec.launch(androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                    add(Triple(stringResource(R.string.afis_renk), tur == com.erkan.hat.AfisTuru.RENK) {
+                        yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, afis?.palet ?: 0, afis?.tema))
+                    })
+                })
+                if (tur == com.erkan.hat.AfisTuru.RENK) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.erkan.hat.AfisPaletleri.forEachIndexed { i, p ->
+                        val secili = afis.palet == i
+                        Box(Modifier.size(30.dp).then(if (secili) Modifier.border(2.dp, Renk.Metin, CircleShape) else Modifier)
+                            .padding(if (secili) 4.dp else 0.dp).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(p[0]), Color(p[1]), Color(p[2]))))
+                            .basinca(0.9f, { yaz(afis.copy(palet = i)) }))
+                    }
+                }
+            }
+        }
+        if (afis != null) {
+            Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk), modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+            AfisCipleri(buildList {
+                add(Triple(stringResource(R.string.varsayilan), afis.tema == null) { yaz(afis.copy(tema = null)) })
+                GelenArka.entries.filter { it != GelenArka.FOTO }.forEach { t ->
+                    add(Triple(stringResource(t.ad), afis.tema == t) { yaz(afis.copy(tema = t)) })
+                }
+            })
+        }
+    }
+}
+
+@Composable
+private fun AfisCipleri(cipler: List<Triple<String, Boolean, () -> Unit>>) {
+    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        cipler.forEach { (ad, secili, tikla) ->
+            Text(ad, style = yazi(12.5.sp, 650, if (secili) Renk.Siyah10 else Renk.Metin), maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (secili) Renk.Metin else Renk.Yuzey2)
+                    .basinca(0.95f, tikla, ad).padding(horizontal = 12.dp, vertical = 8.dp))
+        }
+    }
+}

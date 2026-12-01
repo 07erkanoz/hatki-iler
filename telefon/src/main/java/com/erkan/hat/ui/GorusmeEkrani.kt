@@ -185,8 +185,13 @@ internal fun GorusmeEkrani(
             val r = 260.dp.toPx()
             drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
         }
-        val ciftBolme = ekranDurusu == EkranDurusu.GENIS || ekranDurusu == EkranDurusu.KITAP
-        val masaustu = ekranDurusu == EkranDurusu.MASAUSTU
+        // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
+        // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
+        // düzeni (iki sütun) kalıyordu. Kitap ve masaüstü duruşları da ancak yeterince geniş pencerede geçerlidir.
+        val pencereEni = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val genis = pencereEni >= 600
+        val masaustu = ekranDurusu == EkranDurusu.MASAUSTU && pencereEni >= 480
+        val ciftBolme = genis && !masaustu
 
         val ustBilgi: @Composable () -> Unit = {
             // Hat etiketi: nokta, operatör ve HD / Wi-Fi tek satırda.

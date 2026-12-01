@@ -42,6 +42,8 @@ enum class GelenArka(@param:StringRes val ad: Int, @param:StringRes val aciklama
     FOTO(R.string.arka_foto, R.string.arka_foto_aciklama),
     YORUNGE(R.string.arka_yorunge, R.string.arka_yorunge_aciklama),
     ISIK(R.string.arka_isik, R.string.arka_isik_aciklama),
+    /** Görüşme ekranındaki boydan boya çizgi gelen aramada zil gibi atar. Sona eklendi: sıra numaraları korunur. */
+    HAT(R.string.arka_hat, R.string.arka_hat_aciklama),
 }
 
 enum class GelenCevaplama(@param:StringRes val ad: Int) {
@@ -68,6 +70,16 @@ internal fun GelenTemaZemini(
         GelenArka.ISIK -> Color(0xFF548F88)
         else -> renk
     }
+    // Hat çizgisi için kesintisiz zaman (12 sn'lik evre her turda başa sardığından çizgi zıplardı).
+    val hatZamani = if (tema == GelenArka.HAT) {
+        val z = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        LaunchedEffect(hareketli) {
+            if (!hareketli) return@LaunchedEffect
+            val bas = androidx.compose.runtime.withFrameMillis { it }
+            while (true) androidx.compose.runtime.withFrameMillis { z.floatValue = (it - bas) / 1000f }
+        }
+        z
+    } else null
     Box(modifier.background(zemin).drawWithCache {
         val merkez = Offset(size.width * 0.5f, size.height * 0.40f)
         val yaricap = (size.minDimension * 0.82f).coerceAtLeast(1f)
@@ -105,6 +117,25 @@ internal fun GelenTemaZemini(
                             scale(1.42f, 0.56f, merkez) { drawCircle(ikinciIsik, yaricap, merkez) }
                         }
                     }
+                }
+                GelenArka.HAT -> {
+                    drawCircle(isik, yaricap, merkez)
+                    val t = hatZamani?.floatValue ?: 0.6f
+                    // Zil ritmi: saniyede iki vuruş gibi genlik atar.
+                    val zil = if (hareketli) 0.35f + 0.65f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.7f
+                    val yukseklik = 150.dp.toPx()
+                    val yol = androidx.compose.ui.graphics.Path()
+                    val adim = 220
+                    for (i in 0..adim) {
+                        val u = i / adim.toFloat()
+                        val zarf = sin(PI.toFloat() * u)
+                        val d = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
+                        val y = merkez.y + zarf * zil * d * yukseklik / 2f * 0.62f
+                        if (i == 0) yol.moveTo(0f, y) else yol.lineTo(size.width * u, y)
+                    }
+                    drawLine(Renk.Nane.copy(alpha = 0.14f), Offset(0f, merkez.y), Offset(size.width, merkez.y), 1.dp.toPx())
+                    drawPath(yol, Renk.Nane.copy(alpha = 0.2f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(yol, Renk.Nane, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
                 }
                 else -> drawCircle(isik, yaricap, merkez)
             }
