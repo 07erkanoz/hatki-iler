@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.erkan.hat.ui
 
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,11 +103,12 @@ fun KisiEkrani(
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
         if (foto != null) {
             // Fotoğraf varsa ekranın üstünü kaplar, alta doğru zemine karışır; ad ve numara üstüne biner.
-            androidx.compose.foundation.Image(foto, null, Modifier.fillMaxWidth().height(440.dp).kaydirmayla()
-                .graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 1.06f - 0.06f * pop.value; scaleX = s; scaleY = s },
+            // One UI: fotoğraf ortada yuvarlak; arkada aynı fotoğraf bulanık ve soluk, aşağı doğru zemine karışır.
+            androidx.compose.foundation.Image(foto, null, Modifier.fillMaxWidth().height(380.dp).kaydirmayla()
+                .blur(40.dp).graphicsLayer { alpha = 0.5f * pop.value.coerceAtMost(1f) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Box(Modifier.fillMaxWidth().height(441.dp).kaydirmayla().background(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent, 0.62f to Color.Transparent, 1f to Renk.Zemin)))
+            Box(Modifier.fillMaxWidth().height(381.dp).kaydirmayla().background(Brush.verticalGradient(
+                0f to Renk.Zemin.copy(alpha = 0.35f), 0.55f to Renk.Zemin.copy(alpha = 0.6f), 1f to Renk.Zemin)))
         } else Canvas(Modifier.fillMaxWidth().height(320.dp).offset(y = (-120).dp).kaydirmayla()) {
             val r = 210.dp.toPx() * (1f + 0.08f * h)
             drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.30f * (0.7f + 0.3f * h)), Color.Transparent),
@@ -114,11 +117,12 @@ fun KisiEkrani(
         }
         Column(Modifier.fillMaxSize().verticalScroll(kaydirma).statusBarsPadding().padding(top = 8.dp, bottom = 110.dp)) {
             Spacer(Modifier.height(44.dp))
-            Column(Modifier.fillMaxWidth().padding(top = if (foto != null) 250.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (foto == null) Avatar(ad, 128.dp, RoundedCornerShape(44.dp), 44.sp, Color(0xFF0A1A24), 800,
-                    Modifier.graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 0.82f + 0.18f * pop.value; scaleX = s; scaleY = s }, numara = numara)
-                if (foto == null) Spacer(Modifier.height(14.dp))
-                Text(ad, style = yazi(if (foto != null) 34.sp else 30.sp, 800, Renk.Metin, (-0.9).sp), textAlign = TextAlign.Center,
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Avatar(ad, 128.dp, CircleShape, 44.sp, Color(0xFF0A1A24), 800,
+                    Modifier.kaydirmayla().graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 0.82f + 0.18f * pop.value; scaleX = s; scaleY = s }
+                        .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black), numara = numara)
+                Spacer(Modifier.height(16.dp))
+                Text(ad, style = yazi(30.sp, 800, Renk.Metin, (-0.9).sp), textAlign = TextAlign.Center,
                     modifier = Modifier.yuksel(100).padding(horizontal = 22.dp))
                 // Numaraya dokununca kopyalanır.
                 Text("${numaraBicimi(numara)} · ${stringResource(R.string.mobil)}", style = yazi(15.sp, 600, Renk.Soluk),
@@ -128,6 +132,10 @@ fun KisiEkrani(
             Row(Modifier.padding(top = 26.dp, start = 18.dp, end = 18.dp).yuksel(180), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Eylem(Modifier.weight(1f), Simge.TELEFON, stringResource(R.string.ara), Renk.Nane, Renk.NaneKoyu, dolu = false, tikla = ara)
                 if (mesaj != null) Eylem(Modifier.weight(1f), Simge.MESAJ, stringResource(R.string.mesaj), tikla = mesaj)
+                // Operatör görüntülü araması yalnız hat destekliyorsa (One UI'daki gibi).
+                val goruntulu = remember { com.erkan.hat.Telefon.goruntuluDestekli() }
+                if (goruntulu) Eylem(Modifier.weight(1f), Simge.VIDEO, stringResource(R.string.goruntulu_kisa),
+                    tikla = { com.erkan.hat.Telefon.ara(numara, goruntulu = true) })
                 val fr by animateColorAsState(if (favori) Renk.Sari else Renk.Metin, label = "fav")
                 Eylem(Modifier.weight(1f), Simge.YILDIZ, stringResource(if (favori) R.string.favori else R.string.favorile),
                     yaziRengi = fr, dolu = favori, tikla = favoriDegistir)
@@ -136,6 +144,18 @@ fun KisiEkrani(
                     tikla = { com.erkan.hat.Kisiler.duzenle(ctx, kisiId) })
                 else Eylem(Modifier.weight(1f), Simge.KISI_EKLE, stringResource(R.string.kisi_ekle),
                     tikla = { com.erkan.hat.Kisiler.yeni(ctx, numara) })
+            }
+            // Numara kartı: dokununca kopyalanır, sağda mesaj.
+            Row(Modifier.padding(top = 20.dp, start = 18.dp, end = 18.dp).fillMaxWidth().yuksel(190).clip(Yuvarlak22)
+                .background(Renk.Kart).border(1.dp, Renk.Cizgi3, Yuvarlak22)
+                .basinca(0.98f, kopyala, stringResource(R.string.kopyala)).padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(numaraBicimi(numara), style = yazi(16.sp, 700, Renk.Metin))
+                    Text(stringResource(R.string.mobil), style = yazi(12.5.sp, 500, Renk.Soluk))
+                }
+                if (mesaj != null) Box(Modifier.size(44.dp).clip(CircleShape).basinca(0.9f, mesaj, stringResource(R.string.mesaj)),
+                    contentAlignment = Alignment.Center) { Ikon(Simge.MESAJ, Renk.Soluk, 20.dp) }
             }
             if (wa.varMi) {
                 Text("WhatsApp".uppercase(), style = BolumBasligi,

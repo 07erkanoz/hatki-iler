@@ -43,7 +43,7 @@
     <string name="reddedilen">Reddedilen</string>
     <string name="gecmis_bos">Arama geçmişi henüz gelmedi</string>
     <string name="sik_arananlar">Sık arananlar</string>
-    <string name="son_30_gun">son 90 gün</string>
+    <string name="son_90_gun">son 90 gün</string>
     <string name="arama_sayisi">%1$d arama</string>
     <string name="duzenle">Düzenle</string>
     <string name="bitti">Bitti</string>
@@ -410,4 +410,6 @@
     <string name="bugun_cevapsiz">Bugün %1$d cevapsız arama</string>
     <string name="bugun_cevapsiz_yok">Bugün cevapsız arama yok</string>
     <string name="favori_sayisi">%1$d favori</string>
+    <string name="goruntulu_kisa">Görüntülü</string>
+    <string name="mesajla_yanitla">Mesajla yanıtla</string>
 </resources>

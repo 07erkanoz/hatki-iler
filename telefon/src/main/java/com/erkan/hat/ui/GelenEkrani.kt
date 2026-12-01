@@ -296,7 +296,7 @@ fun GelenEkrani(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
-                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Metin) {
+                    if (mesaj != null) Cip(Simge.MESAJ, stringResource(if (genis) R.string.mesajla_yanitla else R.string.mesaj), Renk.Metin) {
                         if (sonuc == 0) {
                             if (mesajlaReddet != null) hizliYanitAcik = true
                             else { mesaj(); bitir(-1) }

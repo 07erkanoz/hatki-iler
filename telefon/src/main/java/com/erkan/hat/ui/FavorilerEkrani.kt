@@ -177,7 +177,7 @@ fun FavorilerEkrani(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(stringResource(R.string.sik_arananlar).uppercase(), style = BolumBasligi, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.son_30_gun), style = yazi(12.sp, 600, Renk.Soluk2))
+                Text(stringResource(R.string.son_90_gun), style = yazi(12.sp, 600, Renk.Soluk2))
             }
             val enCok = sik.first().second.toFloat()
             sik.forEachIndexed { i, (k, adet) ->

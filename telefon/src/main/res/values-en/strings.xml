@@ -41,7 +41,7 @@
     <string name="reddedilen">Declined</string>
     <string name="gecmis_bos">Call history hasn\'t arrived yet</string>
     <string name="sik_arananlar">Frequently called</string>
-    <string name="son_30_gun">last 90 days</string>
+    <string name="son_90_gun">last 90 days</string>
     <string name="arama_sayisi">%1$d calls</string>
     <string name="duzenle">Edit</string>
     <string name="bitti">Done</string>
@@ -408,4 +408,6 @@
     <string name="bugun_cevapsiz">%1$d missed calls today</string>
     <string name="bugun_cevapsiz_yok">No missed calls today</string>
     <string name="favori_sayisi">%1$d favourites</string>
+    <string name="goruntulu_kisa">Video</string>
+    <string name="mesajla_yanitla">Reply with message</string>
 </resources>

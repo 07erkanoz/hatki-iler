@@ -18,6 +18,10 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 9 | Widget ayarları (saydamlık vb.) kaydedilince uygulanmıyor | Yapıldı, denenmedi |
 | 10 | Widget'a kişi ekleme ve sıralama zor | Yapıldı, denenmedi (seçilenler sırasıyla, ↑ ↓ ×, aramalı ekleme) |
 | 11 | Favoriler widget'ı büyük, avatarlar küçük | Yapıldı, denenmedi (avatarlar widget'ı doldurur, en çok 12 kişi) |
+| 12 | Rehber'de kaydırınca ince başlık çubuğu (harf başlıkları altına yapışır) | Yapıldı, denenmedi |
+| 13 | Kişi sayfası mockup 17'ye eşit: ortada yuvarlak fotoğraf, numara kartı, yuvarlak eylemler | Yapıldı, denenmedi |
+| 14 | Kişi sayfasında Görüntülü düğmesi (hat operatör görüntülü aramasını destekliyorsa görünür) | Yapıldı, denenmedi |
+| 15 | İç ekran gelen aramada "Mesajla yanıtla" düğme adı (mockup 15) | Yapıldı, denenmedi |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
