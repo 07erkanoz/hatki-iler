@@ -33,11 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * One UI büyük başlık yüksekliği: ekranın üst dörtte birinden biraz fazlası. Okunacak içerik aşağı iner, başparmak
+ * One UI büyük başlık yüksekliği: üstte nefes alacak kadar boşluk, ama sayfa boş görünmeyecek kadar sığ. Okunacak içerik aşağı iner, başparmak
  * listeye kolay uzanır. Kısa pencerelerde (kapak ekranı yatay, bölünmüş ekran) küçülür.
  */
 @Composable
-fun buyukBaslikBoyu(): Dp = (LocalConfiguration.current.screenHeightDp * 0.27f).dp.coerceIn(132.dp, 300.dp)
+fun buyukBaslikBoyu(): Dp {
+    // Telefonda ekranın ~%17'si; Fold iç ekranında (geniş ve uzun) başlık daha sığ tutulur, liste hemen başlar.
+    val y = LocalConfiguration.current
+    val oran = if (y.screenWidthDp >= 600) 0.11f else 0.17f
+    return (y.screenHeightDp * oran).dp.coerceIn(104.dp, 170.dp)
+}
 
 /**
  * Listenin ilk öğesi olarak konan büyük başlık: altta iri başlık, altında özet. Kaydırıldıkça hafifçe solar ve

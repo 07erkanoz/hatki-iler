@@ -172,6 +172,8 @@ private fun Uygulama() {
     }
     var tuslar by rememberSaveable { mutableStateOf(false) }
     var kisi by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Geniş ekranda her sekmenin sağ bölmede gösterdiği kişi. */
+    val sekmeSecimi = remember { androidx.compose.runtime.mutableStateMapOf<Sekme, String>() }
     var favoriSurum by remember { mutableIntStateOf(0) }
     var eksik by remember { mutableStateOf(false) }
     var hazir by remember { mutableStateOf(true) }
@@ -363,8 +365,22 @@ private fun Uygulama() {
         BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
-            LaunchedEffect(genis) {
-                if (genis && kisi == null) kisi = gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
+            // Her sayfanın kendi seçimi: Aramalar'da seçilen kişi Rehber'e geçince sağda kalmaz; Rehber kendi seçtiğini
+            // (ya da ilk kişisini), Favoriler ilk favorisini gösterir. Sayfaya dönünce o sayfanın son seçimi geri gelir.
+            LaunchedEffect(genis, sekme) {
+                if (!genis || sekme == Sekme.AYARLAR) return@LaunchedEffect
+                kisi = sekmeSecimi[sekme] ?: when (sekme) {
+                    Sekme.REHBER -> {
+                        val k = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr")).apply { strength = java.text.Collator.PRIMARY }
+                        rehber.filter { it.numara.isNotBlank() }.minWithOrNull { a, b -> k.compare(a.ad, b.ad) }?.numara
+                    }
+                    Sekme.FAVORILER -> Telefon.favoriler().firstOrNull()
+                    else -> gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
+                }
+            }
+            LaunchedEffect(kisi) {
+                val k = kisi
+                if (genis && k != null && sekme != Sekme.AYARLAR) sekmeSecimi[sekme] = k
             }
             // İç ekranda iki bölme her zaman korunur: tuş takımı ve Ayarlar sol bölmede açılır, kişi sağda kalır.
             if (genis && onizleme == 0) {
@@ -389,7 +405,7 @@ private fun Uygulama() {
                                     Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
                                         sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
                                         ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi)
-                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara)
+                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara, seciliNumara = kisi)
                                     else -> {}
                                 }
                             }

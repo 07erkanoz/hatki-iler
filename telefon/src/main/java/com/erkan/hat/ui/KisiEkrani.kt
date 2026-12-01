@@ -116,7 +116,7 @@ fun KisiEkrani(
                 radius = r, center = Offset(size.width / 2, size.height / 2 + 60.dp.toPx()))
         }
         Column(Modifier.fillMaxSize().verticalScroll(kaydirma).statusBarsPadding().padding(top = 8.dp, bottom = 110.dp)) {
-            Spacer(Modifier.height(44.dp))
+            Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Avatar(ad, 128.dp, CircleShape, 44.sp, Color(0xFF0A1A24), 800,
                     Modifier.kaydirmayla().graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 0.82f + 0.18f * pop.value; scaleX = s; scaleY = s }

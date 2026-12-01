@@ -260,15 +260,18 @@ fun AramalarEkrani(
     val gruplar = remember(gorunur, sadeceCevapsiz) {
         gorunur.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
             .groupBy { gun(it.zaman) }.mapValues { (_, kayitlar) ->
-                // Art arda aynı numaradan aynı türde aramalar tek satır; satır, içindeki bütün kayıtları taşır.
+                // Aynı gün aynı kişiyle bütün aramalar tek satır (arada başka kişi olsa da; tür fark etmez). Satır o
+                // kişinin günün en son aramasının yerinde durur ve içindeki bütün kayıtları taşır.
                 val birlesik = ArrayList<Pair<Kayit, MutableList<Kayit>>>()
+                val satirIndeksi = HashMap<String, Int>()
                 for (kayit in kayitlar) {
-                    val son = birlesik.lastOrNull()
-                    // Aynı kişiyle art arda aramalar türünden bağımsız tek satır (cevapsız, giden, gelen birlikte).
-                    if (son != null && kayit.numara.isNotBlank() &&
-                        com.erkan.hat.ayniNumara(son.first.numara, kayit.numara)) {
-                        son.second.add(kayit)
-                    } else birlesik.add(kayit to mutableListOf(kayit))
+                    val anahtar = com.erkan.hat.numaraAnahtari(kayit.numara)
+                    val i = if (anahtar.isNotBlank()) satirIndeksi[anahtar] else null
+                    if (i != null) birlesik[i].second.add(kayit)
+                    else {
+                        if (anahtar.isNotBlank()) satirIndeksi[anahtar] = birlesik.size
+                        birlesik.add(kayit to mutableListOf(kayit))
+                    }
                 }
                 birlesik
             }

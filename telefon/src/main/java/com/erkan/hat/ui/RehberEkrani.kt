@@ -68,7 +68,9 @@ fun basHarf(ad: String): String {
 /** Samsung rehberi: Türkçe sıralı, baş harfe göre bölümlü, yan harf diziniyle hızlı kayan liste. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
+fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> Unit,
+    /** Fold iç ekranda sağda açık olan kişi; listede vurgulanır. */
+    seciliNumara: String? = null) {
     val gorunum = Gorunum.liste(ListeTuru.REHBER)
     var sorgu by rememberSaveable { mutableStateOf("") }
     val siralı = remember(rehber) {
@@ -123,7 +125,8 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
                             .padding(start = 26.dp, top = if (yapisik) cubukBoyu + 10.dp else 14.dp, bottom = 6.dp))
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
-                    RehberSatiri(k, gorunum, { kisiAc(k.numara) }, { ara(k.numara) })
+                    RehberSatiri(k, gorunum, { kisiAc(k.numara) }, { ara(k.numara) },
+                        secili = seciliNumara != null && com.erkan.hat.ayniNumara(k.numara, seciliNumara))
                 }
             }
         }
@@ -171,9 +174,9 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
 }
 
 @Composable
-private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit) {
+private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit, secili: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = ac).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().then(if (secili) Modifier.background(Renk.Nane.copy(alpha = 0.10f)) else Modifier).clickable(onClick = ac).heightIn(min = 48.dp)
             .padding(start = 22.dp, end = 34.dp, top = gorunum.dikeyBosluk, bottom = gorunum.dikeyBosluk),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
