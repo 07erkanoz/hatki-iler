@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class SimHat(
     val kimlik: String, val tutamac: PhoneAccountHandle, val sira: Int, val ad: String,
     val numara: String, val esim: Boolean, val renk: Int,
+    /** Şebeke / operatör adı (Turkcell, Vodafone…); bilinmiyorsa boş. */
+    val operator: String = "",
 )
 
 /** Giden aramada hangi hattın kullanılacağı. SISTEM: Android'in kendi ayarı (her seferinde sor dahil). */
@@ -57,10 +59,16 @@ object Hatlar {
                 else @Suppress("DEPRECATION") abone?.number
             }.getOrNull().orEmpty().ifBlank { hesap.address?.schemeSpecificPart.orEmpty() }
             val ad = (abone?.displayName?.toString() ?: hesap.label?.toString()).orEmpty().ifBlank { "SIM $sira" }
+            val operator = runCatching {
+                (if (altId >= 0) tm.createForSubscriptionId(altId) else tm).networkOperatorName
+            }.getOrNull().orEmpty().ifBlank { abone?.carrierName?.toString().orEmpty() }.trim()
             SimHat(h.id, h, sira, ad, numara, abone?.isEmbedded == true,
-                sp.getInt("renk_${h.id}", Renkler[(sira - 1).coerceIn(0, 1)]))
+                sp.getInt("renk_${h.id}", Renkler[(sira - 1).coerceIn(0, 1)]), operator)
         }.sortedBy { it.sira }
     }
+
+    /** "SIM 1", "SIM", "Slot 2" gibi bilgi taşımayan hat etiketleri. */
+    fun genelAd(ad: String): Boolean = Regex("""^\s*(e?SIM|Slot|Yuva|Hat)\s*\d*\s*$""", RegexOption.IGNORE_CASE).matches(ad)
 
     fun bul(kimlik: String?): SimHat? = kimlik?.let { k -> _liste.value.firstOrNull { it.kimlik == k } }
     fun bul(h: PhoneAccountHandle?): SimHat? = h?.let { bul(it.id) }
