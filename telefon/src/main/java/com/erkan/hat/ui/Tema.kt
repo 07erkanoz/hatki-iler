@@ -93,6 +93,8 @@ object Gorunum {
     private val _buyukAvatar = mutableStateOf(true)
     private val _tamEkran = mutableStateOf(true)
     private val _vurgu = mutableIntStateOf(0)
+    private val _duvarVurgu = mutableStateOf(false)
+    private val _duvarRengi = mutableStateOf<Color?>(null)
     private val _otoHoparlor = mutableStateOf(false)
     private val _baglaninca = mutableStateOf(true)
     private val rehberListesi = mutableStateOf(ListeGorunumu())
@@ -118,6 +120,7 @@ object Gorunum {
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
         _tamEkran.value = Tercih.sayi("tam_ekran", 1) == 1
         _vurgu.intValue = Tercih.sayi("vurgu", 0).coerceIn(0, VurguRenkleri.size - 1)
+        _duvarVurgu.value = Tercih.sayi("vurgu_duvar", 0) == 1
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
         _baglaninca.value = Tercih.sayi("baglaninca_titres", 1) == 1
         rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
@@ -144,9 +147,36 @@ object Gorunum {
     var vurgu: Int
         get() = _vurgu.intValue
         set(v) { _vurgu.intValue = v; Tercih.sayiYaz("vurgu", v) }
-    val vurguRengi: Color get() = if (_vurgu.intValue == 0) renk.vurgu else VurguRenkleri[_vurgu.intValue]
-    val vurguKoyu: Color get() = if (_vurgu.intValue == 0) renk.vurguKoyu
+    /** Açıkken vurgu rengi duvar kağıdından alınır ([duvarRenginiOku]); okunamazsa seçili vurgu kullanılır. */
+    var duvarVurgu: Boolean
+        get() = _duvarVurgu.value
+        set(v) { _duvarVurgu.value = v; Tercih.sayiYaz("vurgu_duvar", if (v) 1 else 0) }
+    val duvarRengi: Color? get() = _duvarRengi.value
+    private val duvardan: Color? get() = _duvarRengi.value?.takeIf { _duvarVurgu.value }
+
+    val vurguRengi: Color get() = duvardan ?: if (_vurgu.intValue == 0) renk.vurgu else VurguRenkleri[_vurgu.intValue]
+    val vurguKoyu: Color get() = duvardan?.let { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.88f) }
+        ?: if (_vurgu.intValue == 0) renk.vurguKoyu
         else androidx.compose.ui.graphics.lerp(VurguRenkleri[_vurgu.intValue], Color.Black, 0.88f)
+
+    /**
+     * Duvar kağıdının baskın rengini okur (izin gerektirmez). Koyu zeminde okunur kalsın diye çok koyu renkler
+     * açılır, çok soluk renkler biraz doyurulur.
+     */
+    fun duvarRenginiOku(c: android.content.Context) {
+        val renk = runCatching {
+            val wm = android.app.WallpaperManager.getInstance(c)
+            val r = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
+            (r.secondaryColor?.takeIf { renkCanliligi(it.toArgb()) > renkCanliligi(r.primaryColor.toArgb()) } ?: r.primaryColor).toArgb()
+        }.getOrNull() ?: run { _duvarRengi.value = null; return }
+        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(renk, it) }
+        hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
+        hsv[2] = hsv[2].coerceAtLeast(0.86f)
+        _duvarRengi.value = Color(android.graphics.Color.HSVToColor(hsv))
+    }
+
+    private fun renkCanliligi(argb: Int): Float =
+        FloatArray(3).also { android.graphics.Color.colorToHSV(argb, it) }.let { it[1] * it[2] }
     var gelenArka: GelenArka
         get() = GelenArka.entries[_gelenArka.intValue]
         set(v) { _gelenArka.intValue = v.ordinal; Tercih.sayiYaz("gelen_arka", v.ordinal) }

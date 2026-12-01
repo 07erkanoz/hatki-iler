@@ -348,6 +348,10 @@ private fun Uygulama() {
     CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Zemin)) {
             val genis = maxWidth >= 600.dp
+            // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
+            LaunchedEffect(genis) {
+                if (genis && kisi == null) kisi = gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
+            }
             if (genis && !ayarlar && !tuslar && onizleme == 0 && !aramaEkle) {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(0.48f).fillMaxHeight()) {
@@ -369,7 +373,7 @@ private fun Uygulama() {
                                     }
                                     Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
                                         sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
-                                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) })
+                                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi)
                                     Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara)
                                     else -> {}
                                 }
@@ -402,7 +406,11 @@ private fun Uygulama() {
                                     favoriDegistir = { Telefon.favoriDegistir(secili); favoriSurum++ })
                             }
                         } else {
-                            Text(stringResource(R.string.kisi_secin), style = yazi(15.sp, 600, Renk.Soluk))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                com.erkan.hat.ui.Ikon(com.erkan.hat.ui.Simge.KISI, Renk.Soluk2, 44.dp, kalinlik = 1.6f)
+                                Text(stringResource(R.string.kisi_secin), style = yazi(15.sp, 600, Renk.Soluk),
+                                    modifier = Modifier.padding(top = 12.dp))
+                            }
                         }
                     }
                 }

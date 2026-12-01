@@ -12,10 +12,19 @@ class HatUygulamasi : Application() {
     override fun onCreate() {
         super.onCreate()
         Tercih.baslat(this)
+        Notlar.baslat(this)
+        Afisler.baslat(this)
         Gorunum.baslat()
+        // Duvar kağıdı değişince "Duvar kağıdından" vurgu rengi de güncellenir.
+        Gorunum.duvarRenginiOku(this)
+        runCatching {
+            android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(
+                { _, _ -> Gorunum.duvarRenginiOku(this) }, android.os.Handler(mainLooper))
+        }
         Foto.baslat(this)
         Bildirim.kanallar(this)
         Telefon.baslat(this)
+        Widgetlar.baslat(this)
         CoroutineScope(Dispatchers.Main.immediate).launch {
             snapshotFlow { Gorunum.tema to Gorunum.vurgu }.drop(1).collect {
                 Bildirim.temayiGuncelle(this@HatUygulamasi)

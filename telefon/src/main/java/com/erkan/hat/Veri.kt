@@ -32,7 +32,8 @@ data class Ek(
 /** [yildiz] rehberde yıldızlı (favori). */
 data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val foto: Boolean = false, val yildiz: Boolean = false)
 
-enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN }
+/** [ENGELLI]: engelli listesindeki numara aradı; sistem çaldırmadan reddetti. */
+enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN, ENGELLI }
 
 /** Arama geçmişinden bir satır. [zaman] milisaniye, [sure] saniye. */
 data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int, val kimlik: Long? = null)

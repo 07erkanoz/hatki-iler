@@ -1,5 +1,7 @@
 package com.erkan.hat.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.collectAsState
 import android.Manifest
 import android.app.NotificationManager
@@ -191,6 +193,8 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                     }
                                 }
                                 Text(stringResource(R.string.vurgu_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+                                Ayrac()
+                                DuvarVurgusuSatiri()
                             }
                         }
 
@@ -493,6 +497,30 @@ private fun IzinSatiri(ad: String, neden: String, verildi: Boolean?, iste: () ->
                 Text(stringResource(if (verildi == null) R.string.ayari_ac else R.string.izin_ver),
                     style = yazi(13.sp, 800, if (verildi == false) Renk.NaneKoyu else Renk.Metin))
             }
+        }
+    }
+}
+
+/** "Duvar kağıdından": açıkken vurgu rengi duvar kağıdından alınır; sağda alınan renk ve anahtar. */
+@Composable
+private fun DuvarVurgusuSatiri() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { Gorunum.duvarRenginiOku(ctx) }
+    val acik = Gorunum.duvarVurgu
+    val duvar = Gorunum.duvarRengi
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).basinca(0.98f, {
+        Gorunum.duvarRenginiOku(ctx); Gorunum.duvarVurgu = !acik
+    }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.duvardan), style = yazi(15.sp, 600, Renk.Metin))
+            Text(stringResource(if (duvar == null) R.string.duvardan_yok else R.string.duvardan_aciklama),
+                style = yazi(12.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+        }
+        if (duvar != null) Box(Modifier.padding(end = 12.dp).size(26.dp).clip(CircleShape).background(duvar))
+        val zemin by androidx.compose.animation.animateColorAsState(if (acik) Renk.Nane else Renk.Yuzey2, label = "anahtar")
+        val kayma by androidx.compose.animation.core.animateDpAsState(if (acik) 20.dp else 0.dp, label = "kayma")
+        Box(Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(zemin).padding(3.dp)) {
+            Box(Modifier.offset(x = kayma).size(20.dp).clip(CircleShape).background(if (acik) Renk.NaneKoyu else Renk.Soluk))
         }
     }
 }

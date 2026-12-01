@@ -49,5 +49,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.window:window:1.4.0")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
     "benchmarkImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
 }
