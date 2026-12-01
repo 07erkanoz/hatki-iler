@@ -450,4 +450,6 @@
     <string name="paylas">Paylaş</string>
     <string name="whatsapp_mesaj">WhatsApp\'tan mesaj</string>
     <string name="numarayi_kopyala">Numarayı kopyala</string>
+    <string name="not_kisa">Not</string>
+    <string name="gorusme_notu">GÖRÜŞME NOTU</string>
 </resources>

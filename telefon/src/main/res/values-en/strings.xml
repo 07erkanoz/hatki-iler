@@ -448,4 +448,6 @@
     <string name="paylas">Share</string>
     <string name="whatsapp_mesaj">Message on WhatsApp</string>
     <string name="numarayi_kopyala">Copy number</string>
+    <string name="not_kisa">Note</string>
+    <string name="gorusme_notu">CALL NOTE</string>
 </resources>
