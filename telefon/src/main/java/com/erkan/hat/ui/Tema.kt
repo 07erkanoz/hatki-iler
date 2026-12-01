@@ -270,7 +270,7 @@ object Renk {
     /** Sayfaların zemini: saydam arka planda boş (arkadaki duvar kâğıdı / Mica görünür). */
     val Sayfa get() = if (Gorunum.saydam) Color.Transparent else t.zemin
     /** Üste yapışan çubuklar (küçük başlık, harf başlığı) için zemin. */
-    val Cubuk get() = if (Gorunum.saydam) Color(0xFF0B0C0F).copy(alpha = 0.62f) else t.zemin.copy(alpha = 0.96f)
+    val Cubuk get() = if (Gorunum.saydam) Color(0xFF0B0C0F).copy(alpha = 0.62f) else t.zemin.copy(alpha = 0.985f)
     val Cizgi get() = t.cizgi
     val Cizgi2 get() = t.cizgi2
     val Cizgi3 get() = t.cizgi3

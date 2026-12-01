@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
@@ -320,12 +322,14 @@ private fun Uygulama() {
 
         // Listeler çubuğun arkasında zemine karışarak kaybolur.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.65f to (if (Gorunum.saydam) Color.Black.copy(alpha = 0.45f) else Renk.Zemin))))
         // Ada: solda yüzen sekme hapı, sağda tuş takımı.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
-            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
+        // Sekme hapı ve tuş takımı düğmesi yan yana, aralarında boşluk: hap genişlese de düğmeye yapışmaz.
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.weight(1f, fill = false))
+            TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
         }
 
         AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
@@ -429,11 +433,13 @@ private fun Uygulama() {
                             }
                         }
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(84.dp).background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Renk.Zemin.copy(alpha = 0f), 0.65f to Renk.Zemin)))
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
-                            TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
+                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 0.65f to (if (Gorunum.saydam) Color.Black.copy(alpha = 0.45f) else Renk.Zemin))))
+                        // Sekme hapı ve tuş takımı düğmesi yan yana, aralarında boşluk: hap genişlese de düğmeye yapışmaz.
+                        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.weight(1f, fill = false))
+                            TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
                         }
                         androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
                             exit = fadeOut(tween(180))) {

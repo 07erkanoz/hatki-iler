@@ -30,6 +30,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 21 | Arka plan seçeneği: Düz / Duvar kâğıdı / Bulanık / Mica, koyuluk ve bulanıklık ayarı (mockup 21) | Yapıldı, denenmedi |
 | 22 | Yüzer gelen arama kartı seçilen arka planı taşısın | Yapıldı, denenmedi (Bulanık'ta da Mica görünümü; aşağıya bkz.) |
 | 23 | Arama sonunda özet çıkmıyor (görüşme Hat'ın ana ekranında, başka uygulamada ya da yüzer hap açıkken bitince) | Yapıldı, denenmedi (özet kartı altta yüzer pencerede; "Üstte göster" izni gerekir) |
+| 24 | Tuş takımı düğmesi alt çubuğa yapışık | Yapıldı, denenmedi (düğme 54dp, araya 14dp boşluk; hap genişlese de değmez) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 

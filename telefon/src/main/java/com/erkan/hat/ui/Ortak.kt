@@ -171,14 +171,14 @@ private fun GezinmeOgesi(simge: String, ad: String, secili: Boolean, tikla: () -
 fun TusTakimiDugmesi(tikla: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(60.dp)
+            .size(54.dp)
             .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
             .background(Renk.Metin)
             .basinca(0.92f, tikla, androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.tuslar)),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(24.dp).drawBehind {
+        Box(Modifier.size(22.dp).drawBehind {
             val u = size.width / 24f
             val c = Renk.Zemin
             for (y in listOf(5f, 11f, 17f)) for (x in listOf(6f, 12f, 18f)) drawCircle(c, 1.8f * u, Offset(x * u, y * u))
