@@ -1,6 +1,7 @@
 package com.erkan.hat.ui
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.collectAsState
 import android.Manifest
@@ -76,10 +77,40 @@ import kotlinx.coroutines.withContext
 /** Hat varsayılan telefon uygulaması mı (aramalar ancak öyleyse buraya gelir). */
 fun varsayilanMi(c: Context): Boolean = c.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER)
 
+/** Aramalar ekranındaki uyarı şeridinde adıyla gösterilen, ilk eksik zorunlu izin. */
+enum class EksikIzin(val metin: Int) {
+    VARSAYILAN(R.string.eksik_varsayilan), REHBER(R.string.eksik_rehber), GECMIS(R.string.eksik_gecmis),
+    TELEFON(R.string.eksik_telefon), BILDIRIM(R.string.eksik_bildirim), TAM_EKRAN(R.string.eksik_tam_ekran),
+}
+
+fun eksikIzin(c: Context): EksikIzin? = when {
+    !varsayilanMi(c) -> EksikIzin.VARSAYILAN
+    !izinVar(c, Manifest.permission.READ_CONTACTS) -> EksikIzin.REHBER
+    !izinVar(c, Manifest.permission.READ_CALL_LOG) -> EksikIzin.GECMIS
+    !izinVar(c, Manifest.permission.CALL_PHONE) -> EksikIzin.TELEFON
+    !bildirimIzni(c) -> EksikIzin.BILDIRIM
+    !tamEkranIzni(c) -> EksikIzin.TAM_EKRAN
+    else -> null
+}
+
 /** Zorunlu izinlerden biri eksikse ya da varsayılan değilse true; Aramalar ekranındaki uyarı şeridi için. */
-fun izinEksik(c: Context): Boolean = !varsayilanMi(c) || !izinVar(c, Manifest.permission.READ_CONTACTS) ||
-    !izinVar(c, Manifest.permission.READ_CALL_LOG) || !izinVar(c, Manifest.permission.CALL_PHONE) ||
-    !bildirimIzni(c) || !tamEkranIzni(c)
+fun izinEksik(c: Context): Boolean = eksikIzin(c) != null
+
+/**
+ * Bildirim ve tam ekran izni için doğrudan ilgili sistem ayarını açar (true döner); diğerleri Hat'ın Ayarlar'ından
+ * istenir (false döner, çağıran Ayarlar'ı açar).
+ */
+fun eksikIzniSistemdeAc(c: Context, e: EksikIzin): Boolean = when (e) {
+    EksikIzin.BILDIRIM -> runCatching {
+        c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+    EksikIzin.TAM_EKRAN -> Build.VERSION.SDK_INT >= 34 && runCatching {
+        c.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+    else -> false
+}
 
 private fun pilSerbest(c: Context) =
     c.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
@@ -131,6 +162,8 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                             AyarBolumSatiri(AyarBolumu.GORUNUM, stringResource(R.string.ayar_gorunum_ozet)) { bolum = AyarBolumu.GORUNUM }
                             AyarBolumSatiri(AyarBolumu.BILDIRIM, stringResource(if (bildirimIzni(ctx))
                                 R.string.ayar_bildirim_acik else R.string.ayar_bildirim_kapali)) { bolum = AyarBolumu.BILDIRIM }
+                            AyarBolumSatiri(AyarBolumu.HATLAR, com.erkan.hat.Hatlar.liste.value.joinToString(" · ") { it.ad }
+                                .ifBlank { null }) { bolum = AyarBolumu.HATLAR }
                             AyarBolumSatiri(AyarBolumu.IZIN, stringResource(if (izinEksik(ctx))
                                 R.string.ayar_izin_eksik else R.string.varsayilan_evet)) { bolum = AyarBolumu.IZIN }
                             AyarBolumSatiri(AyarBolumu.ENGEL, null) { bolum = AyarBolumu.ENGEL }
@@ -251,6 +284,15 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                 IzinSatiri(stringResource(R.string.izin_telefon), stringResource(R.string.izin_telefon_neden),
                                     izinVar(ctx, Manifest.permission.CALL_PHONE)) { izinIste.launch(Manifest.permission.CALL_PHONE) }
                                 Ayrac()
+                                // Uyarı şeridi bunlara da bakar; burada da görünsün ki "izinler tam" ile çelişmesin.
+                                IzinSatiri(stringResource(R.string.izin_bildirim), stringResource(R.string.izin_bildirim_neden),
+                                    bildirimIzni(ctx)) { eksikIzniSistemdeAc(ctx, EksikIzin.BILDIRIM) }
+                                if (Build.VERSION.SDK_INT >= 34) {
+                                    Ayrac()
+                                    IzinSatiri(stringResource(R.string.izin_tam_ekran), stringResource(R.string.izin_tam_ekran_neden),
+                                        tamEkranIzni(ctx)) { eksikIzniSistemdeAc(ctx, EksikIzin.TAM_EKRAN) }
+                                }
+                                Ayrac()
                                 // Pil kısıtlaması: sistem Hat'ı uykuya almasın, arama ve bildirimler gecikmesin.
                                 IzinSatiri(stringResource(R.string.izin_arka_plan), stringResource(R.string.izin_arka_plan_neden), pilSerbest(ctx)) {
                                     ac(ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)))
@@ -258,6 +300,7 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                             }
                         }
                     }
+                    AyarBolumu.HATLAR -> HatAyarlari()
                     AyarBolumu.ENGEL -> {
                         Kart(Modifier.yuksel(240)) {
                             val engelli by com.erkan.hat.Telefon.engelli.collectAsState()
@@ -291,6 +334,7 @@ private enum class AyarBolumu(val baslik: Int, val simge: String) {
     GORUNUM(R.string.ayar_gorunum_ve_listeler, Simge.AYAR),
     BILDIRIM(R.string.ayar_bildirimler, "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4"),
     IZIN(R.string.ayar_telefon_ve_izinler, Simge.TELEFON_KUCUK),
+    HATLAR(R.string.hatlar, "M7 3h7l5 5v13H7z M10 12h6 M10 16h6"),
     ENGEL(R.string.engellenenler, Simge.ENGEL),
 }
 
@@ -521,6 +565,91 @@ private fun DuvarVurgusuSatiri() {
         val kayma by androidx.compose.animation.core.animateDpAsState(if (acik) 20.dp else 0.dp, label = "kayma")
         Box(Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(zemin).padding(3.dp)) {
             Box(Modifier.offset(x = kayma).size(20.dp).clip(CircleShape).background(if (acik) Renk.NaneKoyu else Renk.Soluk))
+        }
+    }
+}
+
+/** Ayarlar > Hatlar: SIM / eSIM listesi ve renkleri, giden arama tercihi, kişiye özel hat, eSIM yönetimi. */
+@Composable
+private fun HatAyarlari() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.erkan.hat.Hatlar.yenile() }
+    val hatlar by com.erkan.hat.Hatlar.liste.collectAsState()
+    var giden by remember { mutableStateOf(com.erkan.hat.Hatlar.giden) }
+    var kisiye by remember { mutableStateOf(com.erkan.hat.Hatlar.kisiyeOzel) }
+    var renkAcik by remember { mutableStateOf<String?>(null) }
+
+    Baslik(stringResource(R.string.sim_kartlar))
+    Kart {
+        Column {
+            if (hatlar.isEmpty()) Text(stringResource(R.string.hat_yok), style = yazi(14.sp, 500, Renk.Soluk), modifier = Modifier.padding(16.dp))
+            hatlar.forEachIndexed { i, h ->
+                if (i > 0) Ayrac()
+                Row(Modifier.fillMaxWidth().clickable { renkAcik = if (renkAcik == h.kimlik) null else h.kimlik }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HatNumarasi(h, boyut = 34.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(h.ad, style = yazi(15.sp, 700, Renk.Metin))
+                        Text(listOfNotNull(numaraBicimi(h.numara).takeIf { h.numara.isNotBlank() },
+                            stringResource(if (h.esim) R.string.esim else R.string.fiziksel_sim)).joinToString(" · "),
+                            style = yazi(12.5.sp, 500, Renk.Soluk))
+                    }
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(Color(h.renk)))
+                }
+                if (renkAcik == h.kimlik) Row(Modifier.fillMaxWidth().padding(start = 62.dp, end = 16.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.erkan.hat.Hatlar.Renkler.forEach { r ->
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(r))
+                            .then(if (r == h.renk) Modifier.border(2.dp, Renk.Metin, CircleShape) else Modifier)
+                            .clickable { com.erkan.hat.Hatlar.renkDegistir(h.kimlik, r) })
+                    }
+                }
+            }
+        }
+    }
+    if (hatlar.size >= 2) {
+        Baslik(stringResource(R.string.giden_aramalar))
+        Kart {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Secim(stringResource(R.string.giden_hat), listOf(R.string.giden_sistem, R.string.giden_sor, R.string.giden_sim1,
+                    R.string.giden_sim2, R.string.giden_son), giden.ordinal) {
+                    giden = com.erkan.hat.GidenHat.entries[it]; com.erkan.hat.Hatlar.giden = giden
+                }
+                Row(Modifier.fillMaxWidth().clickable { kisiye = !kisiye; com.erkan.hat.Hatlar.kisiyeOzel = kisiye },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.kisiye_ozel_hat), style = yazi(15.sp, 600, Renk.Metin))
+                        Text(stringResource(R.string.kisiye_ozel_hat_aciklama), style = yazi(12.sp, 500, Renk.Soluk))
+                    }
+                    val z by androidx.compose.animation.animateColorAsState(if (kisiye) Renk.Nane else Renk.Yuzey2, label = "k")
+                    val o by androidx.compose.animation.core.animateDpAsState(if (kisiye) 20.dp else 0.dp, label = "o")
+                    Box(Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(z).padding(3.dp)) {
+                        Box(Modifier.offset(x = o).size(20.dp).clip(CircleShape).background(if (kisiye) Renk.NaneKoyu else Renk.Soluk))
+                    }
+                }
+            }
+        }
+    }
+    // Hat seçim sayfasının önizlemesi: tek hatlı cihazda örnek ikinci hatla.
+    var onizle by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(12.dp))
+    Dugme(stringResource(R.string.hat_secim_onizle), ikincil = true) { onizle = true }
+    if (onizle) {
+        val ornekler = if (hatlar.size >= 2) hatlar else hatlar + listOfNotNull(hatlar.firstOrNull()?.copy(kimlik = "ornek",
+            sira = 2, ad = "Vodafone", numara = "05425551022", esim = true, renk = com.erkan.hat.Hatlar.Renkler[1]))
+        androidx.compose.ui.window.Dialog({ onizle = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            HatSecimSayfasi("05321234567", ornekler.ifEmpty { emptyList() }, sec = { _, _ -> onizle = false }, vazgec = { onizle = false })
+        }
+    }
+    Baslik(stringResource(R.string.esim))
+    Kart {
+        Row(Modifier.fillMaxWidth().clickable { com.erkan.hat.Hatlar.esimAyarlariniAc(ctx) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Ikon(Simge.ARTI, Renk.Nane, 20.dp, kalinlik = 2.4f)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.esim_yonet), style = yazi(15.sp, 650, Renk.Metin))
+                Text(stringResource(R.string.esim_aciklama), style = yazi(12.sp, 500, Renk.Soluk))
+            }
         }
     }
 }

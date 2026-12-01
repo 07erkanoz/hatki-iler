@@ -1,5 +1,6 @@
 package com.erkan.hat.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
@@ -92,7 +93,9 @@ fun numaraBicimi(ham: String): String {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit, rehberAc: () -> Unit) {
+fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: () -> Unit, kisiAc: (String) -> Unit, ara: (String) -> Unit, rehberAc: () -> Unit,
+    /** Çift hatta her hat için ayrı ara düğmesi; verilmezse tek düğme. */
+    araHat: ((String, com.erkan.hat.SimHat) -> Unit)? = null) {
     var numara by rememberSaveable(ilk) { mutableStateOf(arananNumarayiHazirla(ilk)) }
     val baglam = androidx.compose.ui.platform.LocalContext.current
     val tusSesi = remember(baglam) { TusSesi(baglam.applicationContext) }
@@ -238,7 +241,28 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                         stringResource(if (yeni) R.string.kisi_ekle else R.string.rehber)),
                         contentAlignment = Alignment.Center) { Ikon(if (yeni) Simge.KISI_EKLE else Simge.KISI, if (yeni) Renk.Nane else Renk.Soluk, 22.dp) }
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val hatlar by com.erkan.hat.Hatlar.liste.collectAsState()
+                if (araHat != null && hatlar.size >= 2) {
+                    // İki hat: her biri kendi adı, numarası ve rengiyle ayrı ara düğmesi.
+                    Row(Modifier.weight(2.4f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        hatlar.take(2).forEach { h ->
+                            val renk = Color(h.renk)
+                            Row(
+                                Modifier.weight(1f).height(58.dp).shadow(14.dp, RoundedCornerShape(29.dp), ambientColor = renk, spotColor = renk)
+                                    .clip(RoundedCornerShape(29.dp)).background(renk)
+                                    .basinca(0.95f, { if (numara.isNotEmpty()) araHat(numara, h) }, stringResource(R.string.ara) + " " + h.ad),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            ) {
+                                Ikon(Simge.TELEFON, Renk.Siyah10, 18.dp, dolu = true)
+                                Text(h.ad, style = yazi(13.sp, 800, Renk.Siyah10), maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text("${h.sira}", style = yazi(10.sp, 800, Renk.Siyah10), modifier = Modifier
+                                    .border(1.5.dp, Renk.Siyah10.copy(alpha = 0.6f), RoundedCornerShape(5.dp)).padding(horizontal = 4.dp))
+                            }
+                        }
+                    }
+                } else Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier.size(66.dp).shadow(20.dp, CircleShape, ambientColor = Renk.Nane, spotColor = Renk.Nane)
                             .clip(CircleShape).background(Renk.Nane)

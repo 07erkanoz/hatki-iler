@@ -101,7 +101,7 @@ internal fun GorusmeEkrani(
     degistir: (() -> Unit)? = null, birlestir: (() -> Unit)? = null,
     tusIstegi: Int = 0, tusIstegiTamamlandi: () -> Unit = {},
     hd: Boolean = false, wifi: Boolean = false,
-    hat: String = "", konferans: Boolean = false,
+    hat: String = "", konferans: Boolean = false, hatKimligi: String = "",
     bekleyenGelen: Arama? = null,
     bekletVeCevapla: (() -> Unit)? = null,
     kapatVeCevapla: (() -> Unit)? = null,
@@ -198,6 +198,7 @@ internal fun GorusmeEkrani(
             Row(Modifier.padding(top = 18.dp, start = 24.dp, end = 24.dp).yuksel(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SabitNokta(if (beklemede) Renk.Sari else if (baglandi) Renk.Nane else Renk.Soluk)
+                HatRozeti(hatKimligi)
                 val etiket = buildList {
                     add(hat.ifBlank { hatEtiketi() })
                     if (baglandi && hd) add(stringResource(R.string.gorusme_hd))

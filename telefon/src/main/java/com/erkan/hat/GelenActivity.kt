@@ -19,6 +19,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,10 +96,19 @@ class GelenActivity : ComponentActivity() {
         }
         setContent {
             val kat by katlanir.collectAsStateWithLifecycle()
-            AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
-                tusIstegiTamamlandi = { tusIstegi.intValue = 0 },
-                katlanir = kat,
-                bos = { if (it) finish() })
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
+                    tusIstegiTamamlandi = { tusIstegi.intValue = 0 },
+                    katlanir = kat,
+                    bos = { if (it) finish() })
+                // Android giden aramada hat seçimi bekliyorsa ("her seferinde sor"): seçmeden arama başlamaz.
+                val secim by Telefon.hatSecimi.collectAsStateWithLifecycle()
+                secim?.let { s ->
+                    com.erkan.hat.ui.HatSecimSayfasi(s.numara, s.secenekler,
+                        sec = { h, hatirla -> Telefon.hatSec(s.kimlik, h, hatirla) },
+                        vazgec = { Telefon.cagriEylemi(s.kimlik, CagriEylemi.KAPAT) })
+                }
+            }
         }
     }
 
