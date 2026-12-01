@@ -681,11 +681,17 @@ object Telefon {
     }
     internal fun sessizGeldi(sessiz: Boolean) { _sessiz.value = sessiz }
 
+    /**
+     * Görüşme ekranındaki hat adı: o hattın operatörü (Turkcell, Vodafone…). Samsung hesap etiketini çoğu zaman
+     * "SIM 1" verir; tek hatlı telefonda bu bilgi gereksiz olduğundan operatör adı öne alınır.
+     */
     private fun hatEtiketiBul(c: Call): String {
-        val hesap = c.details.accountHandle ?: return ""
-        return runCatching {
-            ctx?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(hesap)?.label?.toString().orEmpty()
+        val hesap = c.details.accountHandle
+        Hatlar.bul(hesap)?.operator?.takeIf { it.isNotBlank() }?.let { return it }
+        val etiket = runCatching {
+            hesap?.let { ctx?.getSystemService(TelecomManager::class.java)?.getPhoneAccount(it)?.label?.toString() }.orEmpty()
         }.getOrDefault("")
+        return if (etiket.isBlank() || Hatlar.genelAd(etiket)) hatAdi() else etiket
     }
 
     private fun aramaHali(c: Call) =

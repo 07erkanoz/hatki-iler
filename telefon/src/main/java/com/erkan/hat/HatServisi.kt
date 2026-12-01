@@ -232,7 +232,12 @@ class HatServisi : InCallService() {
                         gelenEkraniDogrudanAc(etkilesimli, com.erkan.hat.ui.Gorunum.tamEkran, izin) && ac(it)
                     }
                 }
-                Bildirim.gelen(this, kimlik, calanAnahtari.numara, acilanGelenKimlik == kimlik, kisi(calanAnahtari), guncelleme)
+                // Yüzen pencere açılacaksa sistemin üstten düşen bildirimi onun üstüne ikinci kart olarak binmesin.
+                val yuzerGosterir = android.provider.Settings.canDrawOverlays(this) && !com.erkan.hat.ui.Gorunum.tamEkran &&
+                    getSystemService(PowerManager::class.java).isInteractive &&
+                    !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                Bildirim.gelen(this, kimlik, calanAnahtari.numara, acilanGelenKimlik == kimlik || yuzerGosterir,
+                    kisi(calanAnahtari), guncelleme)
                 bildirilenCalanKimlik = kimlik
             }
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }

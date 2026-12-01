@@ -241,9 +241,9 @@
     <string name="onizle">Önizle</string>
     <string name="ornek_kisi">Örnek Kişi</string>
     <string name="mesajlari_ac">Mesajları aç</string>
-    <string name="secim_gosterim">Gösterim</string>
+    <string name="secim_gosterim">Uygulama kullanırken</string>
     <string name="gosterim_tam">Tam ekran</string>
-    <string name="gosterim_bildirim">Yüzen bildirim</string>
+    <string name="gosterim_bildirim">Yüzen pencere</string>
     <string name="vurgu_rengi">Vurgu rengi</string>
     <string name="vurgu_tema">Temanın rengi</string>
     <string name="vurgu_aciklama">Düğmeler, seçili öğeler ve arama ekranındaki halka bu renkte olur. T, temanın kendi rengidir.</string>
@@ -392,4 +392,8 @@
     <string name="w_sadece_cevapsiz">Yalnız cevapsızlar</string>
     <string name="w_kisileri_sec">Kişileri seç (en çok 8)</string>
     <string name="hat_secim_onizle">Hat seçimini önizle</string>
+    <string name="gorusme_son_aramalar">%1$s ile son aramalar</string>
+    <string name="gorusme_kisi">Kişi</string>
+    <string name="gorusme_ilk">Bu numarayla ilk görüşmeniz</string>
+    <string name="not_baslik">Not</string>
 </resources>

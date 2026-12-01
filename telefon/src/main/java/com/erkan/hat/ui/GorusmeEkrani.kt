@@ -86,6 +86,11 @@ import com.erkan.hat.SesTuru
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.rotate
 
 /**
  * Süren görüşme: kişi, süre, akan dalga, mikrofon / hoparlör / tuşlar ve bitir. Gelen ekranındaki halka ve renklerle
@@ -170,9 +175,17 @@ internal fun GorusmeEkrani(
     }
 
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-        // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır.
+        // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
+        // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
+        // düzeni (iki sütun) kalıyordu. Kitap ve masaüstü duruşları da ancak yeterince geniş pencerede geçerlidir.
+        val pencereEni = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val genis = pencereEni >= 600
+        val masaustu = ekranDurusu == EkranDurusu.MASAUSTU && pencereEni >= 480
+        val ciftBolme = genis && !masaustu
+        // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
-        if (foto != null) {
+        if (ciftBolme) Unit
+        else if (foto != null) {
             androidx.compose.foundation.Image(foto, null,
                 Modifier.fillMaxWidth().fillMaxHeight(0.62f).blur(36.dp).graphicsLayer { alpha = 0.55f },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -185,13 +198,6 @@ internal fun GorusmeEkrani(
             val r = 260.dp.toPx()
             drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
         }
-        // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
-        // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
-        // düzeni (iki sütun) kalıyordu. Kitap ve masaüstü duruşları da ancak yeterince geniş pencerede geçerlidir.
-        val pencereEni = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-        val genis = pencereEni >= 600
-        val masaustu = ekranDurusu == EkranDurusu.MASAUSTU && pencereEni >= 480
-        val ciftBolme = genis && !masaustu
 
         val ustBilgi: @Composable () -> Unit = {
             // Hat etiketi: nokta, operatör ve HD / Wi-Fi tek satırda.
@@ -347,25 +353,191 @@ internal fun GorusmeEkrani(
         }
 
         if (ciftBolme) {
-            // Galaxy Z Fold açık iç ekran / geniş pencere: solda kişi ve ses dalgası, sağda kontroller ve tuş takımı.
-            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                    Column { ustBilgi() }
-                    Column {
-                        dalgaVeSure()
-                        Spacer(Modifier.height(28.dp))
+            // Galaxy Z Fold açık iç ekran / geniş pencere. Sol yarı kişiye ait: bulanık fotoğraf (ya da kişi renginde
+            // süzülen ışık) zemin, ortada sese tepki veren halkalı büyük fotoğraf, ad, Hat çizgisi ve iri ince süre.
+            // Sağ yarı işe ait: bu kişiyle son aramalar ve not (tuşlar açılınca yerini tuş takımı alır), 3×2 büyük
+            // düğme ve geniş Bitir.
+            val hareketli = Gorunum.gelenHareket && android.animation.ValueAnimator.areAnimatorsEnabled()
+            val sonsuz = rememberInfiniteTransition(label = "genis")
+            val donus by sonsuz.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "donus")
+            val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "nefes")
+            Row(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                    if (foto != null) {
+                        androidx.compose.foundation.Image(foto, null,
+                            Modifier.matchParentSize().blur(48.dp).graphicsLayer {
+                                alpha = 0.5f
+                                val o = if (hareketli) 1.08f + 0.03f * sin(nefes * 2f * PI.toFloat()) else 1.08f
+                                scaleX = o; scaleY = o
+                            },
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                            0f to Renk.Zemin.copy(alpha = 0.45f), 0.6f to Renk.Zemin.copy(alpha = 0.6f), 1f to Renk.Zemin)))
+                    } else if (isik != null) Canvas(Modifier.matchParentSize()) {
+                        // İki yumuşak ışık yavaşça yer değiştirir.
+                        val a1 = if (hareketli) nefes * 2f * PI.toFloat() else 0f
+                        val c1 = Offset(size.width * (0.5f + 0.18f * sin(a1)), size.height * (0.34f + 0.06f * sin(a1 * 2f)))
+                        val c2 = Offset(size.width * (0.5f - 0.2f * sin(a1 + 1.4f)), size.height * (0.72f + 0.05f * sin(a1 + 0.6f)))
+                        val r = size.minDimension * 0.62f
+                        drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.20f), Color.Transparent), c1, r), r, c1)
+                        drawCircle(Brush.radialGradient(listOf(Renk.Nane.copy(alpha = 0.08f), Color.Transparent), c2, r * 0.8f), r * 0.8f, c2)
+                    }
+                    val bolmeBoyu = maxHeight
+                    val alcak = bolmeBoyu < 560.dp
+                    val avatarBoyu = (bolmeBoyu * 0.24f).coerceIn(96.dp, 188.dp)
+                    val halkaBoyu = avatarBoyu * 1.42f
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Hat etiketi ortada.
+                        Row(Modifier.padding(horizontal = 24.dp).yuksel(),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SabitNokta(if (beklemede) Renk.Sari else if (baglandi) Renk.Nane else Renk.Soluk)
+                            HatRozeti(hatKimligi)
+                            val etiket = buildList {
+                                add(hat.ifBlank { hatEtiketi() })
+                                if (baglandi && hd) add(stringResource(R.string.gorusme_hd))
+                                if (baglandi && wifi) add(stringResource(R.string.gorusme_wifi))
+                            }.joinToString("  ·  ").uppercase(java.util.Locale.forLanguageTag("tr"))
+                            Text(etiket, style = yazi(12.sp, 700, if (beklemede) Renk.Sari else Renk.Nane, 1.8.sp), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (konferans && ek.katilimcilar.isNotEmpty()) {
+                                Text(stringResource(R.string.konferans_baslik, ek.katilimcilar.size), style = yazi(11.sp, 700, Renk.Nane),
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Nane.copy(alpha = 0.16f))
+                                        .basinca(0.95f, { konferansSayfasi = true }).padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
+                        }
+                        // Fotoğraf ve sese tepki veren halka: çubuklar dalganın genliğiyle uzar, ince bir ışık halkada döner.
+                        Box(Modifier.padding(top = 10.dp).size(halkaBoyu).yuksel(80, 24.dp, 650), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val m = Offset(size.width / 2, size.height / 2)
+                                val r = size.minDimension * 0.385f
+                                val g = genlik.value
+                                val t = zaman.floatValue
+                                val n = 72
+                                for (i in 0 until n) {
+                                    val u = i.toFloat() / n
+                                    val k = kotlin.math.abs(sin(u * 18.8f + t * 3.1f) * sin(u * 6.3f - t * 1.2f + 0.7f))
+                                    val boy = 3.dp.toPx() + g * size.minDimension * 0.09f * (0.3f + 0.7f * k)
+                                    rotate(360f * u, m) {
+                                        drawLine(cizgiRengi.copy(alpha = 0.22f + 0.6f * k * (0.3f + g)),
+                                            Offset(m.x, m.y - r), Offset(m.x, m.y - r - boy), 2.6.dp.toPx(), StrokeCap.Round)
+                                    }
+                                }
+                                rotate(if (hareketli) donus else 0f, m) {
+                                    drawCircle(Brush.sweepGradient(listOf(Color.Transparent, cizgiRengi.copy(alpha = 0.55f),
+                                        Color.Transparent, Color.Transparent), m), r - 7.dp.toPx(), m, style = Stroke(1.6.dp.toPx()))
+                                }
+                            }
+                            Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.32f), numara = numara,
+                                yaziBoyutu = (avatarBoyu.value * 0.34f).sp,
+                                modifier = Modifier.graphicsLayer {
+                                    val o = if (hareketli && baglandi && !beklemede) 1f + 0.018f * sin(nefes * 2f * PI.toFloat()) else 1f
+                                    scaleX = o; scaleY = o
+                                }.shadow(28.dp, RoundedCornerShape(avatarBoyu * 0.32f), ambientColor = Color.Black, spotColor = Color.Black))
+                        }
+                        Text(ad, style = yazi(if (alcak) 32.sp else 42.sp, 800, Renk.Metin, (-1.2).sp)
+                            .copy(lineHeight = 46.sp), textAlign = TextAlign.Center,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp, start = 28.dp, end = 28.dp).yuksel(160, 18.dp, 550))
+                        if (numaraBicimi(numara) != ad) Text(numaraBicimi(numara), style = yazi(15.sp, 500, Renk.Metin2, 0.3.sp),
+                            modifier = Modifier.padding(top = 6.dp).yuksel(210))
+                        Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
+                            val orta = size.height / 2
+                            val g = genlik.value
+                            val t = zaman.floatValue
+                            drawLine(cizgiRengi.copy(alpha = 0.14f), Offset(0f, orta), Offset(size.width, orta), 1.dp.toPx())
+                            val yol = Path()
+                            val adim = 220
+                            for (i in 0..adim) {
+                                val x = size.width * i / adim
+                                val u = i / adim.toFloat()
+                                val zarf = sin(PI.toFloat() * u)
+                                val dalga = sin(u * 36f + t * 6.2f) * sin(u * 8.4f - t * 1.7f + 1f) + 0.39f * sin(u * 110f + t * 11f)
+                                val y = orta + zarf * g * dalga * orta * 0.66f
+                                if (i == 0) yol.moveTo(x, y) else yol.lineTo(x, y)
+                            }
+                            drawPath(yol, cizgiRengi.copy(alpha = 0.18f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+                            drawPath(yol, cizgiRengi, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                        if (beklemede) Text(stringResource(R.string.beklemede).uppercase(java.util.Locale.forLanguageTag("tr")),
+                            style = yazi(12.sp, 700, Renk.Sari, 1.8.sp), modifier = Modifier.padding(top = 6.dp))
+                        androidx.compose.animation.AnimatedContent(baglandi, label = "sure",
+                            transitionSpec = { (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(420), 0.92f)) togetherWith fadeOut(tween(160)) }) { b ->
+                            Text(if (b) sure(gecen) else stringResource(R.string.araniyor),
+                                style = yazi(if (b) (if (alcak) 54.sp else 72.sp) else 30.sp, 300,
+                                    if (beklemede) Renk.Sari else if (b) Renk.Metin else Renk.Soluk, (-2).sp)
+                                    .copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                        }
                     }
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.Bottom,
+                    Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()
+                        .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     digerAramaKarti()
-                    if (tuslar) tusTakimiPaneli(Modifier.weight(1f).fillMaxWidth())
-                    else Spacer(Modifier.weight(1f))
-                    kontrolVeBitir()
+                    androidx.compose.animation.AnimatedContent(tuslar, Modifier.weight(1f).fillMaxWidth(), label = "sag",
+                        transitionSpec = {
+                            (fadeIn(tween(260, 60)) + androidx.compose.animation.scaleIn(tween(360), 0.94f)) togetherWith
+                                (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), 0.97f))
+                        }) { t ->
+                        if (t) tusTakimiPaneli(Modifier.fillMaxSize())
+                        else GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize())
+                    }
+                    // 3×2 büyük düğme; sırayla aşağıdan gelir.
+                    val ctx = LocalContext.current
+                    val buyuk = 68.dp
+                    Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Kontrol(if (sessiz) Simge.MIKROFON_KAPALI else Simge.MIKROFON,
+                                stringResource(if (sessiz) R.string.sesi_ac else R.string.sessiz_kisa), sessiz, sekil, sessizDegistir,
+                                boyut = buyuk, modifier = Modifier.weight(1f).yuksel(220, 22.dp))
+                            SesCikisiKontrolu(sesCikisi, sekil, sesCikisiSec, boyut = buyuk, modifier = Modifier.weight(1f).yuksel(260, 22.dp))
+                            Kontrol(Simge.TUS_TAKIMI, stringResource(R.string.tuslar), tuslar, sekil,
+                                kalinlik = 3.2f, tikla = tusGonder?.let { { tuslar = !tuslar } }, boyut = buyuk,
+                                modifier = Modifier.weight(1f).yuksel(300, 22.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Kontrol(Simge.BEKLET, stringResource(if (beklemede) R.string.devam else R.string.beklet), beklemede, sekil,
+                                tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, boyut = buyuk,
+                                modifier = Modifier.weight(1f).yuksel(340, 22.dp))
+                            if (birlestir != null && ek.birlesebilir) Kontrol(Simge.BIRLESTIR, stringResource(R.string.birlestir), false, sekil,
+                                tikla = birlestir.takeIf { baglandi }, boyut = buyuk, modifier = Modifier.weight(1f).yuksel(380, 22.dp))
+                            else Kontrol(Simge.ARTI, stringResource(R.string.arama_ekle), false, sekil,
+                                tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, boyut = buyuk,
+                                modifier = Modifier.weight(1f).yuksel(380, 22.dp))
+                            Kontrol(Simge.KISI, stringResource(R.string.gorusme_kisi), false, sekil,
+                                tikla = numara.takeIf { it.isNotBlank() }?.let { n -> {
+                                    runCatching {
+                                        ctx.startActivity(android.content.Intent(ctx, com.erkan.hat.MainActivity::class.java)
+                                            .setAction(com.erkan.hat.MainActivity.EYLEM_KISI_AC)
+                                            .putExtra(com.erkan.hat.Bildirim.EK_NUMARA, n)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
+                                    Unit
+                                } }, boyut = buyuk, modifier = Modifier.weight(1f).yuksel(420, 22.dp))
+                        }
+                    }
+                    // Geniş Bitir: üzerinden yavaşça ışık geçer.
+                    val parilti by sonsuz.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "parilti")
+                    Row(
+                        Modifier.padding(top = 22.dp).widthIn(max = 460.dp).fillMaxWidth().height(64.dp).yuksel(470, 26.dp)
+                            .shadow(18.dp, RoundedCornerShape(32.dp), ambientColor = Renk.Kirmizi, spotColor = Renk.Kirmizi)
+                            .clip(RoundedCornerShape(32.dp)).background(Renk.Kirmizi)
+                            .then(if (hareketli) Modifier.drawWithContent {
+                                drawContent()
+                                val x = size.width * parilti
+                                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent),
+                                    Offset(x - size.height * 1.6f, 0f), Offset(x + size.height * 1.6f, size.height)))
+                            } else Modifier)
+                            .basinca(0.97f, bitir, stringResource(R.string.bitir)).padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Ikon(Simge.TELEFON, Renk.KirmiziKoyu, 26.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
+                        Text(stringResource(R.string.bitir), style = yazi(19.sp, 700, Renk.KirmiziKoyu, 0.2.sp))
+                    }
                 }
             }
         } else if (masaustu) {
@@ -553,7 +725,7 @@ private fun GorusmeRozeti(ad: String) {
 @Composable
 private fun SesCikisiKontrolu(
     durum: SesCikisiDurumu, sekil: androidx.compose.ui.graphics.Shape, sec: ((String) -> Unit)?,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, boyut: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
     var menuAcik by remember { mutableStateOf(false) }
     val etkin = durum.etkin
@@ -646,14 +818,76 @@ private fun sesCikisiAdi(cikis: SesCikisi, aygitAdi: Boolean = true): String =
 private fun Kontrol(
     simge: String, ad: String, acik: Boolean, sekil: androidx.compose.ui.graphics.Shape, tikla: (() -> Unit)?,
     erisilebilirAd: String = ad, kalinlik: Float = 2.2f, modifier: Modifier = Modifier,
+    boyut: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
     val zemin by animateColorAsState(if (acik) Renk.Metin else Renk.Yuzey2, label = "kz")
     val on by animateColorAsState(if (acik) Renk.Siyah10 else Renk.Metin, label = "ko")
-    Column(modifier.widthIn(min = 52.dp, max = 66.dp).graphicsLayer { alpha = if (tikla == null) 0.35f else 1f },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(48.dp).clip(sekil).background(zemin)
+    val buyuk = boyut > 48.dp
+    Column(modifier.widthIn(min = 52.dp, max = if (buyuk) boyut + 52.dp else 66.dp).graphicsLayer { alpha = if (tikla == null) 0.35f else 1f },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (buyuk) 10.dp else 7.dp)) {
+        Box(Modifier.size(boyut).clip(sekil).background(zemin)
             .then(if (tikla != null) Modifier.basinca(0.92f, tikla, erisilebilirAd) else Modifier.semantics { contentDescription = erisilebilirAd }),
-            contentAlignment = Alignment.Center) { Ikon(simge, on, 22.dp, kalinlik = kalinlik) }
-        Text(ad, style = yazi(11.sp, 600, Renk.Metin2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            contentAlignment = Alignment.Center) { Ikon(simge, on, if (buyuk) 28.dp else 22.dp, kalinlik = kalinlik) }
+        Text(ad, style = yazi(if (buyuk) 14.sp else 11.sp, 600, Renk.Metin2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Geniş görüşme ekranının sağ üstü: bu kişiyle son üç arama ve en son not. Hiçbiri yoksa sade bir ilk görüşme yazısı. */
+@Composable
+private fun GorusmeBilgiPaneli(ad: String, numara: String, modifier: Modifier) {
+    val gecmis by com.erkan.hat.Telefon.gecmis.collectAsState()
+    val son = remember(gecmis, numara) {
+        if (numara.isBlank()) emptyList() else gecmis.asSequence().filter { com.erkan.hat.ayniNumara(it.numara, numara) }.take(3).toList()
+    }
+    val notSurum by com.erkan.hat.Notlar.surum.collectAsState()
+    val not = remember(numara, notSurum) { com.erkan.hat.Notlar.oku(numara).firstOrNull() }
+    val ilkAd = ad.trim().substringBefore(' ').ifBlank { ad }
+    val tr = java.util.Locale.forLanguageTag("tr")
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (son.isEmpty() && not == null) {
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.gorusme_ilk), style = yazi(14.sp, 500, Renk.Soluk), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().yuksel(120))
+            Spacer(Modifier.weight(1f))
+            return@Column
+        }
+        if (son.isNotEmpty()) {
+            Text(stringResource(R.string.gorusme_son_aramalar, ilkAd).uppercase(tr), style = BolumBasligi,
+                modifier = Modifier.padding(top = 6.dp, start = 2.dp).yuksel(100))
+            Column(Modifier.fillMaxWidth().yuksel(140, 18.dp).clip(RoundedCornerShape(22.dp)).background(Renk.Kart)
+                .border(1.dp, Renk.Cizgi, RoundedCornerShape(22.dp))) {
+                son.forEachIndexed { i, k ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TurSimgesi(k.tur, 17.dp)
+                        Text(turAdi(k.tur), style = yazi(15.sp, 600, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        HatRozeti(k.hat)
+                        Text(gorusmeTarihi(k.zaman), style = yazi(13.sp, 500, Renk.Soluk), maxLines = 1)
+                        Text(if (k.sure > 0) sure(k.sure.toLong()) else "—", style = yazi(14.sp, 700, Renk.Metin)
+                            .copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 48.dp))
+                    }
+                }
+            }
+        }
+        if (not != null) {
+            Text(stringResource(R.string.not_baslik).uppercase(tr), style = BolumBasligi,
+                modifier = Modifier.padding(top = 8.dp, start = 2.dp).yuksel(180))
+            Text(not.metin, style = yazi(15.sp, 500, Renk.Metin), maxLines = 4, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().yuksel(220, 18.dp).clip(RoundedCornerShape(20.dp)).background(Renk.Kart)
+                    .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 14.dp))
+        }
+    }
+}
+
+@Composable
+private fun gorusmeTarihi(zaman: Long): String {
+    val z = java.time.Instant.ofEpochMilli(zaman).atZone(java.time.ZoneId.systemDefault())
+    val bugun = java.time.LocalDate.now()
+    return when (z.toLocalDate()) {
+        bugun -> stringResource(R.string.bugun) + " " + saat(zaman)
+        bugun.minusDays(1) -> stringResource(R.string.dun) + " " + saat(zaman)
+        else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
     }
 }

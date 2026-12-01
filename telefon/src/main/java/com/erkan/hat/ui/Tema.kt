@@ -91,7 +91,7 @@ object Gorunum {
     private val _isima = mutableIntStateOf(0)
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
-    private val _tamEkran = mutableStateOf(true)
+    private val _tamEkran = mutableStateOf(false)
     private val _vurgu = mutableIntStateOf(0)
     private val _duvarVurgu = mutableStateOf(false)
     private val _duvarRengi = mutableStateOf<Color?>(null)
@@ -118,7 +118,9 @@ object Gorunum {
         _isima.intValue = Tercih.sayi("isima", 0).coerceIn(0, Isima.entries.size - 1)
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
-        _tamEkran.value = Tercih.sayi("tam_ekran", 1) == 1
+        // Telefon kullanılırken gelen arama: One UI gibi varsayılan yüzen pencere. Eski "tam_ekran" tercihi varsayılanı
+        // tam ekrandı ve çoğu kullanıcı hiç değiştirmedi; yeni anahtarla herkes yüzen pencereden başlar.
+        _tamEkran.value = Tercih.sayi("kullanirken_tam_ekran", 0) == 1
         _vurgu.intValue = Tercih.sayi("vurgu", 0).coerceIn(0, VurguRenkleri.size - 1)
         _duvarVurgu.value = Tercih.sayi("vurgu_duvar", 0) == 1
         _otoHoparlor.value = Tercih.sayi("oto_hoparlor", 0) == 1
@@ -202,7 +204,7 @@ object Gorunum {
     /** Gelen arama telefon açıkken de tam ekran mı açılır; değilse üstte bildirim olarak görünür (kilitliyken hep tam ekran). */
     var tamEkran: Boolean
         get() = _tamEkran.value
-        set(v) { _tamEkran.value = v; Tercih.sayiYaz("tam_ekran", if (v) 1 else 0) }
+        set(v) { _tamEkran.value = v; Tercih.sayiYaz("kullanirken_tam_ekran", if (v) 1 else 0) }
     /** Görüşmede telefon kulaktan uzaklaşınca hoparlör açılır, kulağa gelince kapanır. */
     /** Giden arama karşı tarafça açılınca kısa titreşim. */
     var baglanincaTitres: Boolean
