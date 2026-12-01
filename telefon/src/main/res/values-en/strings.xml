@@ -390,4 +390,8 @@
     <string name="w_sadece_cevapsiz">Missed calls only</string>
     <string name="w_kisileri_sec">Pick contacts (up to 8)</string>
     <string name="hat_secim_onizle">Preview line picker</string>
+    <string name="gorusme_son_aramalar">Recent calls with %1$s</string>
+    <string name="gorusme_kisi">Contact</string>
+    <string name="gorusme_ilk">Your first call with this number</string>
+    <string name="not_baslik">Note</string>
 </resources>
