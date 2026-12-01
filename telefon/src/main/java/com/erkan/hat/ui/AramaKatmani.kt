@@ -230,7 +230,7 @@ private fun PipCagriKarti(ad: String, arama: Arama, beklemede: Boolean) {
  */
 @Composable
 private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         // Arkada soluk büyük süre: kartın neyin özeti olduğunu gösterir.
         Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.gorusme_sona_erdi), style = yazi(15.sp, 500, Renk.Soluk))

@@ -166,7 +166,7 @@ fun GelenEkrani(
     val rehberFotosu = if (arka == GelenArka.FOTO || afis?.tur == com.erkan.hat.AfisTuru.FOTO) kisiFotosu(ad, numara, portre = true) else null
     val foto = afisGorsel ?: rehberFotosu
 
-    Box(Modifier.fillMaxSize().background(Renk.Zemin).then(
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,

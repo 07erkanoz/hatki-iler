@@ -174,7 +174,7 @@ internal fun GorusmeEkrani(
         while (true) withFrameMillis { zaman.floatValue = (it - bas) / 1000f }
     }
 
-    Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
         // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
         // düzeni (iki sütun) kalıyordu. Kitap ve masaüstü duruşları da ancak yeterince geniş pencerede geçerlidir.
@@ -184,7 +184,8 @@ internal fun GorusmeEkrani(
         val ciftBolme = genis && !masaustu
         // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
-        if (ciftBolme) Unit
+        // Saydam arka planda (duvar kâğıdı / Mica) zemin zaten görünür; bulanık kişi fotoğrafı ve ışık çizilmez.
+        if (ciftBolme || Gorunum.saydam) Unit
         else if (foto != null) {
             androidx.compose.foundation.Image(foto, null,
                 Modifier.fillMaxWidth().fillMaxHeight(0.62f).blur(36.dp).graphicsLayer { alpha = 0.55f },
@@ -363,7 +364,8 @@ internal fun GorusmeEkrani(
             val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "nefes")
             Row(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                    if (foto != null) {
+                    if (Gorunum.saydam) Unit
+                    else if (foto != null) {
                         androidx.compose.foundation.Image(foto, null,
                             Modifier.matchParentSize().blur(48.dp).graphicsLayer {
                                 alpha = 0.5f

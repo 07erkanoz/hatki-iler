@@ -1,5 +1,7 @@
 package com.erkan.hat
 
+import com.erkan.hat.ui.arkaPlanZemini
+import com.erkan.hat.ui.pencereArkaPlaniniUygula
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.Context
@@ -91,12 +93,23 @@ class GelenActivity : ComponentActivity() {
                 moveTaskToBack(true)
             }
         })
+        // Arka plan seçimi (duvar kâğıdı / bulanık / Mica) arama ekranlarında da geçerli.
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            com.erkan.hat.ui.Gorunum.bulaniklikDestekli.value = windowManager.isCrossWindowBlurEnabled
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, bulaniklikDinleyici)
+        }
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow {
+                listOf(com.erkan.hat.ui.Gorunum.arkaPlan, com.erkan.hat.ui.Gorunum.bulaniklik,
+                    com.erkan.hat.ui.Gorunum.bulaniklikDestekli.value, com.erkan.hat.ui.Gorunum.tema)
+            }.collect { pencereArkaPlaniniUygula() }
+        }
         katlanirDurumuIzle(lifecycleScope) { yeni ->
             katlanir.value = katlanir.value.copy(durus = yeni)
         }
         setContent {
             val kat by katlanir.collectAsStateWithLifecycle()
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().arkaPlanZemini()) {
                 AramaKatmani(seciliGorusme.value, tusIstegi.intValue,
                     tusIstegiTamamlandi = { tusIstegi.intValue = 0 },
                     katlanir = kat,
@@ -132,6 +145,18 @@ class GelenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (isle(intent, true)) setIntent(intent)
+    }
+
+    private val bulaniklikDinleyici = java.util.function.Consumer<Boolean> { com.erkan.hat.ui.Gorunum.bulaniklikDestekli.value = it }
+
+    override fun onResume() {
+        super.onResume()
+        com.erkan.hat.ui.Gorunum.saydamSayfa.value = true
+    }
+
+    override fun onPause() {
+        com.erkan.hat.ui.Gorunum.saydamSayfa.value = false
+        super.onPause()
     }
 
     override fun onStart() {
@@ -173,6 +198,7 @@ class GelenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { windowManager.removeCrossWindowBlurEnabledListener(bulaniklikDinleyici) }
         yakinlik?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }
