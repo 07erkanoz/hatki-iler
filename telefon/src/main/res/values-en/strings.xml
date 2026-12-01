@@ -445,4 +445,7 @@
     <string name="hata_kaydi">Error log</string>
     <string name="temizle">Clear</string>
     <string name="kayit_kopyalandi">Log copied</string>
+    <string name="paylas">Share</string>
+    <string name="whatsapp_mesaj">Message on WhatsApp</string>
+    <string name="numarayi_kopyala">Copy number</string>
 </resources>

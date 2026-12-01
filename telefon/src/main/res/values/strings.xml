@@ -447,4 +447,7 @@
     <string name="hata_kaydi">Hata kaydı</string>
     <string name="temizle">Temizle</string>
     <string name="kayit_kopyalandi">Kayıt kopyalandı</string>
+    <string name="paylas">Paylaş</string>
+    <string name="whatsapp_mesaj">WhatsApp\'tan mesaj</string>
+    <string name="numarayi_kopyala">Numarayı kopyala</string>
 </resources>

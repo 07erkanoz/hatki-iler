@@ -39,6 +39,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 30 | Kapak ekranında saydam arka planda kişi sayfası listenin ve alt çubuğun üstüne biniyor | Yapıldı, denenmedi (kişi açıkken liste ve alt çubuk gizlenir) |
 | 31 | Saydam arka planda Ayarlar'daki gelen arama / görüşme önizlemesi Ayarlar'ın üstüne biniyor | Yapıldı, denenmedi |
 | 32 | Yüzer kart ve hapın iç düğmeleri saydam karta dönmesin | Yapıldı, denenmedi (opak) |
+| 33 | Rehber ve Aramalar'da uzun basınca: numarayı kopyala, paylaş, WhatsApp'tan mesaj | Yapıldı, denenmedi |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
