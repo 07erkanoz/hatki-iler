@@ -236,11 +236,19 @@ object Bildirim {
     fun gelenKaldir(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NO_GELEN)
 
     /** "Hatırlat": 10 dakika sonra geri arama bildirimi. Kesin olmayan alarm; ek izin istemez. */
+    /**
+     * 10 dk sonra "geri ara" hatırlatması. Telefon uykudayken de çalar (setAndAllowWhileIdle); her numaranın kendi
+     * hatırlatması olur, ikinci bir hatırlatma öncekini silmez.
+     */
     fun hatirlatKur(c: Context, numara: String) {
         val am = c.getSystemService(android.app.AlarmManager::class.java)
-        am.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + 10 * 60_000L,
-            yayin(c, EYLEM_HATIRLAT, 15, numara))
+        am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            android.os.SystemClock.elapsedRealtime() + 10 * 60_000L,
+            yayin(c, EYLEM_HATIRLAT, hatirlatmaKodu(numara), numara))
+        HataKaydi.olay("hatırlatma kuruldu (10 dk)")
     }
+
+    private fun hatirlatmaKodu(numara: String) = 1000 + (numaraAnahtari(numara).hashCode() and 0xFFFF)
 
     fun hatirlat(c: Context, numara: String) {
         val ad = Telefon.kisiAdi(numara) ?: numara.ifBlank { c.getString(R.string.bilinmeyen) }
@@ -257,7 +265,8 @@ object Bildirim {
                     acilis(c, EYLEM_GERI_ARA, 16, numara)).build())
             }
             .build()
-        c.getSystemService(NotificationManager::class.java).notify(NO_HATIRLAT, n)
+        c.getSystemService(NotificationManager::class.java).notify(500_000 + hatirlatmaKodu(numara), n)
+        HataKaydi.olay("hatırlatma gösterildi")
     }
 }
 
