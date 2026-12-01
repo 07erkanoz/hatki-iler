@@ -485,8 +485,8 @@ object Telefon {
 
     internal fun sonBiteniTemizle() { _sonBiten.value = null }
 
-    /** Tam ekran seçiliyken gelen arama ekranı doğrudan açılan aramanın kimliği (açılamadıysa yüzer kart çıkar). */
-    @Volatile internal var tamEkranAcilanKimlik: String? = null
+    /** Çalan aramanın gösterim kararı (arama kimliği → yol); HatServisi verir, yüzer kart ve bildirim okur. */
+    @Volatile internal var gelenKarari: Pair<String, GelenYolu>? = null
 
     /** Otomatik tekrar aramada kaç deneme yapıldı (numara anahtarına göre); başarı ya da vazgeçince silinir. */
     private val tekrarSayaci = HashMap<String, Int>()

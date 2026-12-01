@@ -47,9 +47,10 @@ class HatServisi : InCallService() {
     override fun onCreate() {
         super.onCreate()
         yuzerCagri = YuzerCagri(this) {
-            // Yüzer kart görünmedi: bu arama için üstten düşen bildirim yeniden ve sesli gönderilir.
+            // Yüzer kart hiç açılamadı: bu arama için karar yeniden verilir (Android bildirimi, sesli).
             yuzerBasarisizKimlik = bildirilenCalanKimlik
             bildirilenCalanKimlik = null
+            Telefon.gelenKarari = null
             bildir()
         }
         Telefon.servisBasladi(this)
@@ -192,10 +193,13 @@ class HatServisi : InCallService() {
         }.bilgi
 
     private fun bildir() {
-        // Yüzer kart bildirim (kişi fotoğrafı, CallStyle) hazırlanmadan önce açılır; yoksa kart geç geliyordu.
-        // Tam ekran seçiliyse önce tam ekranın açılıp açılmadığına bakılır (aşağıda), kart ancak açılamazsa çıkar.
-        if (!com.erkan.hat.ui.Gorunum.tamEkran) runCatching { yuzerCagri?.guncelle() }
+        // Gelen arama: nasıl gösterileceği TEK yerde (GelenGosterim.kt) ve bildirim hazırlanmadan önce karara
+        // bağlanır; ekran açılır ya da yüzer kart hemen çıkar (bildirim fotoğrafı beklenmez).
         val calan = Telefon.arama.value.takeIf { it.hal == AramaHali.CALIYOR }
+        val calanKimlik = calan?.kimlik
+        if (calanKimlik == null) Telefon.gelenKarari = null
+        else if (Telefon.gelenKarari?.first != calanKimlik) runCatching { gelenKarariVer(calanKimlik) }
+        runCatching { yuzerCagri?.guncelle() }
         val gorusme = Telefon.gorusme.value
         val calanAnahtari = kisiAnahtari(calan)
         val gorusmeAnahtari = kisiAnahtari(gorusme)
@@ -232,40 +236,32 @@ class HatServisi : InCallService() {
             } else {
                 val kimlik = calanAnahtari.kimlik
                 val guncelleme = bildirilenCalanKimlik == kimlik
-                if (!guncelleme) {
-                    val etkilesimli = getSystemService(PowerManager::class.java).isInteractive &&
-                        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-                    // Telefon kullanılırken ekranı doğrudan açmak için tam ekran bildirim izni gerekmez; "üstte göster"
-                    // izni olan uygulama arka plandan ekran açabilir. Yalnız tam ekran bildirim iznine bakılıyordu,
-                    // Samsung bu izni vermeyince tam ekran seçiliyken Android'in küçük bildirimi çıkıyordu.
-                    val ustte = android.provider.Settings.canDrawOverlays(this)
-                    val fsi = Build.VERSION.SDK_INT < 34 ||
-                        getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-                    // Kilitliyken normalde tam ekranı Android açar (tam ekran bildirim izniyle). O izin yoksa ve "üstte
-                    // göster" izni varsa ekran doğrudan açılır (kilit ekranının üstünde, ekranı yakar); yoksa yalnız
-                    // küçük bildirim kalırdı.
-                    val kilitliAc = !etkilesimli && !fsi && ustte
-                    acilanGelenKimlik = kimlik.takeIf {
-                        (gelenEkraniDogrudanAc(etkilesimli, com.erkan.hat.ui.Gorunum.tamEkran, fsi || ustte) || kilitliAc) && ac(it)
-                    }
-                    Telefon.tamEkranAcilanKimlik = acilanGelenKimlik
-                    runCatching { yuzerCagri?.guncelle() }
-                }
-                // Yüzen pencere açılacaksa sistemin üstten düşen bildirimi onun üstüne ikinci kart olarak binmesin.
-                // Tam ekran seçili ama ekran açılamadıysa da Android'in bildirimi yerine Hat'ın yüzer kartı çıkar.
-                val yuzerGosterir = kimlik != yuzerBasarisizKimlik && android.provider.Settings.canDrawOverlays(this) &&
-                    (!com.erkan.hat.ui.Gorunum.tamEkran || acilanGelenKimlik != kimlik) &&
-                    getSystemService(PowerManager::class.java).isInteractive &&
-                    !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-                if (!guncelleme) HataKaydi.olay("gelen arama: yüzer=$yuzerGosterir tamEkranAçıldı=${acilanGelenKimlik == kimlik} " +
-                    "izin=${android.provider.Settings.canDrawOverlays(this)} tamEkranAyarı=${com.erkan.hat.ui.Gorunum.tamEkran}")
-                Bildirim.gelen(this, kimlik, calanAnahtari.numara, acilanGelenKimlik == kimlik || yuzerGosterir,
-                    kisi(calanAnahtari), guncelleme)
+                val yol = Telefon.gelenKarari?.takeIf { it.first == kimlik }?.second ?: GelenYolu.SISTEM_BILDIRIMI
+                Bildirim.gelen(this, kimlik, calanAnahtari.numara, bildirimSessiz(yol), kisi(calanAnahtari), guncelleme)
                 bildirilenCalanKimlik = kimlik
             }
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }
 
         runCatching { yuzerCagri?.guncelle() }
+    }
+
+    /** Gelen aramanın gösterim yolunu belirler ve gerekiyorsa ekranı açar (karar mantığı GelenGosterim.kt'de). */
+    private fun gelenKarariVer(kimlik: String) {
+        val etkilesimli = getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val ortam = GelenOrtami(
+            etkilesimli = etkilesimli,
+            tamEkranTercihi = com.erkan.hat.ui.Gorunum.tamEkran,
+            ustteIzni = android.provider.Settings.canDrawOverlays(this),
+            tamEkranBildirimIzni = Build.VERSION.SDK_INT < 34 ||
+                getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+        )
+        var yol = gelenYolu(ortam)
+        if (yol == GelenYolu.YUZER_KART && kimlik == yuzerBasarisizKimlik) yol = ekranAcilamadiysa(ortam.copy(ustteIzni = false))
+        if (yol == GelenYolu.EKRANI_AC && !ac(kimlik)) yol = ekranAcilamadiysa(ortam)
+        acilanGelenKimlik = kimlik.takeIf { yol == GelenYolu.EKRANI_AC }
+        Telefon.gelenKarari = kimlik to yol
+        HataKaydi.olay("gelen arama: yol=$yol $ortam")
     }
 
     internal fun yuzerCagriGuncelle() {

@@ -57,14 +57,6 @@ class CagriOturumlariTest {
     }
 
     @Test
-    fun izinKapaliykenYadaTelefonKilitliykenDogrudanEkranAcilmaz() {
-        assertFalse(gelenEkraniDogrudanAc(etkilesimli = true, tamEkranTercihi = true, tamEkranIzni = false))
-        assertFalse(gelenEkraniDogrudanAc(etkilesimli = false, tamEkranTercihi = true, tamEkranIzni = true))
-        assertFalse(gelenEkraniDogrudanAc(etkilesimli = true, tamEkranTercihi = false, tamEkranIzni = true))
-        assertTrue(gelenEkraniDogrudanAc(etkilesimli = true, tamEkranTercihi = true, tamEkranIzni = true))
-    }
-
-    @Test
     fun kapatmaBeklenirkenCagriBaglansaBileKapatmaTekrarlanmaz() {
         val oturumlar = CagriOturumlari<Cagri> { it.hal }
         val giden = Cagri(AramaHali.ARANIYOR)

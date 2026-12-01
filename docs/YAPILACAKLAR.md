@@ -56,6 +56,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 47 | Ayarlar'da Hatlar satırı hat listesi değişince güncellenmiyordu | Yapıldı |
 | 48 | "Uygulama kullanırken: Tam ekran" seçiliyken tam ekran yerine Android'in küçük bildirimi çıkıyor | Yapıldı, denenmedi (tam ekran "üstte göster" izniyle açılır; açılamazsa Hat'ın yüzer kartı; kilitliyken de) |
 | 49 | İç ekranda gelen aramada "Hatırlat" düğmesi ikiye bölünüyordu (ekran testinde bulundu) | Yapıldı |
+| 50 | Gelen aramanın gösterim kararı tek yerde (tam ekran / yüzer kart / Android'in tam ekranı / Android bildirimi) | Yapıldı (GelenGosterim.kt; 16 birleşim birim testli) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
