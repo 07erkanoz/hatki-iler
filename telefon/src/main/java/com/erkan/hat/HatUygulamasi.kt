@@ -23,6 +23,7 @@ class HatUygulamasi : Application() {
         }
         Foto.baslat(this)
         Bildirim.kanallar(this)
+        Hatlar.baslat(this)
         Telefon.baslat(this)
         Widgetlar.baslat(this)
         CoroutineScope(Dispatchers.Main.immediate).launch {

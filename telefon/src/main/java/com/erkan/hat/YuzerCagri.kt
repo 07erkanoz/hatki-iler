@@ -354,6 +354,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                         }
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                com.erkan.hat.ui.HatRozeti(arama.hatKimligi)
                                 if (arama.hat.isNotBlank()) Text(arama.hat, style = yazi(10.5.sp, 700, p.simMetin, 0.2.sp),
                                     maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(p.simZemin)
                                         .padding(horizontal = 6.dp, vertical = 1.dp))

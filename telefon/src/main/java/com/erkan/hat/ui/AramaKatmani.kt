@@ -155,7 +155,7 @@ internal fun AramaKatmani(
                     cevapla = { uygula(CagriEylemi.CEVAPLA) },
                     reddet = { uygula(CagriEylemi.REDDET) },
                     gorusmeyeGec = {}, kapandi = {},
-                    hat = ekran.hat,
+                    hat = ekran.hat, hatKimligi = ekran.hatKimligi,
                 )
             }
             AramaHali.ARANIYOR, AramaHali.GORUSMEDE -> {
@@ -168,7 +168,7 @@ internal fun AramaKatmani(
                     ek = ek, beklet = { Telefon.beklet(kimlik) }, aramaEkle = Telefon::aramaEkle,
                     degistir = Telefon::degistir, birlestir = Telefon::birlestir,
                     hd = ekran.hd, wifi = ekran.wifi,
-                    hat = ekran.hat, konferans = ekran.konferans,
+                    hat = ekran.hat, konferans = ekran.konferans, hatKimligi = ekran.hatKimligi,
                     bekleyenGelen = if (aktifEkran) bekleyenGelen else null,
                     bekletVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.CEVAPLA) } },
                     kapatVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.kapatVeCevapla(gid) } },

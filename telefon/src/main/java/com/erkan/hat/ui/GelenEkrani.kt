@@ -113,6 +113,7 @@ fun GelenEkrani(
     cevaplama: GelenCevaplama = Gorunum.gelenCevaplama(arka),
     onizlemedenCik: (() -> Unit)? = null,
     hat: String = "",
+    hatKimligi: String = "",
     mesajlaReddet: ((String) -> Unit)? = null,
 ) {
     val renk = Renk.kisi(ad)
@@ -201,6 +202,7 @@ fun GelenEkrani(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (hareketli) YanipSonen() else Box(Modifier.size(6.dp).clip(CircleShape).background(Renk.Nane))
+                    HatRozeti(hatKimligi)
                     Text(if (onizlemedenCik == null) hat.ifBlank { hatEtiketi() } else stringResource(R.string.onizle),
                         style = yazi(12.sp, 700, Renk.Metin2), maxLines = 1)
                 }

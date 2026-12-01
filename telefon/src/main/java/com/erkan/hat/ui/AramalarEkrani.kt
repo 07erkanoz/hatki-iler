@@ -1,5 +1,6 @@
 package com.erkan.hat.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.animateColorAsState
@@ -148,13 +149,17 @@ val AramaTemizligi = androidx.compose.runtime.mutableIntStateOf(0)
 
 @Composable
 fun EksikIzinSeridi(tikla: () -> Unit) {
+    // Hangi iznin eksik olduğu adıyla yazılır; bildirim ve tam ekran izni doğrudan sistem ayarında açılır.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val eksik = eksikIzin(ctx) ?: return
     Row(
         Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(Yuvarlak16).background(Renk.Sari.copy(alpha = 0.12f))
-            .border(1.dp, Renk.Sari.copy(alpha = 0.28f), Yuvarlak16).clickable(onClick = tikla).padding(14.dp),
+            .border(1.dp, Renk.Sari.copy(alpha = 0.28f), Yuvarlak16)
+            .clickable { if (!eksikIzniSistemdeAc(ctx, eksik)) tikla() }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Ikon(Simge.UYARI, Renk.Sari, 18.dp)
-        Text(stringResource(R.string.eksik_izin), style = yazi(13.sp, 700, Renk.Sari), modifier = Modifier.weight(1f))
+        Text(stringResource(eksik.metin), style = yazi(13.sp, 700, Renk.Sari), modifier = Modifier.weight(1f))
         Text(stringResource(R.string.izin_ver), style = yazi(13.sp, 800, Renk.Metin))
     }
 }
@@ -246,7 +251,12 @@ fun AramalarEkrani(
         else -> gecmis
     }
     // Kaydırılarak silinen (geri alınabilir) kayıtlar listede görünmez.
-    val gorunur by remember(gosterilen) { androidx.compose.runtime.derivedStateOf { gosterilen.filterNot(KayitSilme::gizliMi) } }
+    // Çift hatta SIM filtresi: null hepsi, değilse o hattın kayıtları.
+    val hatlar by com.erkan.hat.Hatlar.liste.collectAsState()
+    var simFiltre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val gorunur by remember(gosterilen, simFiltre) { androidx.compose.runtime.derivedStateOf {
+        gosterilen.filter { !KayitSilme.gizliMi(it) && (simFiltre == null || it.hat == simFiltre) }
+    } }
     val gruplar = remember(gorunur, sadeceCevapsiz) {
         gorunur.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
             .groupBy { gun(it.zaman) }.mapValues { (_, kayitlar) ->
@@ -322,6 +332,15 @@ fun AramalarEkrani(
                     Segment(stringResource(R.string.tumu), !sadeceCevapsiz, Renk.Basili, Renk.Metin) { filtreDegistir(false) }
                     Segment(stringResource(R.string.cevapsiz) + if (cevapsizSayi > 0) " · $cevapsizSayi" else "",
                         sadeceCevapsiz, Color(0xFF3A1416), Renk.KirmiziAcik) { filtreDegistir(true) }
+                }
+            }
+            if (hatlar.size >= 2) Row(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 4.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Segment(stringResource(R.string.tum_hatlar), simFiltre == null, Renk.Basili, Renk.Metin) { simFiltre = null }
+                hatlar.forEach { h ->
+                    Segment("● " + h.ad, simFiltre == h.kimlik, Color(h.renk).copy(alpha = 0.22f), Color(h.renk)) {
+                        simFiltre = if (simFiltre == h.kimlik) null else h.kimlik
+                    }
                 }
             }
         }
@@ -409,6 +428,7 @@ private fun AramaSatiri(
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Her aramanın küçük tür simgesi (en yeniden eskiye, en çok dört); fazlası "+n".
+                HatRozeti(k.hat, Modifier.padding(end = 3.dp))
                 uyeler.take(4).forEach { TurSimgesi(it.tur) }
                 if (uyeler.size > 4) Text("+${uyeler.size - 4}", style = gorunum.ayrintiStili())
                 Text(meta, style = gorunum.ayrintiStili(), maxLines = 1, overflow = TextOverflow.Ellipsis,

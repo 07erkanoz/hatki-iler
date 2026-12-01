@@ -102,6 +102,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Widget düzenleyici: widget eklenirken ve sonradan "Ayarlar" ile açılır. -->
+        <activity android:name=".WidgetAyarActivity" android:exported="true" android:theme="@style/Theme.Hat"
+            android:excludeFromRecents="true" android:taskAffinity="com.erkan.hat.widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <!-- Ana ekran widget'ları: Favoriler ve Son aramalar. -->
         <receiver android:name=".FavorilerWidgetAlici" android:exported="false" android:label="@string/sekme_favoriler">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

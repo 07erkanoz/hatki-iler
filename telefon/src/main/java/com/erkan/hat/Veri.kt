@@ -9,7 +9,12 @@ data class Arama(
     val hal: AramaHali, val numara: String = "", val kimlik: String? = null, val baglanma: Long = 0,
     val aktif: Boolean = false, val hd: Boolean = false, val wifi: Boolean = false,
     val hat: String = "", val konferans: Boolean = false,
+    /** Aramanın Telecom hesap kimliği (çift SIM'de hangi hat); [Hatlar.bul] ile hat adı ve rengi bulunur. */
+    val hatKimligi: String = "",
 )
+
+/** Android, giden aramada hat seçimi bekliyor ("her seferinde sor"): seçilecek hatlar. */
+data class HatSecimi(val kimlik: String, val numara: String, val secenekler: List<SimHat>)
 
 data class KonferansKatilimcisi(val kimlik: String, val numara: String, val ayrilabilir: Boolean = false)
 
@@ -36,7 +41,9 @@ data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val fo
 enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN, ENGELLI }
 
 /** Arama geçmişinden bir satır. [zaman] milisaniye, [sure] saniye. */
-data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int, val kimlik: Long? = null)
+data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zaman: Long, val sure: Int, val kimlik: Long? = null,
+    /** Hangi hattan (Telecom hesap kimliği); çift SIM rozeti ve filtresi için. */
+    val hat: String? = null)
 
 internal fun arananNumarayiHazirla(numara: String): String =
     numara.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
@@ -82,13 +89,13 @@ object Tercih {
     }.getOrDefault(emptyList())
 
     fun gecmisYaz(l: List<Kayit>) = dosya("gecmis.tsv").writeText(
-        l.joinToString("\n") { "${it.numara}\t${it.ad}\t${it.tur.name}\t${it.zaman}\t${it.sure}\t${it.kimlik ?: ""}" })
+        l.joinToString("\n") { "${it.numara}\t${it.ad}\t${it.tur.name}\t${it.zaman}\t${it.sure}\t${it.kimlik ?: ""}\t${it.hat ?: ""}" })
 
     fun gecmisOku(): List<Kayit> = runCatching {
         dosya("gecmis.tsv").readLines().mapNotNull { s ->
             val p = s.split('\t')
-            if (p.size !in 5..6) null else Kayit(p[0], p[1], KayitTuru.valueOf(p[2]),
-                p[3].toLong(), p[4].toInt(), p.getOrNull(5)?.toLongOrNull())
+            if (p.size !in 5..7) null else Kayit(p[0], p[1], KayitTuru.valueOf(p[2]),
+                p[3].toLong(), p[4].toInt(), p.getOrNull(5)?.toLongOrNull(), p.getOrNull(6)?.ifBlank { null })
         }
     }.getOrDefault(emptyList())
 }

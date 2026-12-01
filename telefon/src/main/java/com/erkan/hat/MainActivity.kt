@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
                 acilacakAramalar.value = true
             }
             EYLEM_ARAMA_EKLE -> aramaEkleIstegi.value = true
+            EYLEM_KISI_AC -> i.getStringExtra(Bildirim.EK_NUMARA)?.takeIf { it.isNotBlank() }?.let { acilacakKisi.value = it }
             Intent.ACTION_DIAL, Intent.ACTION_VIEW -> cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
             Intent.ACTION_CALL -> i.data?.schemeSpecificPart?.let { if (it.isNotBlank()) Telefon.ara(it) }
         }
@@ -137,6 +138,9 @@ class MainActivity : ComponentActivity() {
         /** Cevapsız arama bildiriminden: Aramalar sayfası. */
         val acilacakAramalar = mutableStateOf(false)
         internal const val EYLEM_ARAMA_EKLE = "com.erkan.hat.ARAMA_EKLE"
+        /** Widget'tan: bu numaranın kişi sayfasını aç. */
+        internal const val EYLEM_KISI_AC = "com.erkan.hat.KISI_AC"
+        internal val acilacakKisi = mutableStateOf<String?>(null)
         internal val aramaEkleIstegi = mutableStateOf(false)
     }
 }
@@ -202,6 +206,10 @@ private fun Uygulama() {
             aramaEkle = true
             MainActivity.aramaEkleIstegi.value = false
         }
+    }
+    val kisiIstegi = MainActivity.acilacakKisi.value
+    LaunchedEffect(kisiIstegi) {
+        if (kisiIstegi != null) { ayarlar = false; tuslar = false; kisi = kisiIstegi; MainActivity.acilacakKisi.value = null }
     }
     val aramalarIstegi = MainActivity.acilacakAramalar.value
     LaunchedEffect(aramalarIstegi) {
@@ -289,7 +297,8 @@ private fun Uygulama() {
         AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
             TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
                 ara = { tuslariKapat(); ara(it) },
-                rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) })
+                rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) },
+                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) })
         }
 
         AnimatedVisibility(kisi != null && !aramaEkle, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
@@ -352,7 +361,8 @@ private fun Uygulama() {
             LaunchedEffect(genis) {
                 if (genis && kisi == null) kisi = gecmis.firstOrNull { it.numara.isNotBlank() }?.numara
             }
-            if (genis && !ayarlar && !tuslar && onizleme == 0 && !aramaEkle) {
+            // İç ekranda iki bölme her zaman korunur: tuş takımı ve Ayarlar sol bölmede açılır, kişi sağda kalır.
+            if (genis && onizleme == 0) {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(0.48f).fillMaxHeight()) {
                         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
@@ -386,12 +396,37 @@ private fun Uygulama() {
                             GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
                             TusTakimiDugmesi({ tuslar = true }, Modifier.align(Alignment.CenterEnd))
                         }
-                        androidx.compose.animation.AnimatedVisibility(devamEden != null,
+                        androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
+                            exit = fadeOut(tween(180))) {
+                            CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+                                Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
+                                    AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
+                                        gelenOnizlemeTemasi = tema
+                                        gelenOnizlemeCevabi = cevaplama
+                                        onizleme = ekran
+                                    }
+                                }
+                            }
+                        }
+                        if (ayarlar) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
+                        }
+                        androidx.compose.animation.AnimatedVisibility(devamEden != null && !tuslar,
                             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
                             enter = fadeIn(tween(220)) + slideInVertically(tween(320)) { it / 2 },
                             exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 }) {
                             devamEden?.let { GorusmeKarti(it) }
                         }
+                        // Tuş takımı sol bölmenin üstünde yüzer; sağdaki kişi açık kalır.
+                        androidx.compose.animation.AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
+                            TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
+                                ara = { tuslariKapat(); ara(it) },
+                                rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) },
+                                araHat = { n, h -> tuslariKapat(); Telefon.ara(n, h) })
+                        }
+                        com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                            .padding(bottom = 88.dp + if (devamEden != null) 66.dp else 0.dp))
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                     Box(Modifier.weight(0.52f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -416,6 +451,13 @@ private fun Uygulama() {
                 }
             } else {
                 Box(Modifier.fillMaxSize(), content = icerik)
+            }
+            // Giden arama tercihi "her seferinde sor" ise: hangi hatla?
+            val hatSorusu by Telefon.hatSorusu.collectAsStateWithLifecycle()
+            val hatlar by Hatlar.liste.collectAsStateWithLifecycle()
+            hatSorusu?.let { n ->
+                com.erkan.hat.ui.HatSecimSayfasi(n, hatlar, sec = { h, hatirla -> Telefon.hatlaAra(n, h, hatirla) },
+                    vazgec = Telefon::hatSorusunuKapat)
             }
         }
     }

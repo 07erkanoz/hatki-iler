@@ -253,7 +253,10 @@ private fun GecmisSatiri(k: Kayit, gecikme: Int) {
                 KayitTuru.ENGELLI -> Renk.Soluk
                 else -> Renk.Metin
             }))
-            Text(Instant.ofEpochMilli(k.zaman).atZone(ZoneId.systemDefault()).format(tarihSaat), style = yazi(13.sp, 500, Renk.Soluk))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HatRozeti(k.hat)
+                Text(Instant.ofEpochMilli(k.zaman).atZone(ZoneId.systemDefault()).format(tarihSaat), style = yazi(13.sp, 500, Renk.Soluk))
+            }
         }
         Text(if (k.sure > 0) sure(k.sure.toLong()) else "—", style = yazi(13.sp, 700, Renk.Metin2))
     }

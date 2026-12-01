@@ -55,6 +55,12 @@ object Telefon {
     val gorusme: StateFlow<Arama?> = _gorusme
     private val _bekleyenGelen = MutableStateFlow<Arama?>(null)
     val bekleyenGelen: StateFlow<Arama?> = _bekleyenGelen
+    private val _hatSorusu = MutableStateFlow<String?>(null)
+    /** Hat, giden aramadan önce hangi hattın kullanılacağını soruyor (ayar "her seferinde sor"): aranacak numara. */
+    val hatSorusu: StateFlow<String?> = _hatSorusu
+    private val _hatSecimi = MutableStateFlow<HatSecimi?>(null)
+    /** Android aramayı başlatmak için hat seçimi bekliyor; arama ekranında seçim sayfası açılır. */
+    val hatSecimi: StateFlow<HatSecimi?> = _hatSecimi
     private val _sonBiten = MutableStateFlow<CagriSonu?>(null)
     val sonBiten: StateFlow<CagriSonu?> = _sonBiten
     private val _ekranGorunur = MutableStateFlow(false)
@@ -182,7 +188,8 @@ object Telefon {
     }
 
     private val gecmisAlanlari = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
-        CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID, CallLog.Calls.NUMBER_PRESENTATION)
+        CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID, CallLog.Calls.NUMBER_PRESENTATION,
+        CallLog.Calls.PHONE_ACCOUNT_ID)
 
     private fun Cursor.cagriKaydi(): Kayit {
         val tur = when (getInt(2)) {
@@ -194,7 +201,7 @@ object Telefon {
         }
         val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED
         return Kayit(if (gorunur) getString(0).orEmpty() else "", if (gorunur) getString(1).orEmpty() else "",
-            tur, getLong(3), getInt(4), getLong(5))
+            tur, getLong(3), getInt(4), getLong(5), runCatching { getString(7) }.getOrNull()?.ifBlank { null })
     }
 
     private fun gecmisDilimOku(
@@ -358,14 +365,62 @@ object Telefon {
 
     // --- Aramalar ---
 
-    fun ara(numara: String) {
+    /**
+     * Arar. [hat] verilirse o hattan; verilmezse kişiye özel ya da genel hat tercihi uygulanır. Tercih "her seferinde
+     * sor" ise [hatSorusu] dolar ve arama, kullanıcı hattı seçince ([hatlaAra]) başlar.
+     */
+    fun ara(numara: String, hat: SimHat? = null) {
         val c = ctx ?: return
         val n = arananNumarayiHazirla(numara)
         if (n.isEmpty()) return
+        val karar = if (hat != null) Hatlar.Karar(hat, false) else Hatlar.karar(n)
+        if (karar.sor) { _hatSorusu.value = n; return }
         sonAranan = n
-        runCatching {
-            c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle())
+        val ekler = Bundle().apply {
+            karar.hat?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it.tutamac) }
         }
+        runCatching {
+            c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), ekler)
+        }
+        karar.hat?.let(Hatlar::sonKullanilanYaz)
+    }
+
+    /** Hat seçim sayfasından: seçilen hattan arar; [hatirla] ise bu kişi bir daha sorulmadan bu hattan aranır. */
+    fun hatlaAra(numara: String, hat: SimHat, hatirla: Boolean) {
+        _hatSorusu.value = null
+        if (hatirla) Hatlar.kisiHattiYaz(numara, hat)
+        ara(numara, hat)
+    }
+
+    fun hatSorusunuKapat() { _hatSorusu.value = null }
+
+    /** Android'in beklediği hat seçimi: seçilen hesap Telecom'a bildirilir, arama o hattan başlar. */
+    fun hatSec(kimlik: String, hat: SimHat, hatirla: Boolean) {
+        val call = cagri(kimlik) ?: return
+        val numara = _hatSecimi.value?.numara.orEmpty()
+        runCatching { call.phoneAccountSelected(hat.tutamac, false) }
+        if (hatirla && numara.isNotBlank()) Hatlar.kisiHattiYaz(numara, hat)
+        Hatlar.sonKullanilanYaz(hat)
+        _hatSecimi.value = null
+    }
+
+    private fun hatSecimiDenetle() {
+        val bekleyen = acik().firstOrNull { it.telecomDurumu == Call.STATE_SELECT_PHONE_ACCOUNT }
+        if (bekleyen == null) { _hatSecimi.value = null; return }
+        val kimlik = oturumlar.kimlik(bekleyen) ?: return
+        if (_hatSecimi.value?.kimlik == kimlik) return
+        Hatlar.yenile()
+        @Suppress("DEPRECATION")
+        val uygun = bekleyen.details.intentExtras?.getParcelableArrayList<android.telecom.PhoneAccountHandle>(
+            Call.AVAILABLE_PHONE_ACCOUNTS)?.map { it.id }?.toSet()
+        val secenekler = Hatlar.liste.value.filter { uygun == null || it.kimlik in uygun }
+        val numara = bekleyen.details.handle?.schemeSpecificPart.orEmpty().ifBlank { sonAranan }
+        // Kişiye özel hat biliniyorsa sormadan seç.
+        Hatlar.kisiHatti(numara)?.takeIf { h -> secenekler.any { it.kimlik == h.kimlik } }?.let { h ->
+            runCatching { bekleyen.phoneAccountSelected(h.tutamac, false) }
+            return
+        }
+        _hatSecimi.value = HatSecimi(kimlik, numara, secenekler)
     }
 
     internal fun cagri(kimlik: String?): Call? = oturumlar.bul(kimlik)
@@ -583,7 +638,7 @@ object Telefon {
         durumYaz()
     }
 
-    internal fun eklendi(c: Call) { oturumlar.ekle(c); durumYaz() }
+    internal fun eklendi(c: Call) { oturumlar.ekle(c); durumYaz(); hatSecimiDenetle() }
     internal fun cikti(c: Call) {
         if (dtmfCagrisi === c) {
             ana.removeCallbacks(tonuBirak)
@@ -596,6 +651,7 @@ object Telefon {
         val sureSn = if (bitenBilgi.baglanma > 0L) ((System.currentTimeMillis() - bitenBilgi.baglanma) / 1000L).coerceAtLeast(0L) else 0L
         oturumlar.kaldir(c)
         durumYaz()
+        hatSecimiDenetle()
         if (_arama.value.hal == AramaHali.BOSTA && (sureSn > 0L || nedenKodu != android.telecom.DisconnectCause.LOCAL && nedenKodu != android.telecom.DisconnectCause.CANCELED)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu)
         }
@@ -604,6 +660,7 @@ object Telefon {
     internal fun degisti(c: Call) {
         if (oturumlar.kimlik(c) != null) {
             durumYaz()
+            hatSecimiDenetle()
             val hedef = hoparlorBekleyenKimlik
             if (hedef != null && oturumlar.kimlik(c) == hedef && c.telecomDurumu == Call.STATE_ACTIVE) {
                 hoparlorBekleyenKimlik = null
@@ -652,6 +709,7 @@ object Telefon {
             wifi = ayrinti.hasProperty(Call.Details.PROPERTY_WIFI),
             hat = hatEtiketiBul(c),
             konferans = ayrinti.hasProperty(Call.Details.PROPERTY_CONFERENCE),
+            hatKimligi = ayrinti.accountHandle?.id.orEmpty(),
         )
     }
 
