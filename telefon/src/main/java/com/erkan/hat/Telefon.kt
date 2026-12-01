@@ -485,6 +485,9 @@ object Telefon {
 
     internal fun sonBiteniTemizle() { _sonBiten.value = null }
 
+    /** Tam ekran seçiliyken gelen arama ekranı doğrudan açılan aramanın kimliği (açılamadıysa yüzer kart çıkar). */
+    @Volatile internal var tamEkranAcilanKimlik: String? = null
+
     /** Otomatik tekrar aramada kaç deneme yapıldı (numara anahtarına göre); başarı ya da vazgeçince silinir. */
     private val tekrarSayaci = HashMap<String, Int>()
     internal fun tekrardanVazgec(numara: String) { tekrarSayaci.remove(numaraAnahtari(numara)) }

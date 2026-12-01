@@ -124,7 +124,8 @@ internal class YuzerCagri(
         if (gorusme == null) gizlenenGorusmeKimlik = null
 
         val hedef = when {
-            calan != null && ekranAcik && !cagriEkraniAcik && !Gorunum.tamEkran && calan.kimlik != gizlenenGelenKimlik -> Mod.GELEN
+            calan != null && ekranAcik && !cagriEkraniAcik && calan.kimlik != gizlenenGelenKimlik &&
+                (!Gorunum.tamEkran || calan.kimlik != Telefon.tamEkranAcilanKimlik) -> Mod.GELEN
             gorusme != null && ekranAcik && !cagriEkraniAcik && !anaEkranAcik && gorusme.kimlik != gizlenenGorusmeKimlik -> Mod.GORUSME
             else -> Mod.YOK
         }

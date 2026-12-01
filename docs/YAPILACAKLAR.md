@@ -54,6 +54,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 45 | Lint taraması: Android 10'da yüzer hapı kenara yapıştırırken çökme | Yapıldı |
 | 46 | Görüşmede Bluetooth kulaklık adı yerine "Bluetooth aygıtı 1" | Yapıldı, denenmedi (Yakındaki cihazlar izni; İzinler'de satır) |
 | 47 | Ayarlar'da Hatlar satırı hat listesi değişince güncellenmiyordu | Yapıldı |
+| 48 | "Uygulama kullanırken: Tam ekran" seçiliyken tam ekran yerine Android'in küçük bildirimi çıkıyor | Yapıldı, denenmedi (tam ekran "üstte göster" izniyle açılır; açılamazsa Hat'ın yüzer kartı; kilitliyken de) |
 
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
