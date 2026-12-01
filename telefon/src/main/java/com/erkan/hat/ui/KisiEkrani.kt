@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.erkan.hat.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
@@ -147,7 +150,6 @@ fun KisiEkrani(
                         tikla = { com.erkan.hat.Kisiler.ac(ctx, it) }) }
                 }
             }
-            AfisBolumu(ad, numara)
             val toplam = kayitlar.sumOf { it.sure }
             val cevapsiz = kayitlar.count { it.tur == KayitTuru.CEVAPSIZ }
             Row(
@@ -162,6 +164,7 @@ fun KisiEkrani(
             }
             AramaGrafigi(kayitlar)
             KisiNotlari(numara)
+            AfisBolumu(ad, numara)
             if (kayitlar.isNotEmpty()) {
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,
                     modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
@@ -405,66 +408,118 @@ private fun AfisBolumu(ad: String, numara: String) {
     }
     fun yaz(yeni: com.erkan.hat.Afis?) = com.erkan.hat.Afisler.yaz(numara, yeni)
 
-    Text(stringResource(R.string.arama_afisi).uppercase(), style = BolumBasligi,
-        modifier = Modifier.padding(top = 26.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
-    Column(Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(Yuvarlak22).background(Renk.Kart)
-        .border(1.dp, Renk.Cizgi3, Yuvarlak22).padding(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Küçük önizleme: gelen arama ekranının oranında.
-            Box(Modifier.size(92.dp, 168.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Yuzey2)
-                .border(1.dp, Renk.Cizgi, RoundedCornerShape(18.dp))) {
-                if (onizleme != null) androidx.compose.foundation.Image(onizleme, null, Modifier.matchParentSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                else Box(Modifier.align(Alignment.Center)) { Avatar(ad, 46.dp, numara = numara) }
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.3f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
-                Text(ad, style = yazi(15.sp, 800, Color.White, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 6.dp, bottom = 22.dp))
-                Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 7.dp).fillMaxWidth().height(10.dp)
-                    .clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.45f)))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.afis_arka_plan), style = yazi(12.sp, 600, Renk.Soluk))
-                val tur = afis?.tur
-                AfisCipleri(buildList {
-                    add(Triple(stringResource(R.string.varsayilan), tur == null) { yaz(null) })
-                    if (rehberFotosu != null) add(Triple(stringResource(R.string.afis_fotograf), tur == com.erkan.hat.AfisTuru.FOTO) {
-                        yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.FOTO, afis?.palet ?: 0, afis?.tema))
+    var acik by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val temaAdi = afis?.tema?.let { stringResource(it.ad) }
+    val turAdi = when (afis?.tur) {
+        null -> stringResource(R.string.varsayilan)
+        com.erkan.hat.AfisTuru.FOTO -> stringResource(R.string.afis_fotograf)
+        com.erkan.hat.AfisTuru.RESIM -> stringResource(R.string.afis_resim)
+        com.erkan.hat.AfisTuru.RENK -> stringResource(R.string.afis_renk)
+    }
+    // Kişi sayfasında tek satır: küçük önizleme ve seçili afiş; dokununca alttan düzenleme sayfası açılır.
+    val vurgulu = afis != null
+    Row(
+        Modifier.padding(top = 14.dp, start = 18.dp, end = 18.dp).fillMaxWidth().clip(Yuvarlak22)
+            .background(if (vurgulu) Brush.horizontalGradient(listOf(Renk.Nane.copy(alpha = 0.08f), Renk.Kart))
+                else Brush.horizontalGradient(listOf(Renk.Kart, Renk.Kart)))
+            .border(1.dp, if (vurgulu) Renk.Nane.copy(alpha = 0.3f) else Renk.Cizgi3, Yuvarlak22)
+            .basinca(0.98f, { acik = true }, stringResource(R.string.arama_afisi)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AfisOnizleme(ad, numara, onizleme, Modifier.size(32.dp, 54.dp), kucuk = true)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.arama_afisi), style = yazi(14.5.sp, 700, Renk.Metin))
+            Text(listOfNotNull(turAdi, temaAdi).joinToString(" · "), style = yazi(12.5.sp, 600, if (vurgulu) Renk.Nane else Renk.Soluk),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Ikon(Simge.SAG_OK, Renk.Soluk, 16.dp)
+    }
+
+    if (acik) androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = { acik = false },
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Renk.Kart, contentColor = Renk.Metin,
+    ) {
+        Column(Modifier.fillMaxWidth().then(Modifier.navigationBarsPadding()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            Text(stringResource(R.string.arama_afisi), style = yazi(18.sp, 800, Renk.Metin))
+            Text(stringResource(R.string.afis_aciklama, ad.substringBefore(' ')), style = yazi(13.sp, 500, Renk.Soluk),
+                modifier = Modifier.padding(top = 2.dp))
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                AfisOnizleme(ad, numara, onizleme, Modifier.size(104.dp, 188.dp), kucuk = false)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.afis_arka_plan), style = yazi(12.sp, 600, Renk.Soluk))
+                    val tur = afis?.tur
+                    AfisCipleri(buildList {
+                        add(Triple(stringResource(R.string.varsayilan), tur == null) { yaz(null) })
+                        if (rehberFotosu != null) add(Triple(stringResource(R.string.afis_fotograf), tur == com.erkan.hat.AfisTuru.FOTO) {
+                            yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.FOTO, afis?.palet ?: 0, afis?.tema))
+                        })
+                        add(Triple(stringResource(R.string.afis_resim_sec), tur == com.erkan.hat.AfisTuru.RESIM) {
+                            sec.launch(androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                        add(Triple(stringResource(R.string.afis_renk), tur == com.erkan.hat.AfisTuru.RENK) {
+                            yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, afis?.palet ?: 0, afis?.tema))
+                        })
                     })
-                    add(Triple(stringResource(R.string.afis_resim_sec), tur == com.erkan.hat.AfisTuru.RESIM) {
-                        sec.launch(androidx.activity.result.PickVisualMediaRequest(
-                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    })
-                    add(Triple(stringResource(R.string.afis_renk), tur == com.erkan.hat.AfisTuru.RENK) {
-                        yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, afis?.palet ?: 0, afis?.tema))
-                    })
-                })
-                if (tur == com.erkan.hat.AfisTuru.RENK) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.erkan.hat.AfisPaletleri.forEachIndexed { i, p ->
-                        val secili = afis.palet == i
-                        Box(Modifier.size(30.dp).then(if (secili) Modifier.border(2.dp, Renk.Metin, CircleShape) else Modifier)
-                            .padding(if (secili) 4.dp else 0.dp).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(p[0]), Color(p[1]), Color(p[2]))))
-                            .basinca(0.9f, { yaz(afis.copy(palet = i)) }))
+                    if (tur == com.erkan.hat.AfisTuru.RENK) androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.erkan.hat.AfisPaletleri.forEachIndexed { i, p ->
+                            val secili = afis.palet == i
+                            Box(Modifier.size(30.dp).then(if (secili) Modifier.border(2.dp, Renk.Metin, CircleShape) else Modifier)
+                                .padding(if (secili) 4.dp else 0.dp).clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(Color(p[0]), Color(p[1]), Color(p[2]))))
+                                .basinca(0.9f, { yaz(afis.copy(palet = i)) }))
+                        }
                     }
                 }
             }
-        }
-        if (afis != null) {
-            Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk), modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
-            AfisCipleri(buildList {
-                add(Triple(stringResource(R.string.varsayilan), afis.tema == null) { yaz(afis.copy(tema = null)) })
-                GelenArka.entries.filter { it != GelenArka.FOTO }.forEach { t ->
-                    add(Triple(stringResource(t.ad), afis.tema == t) { yaz(afis.copy(tema = t)) })
+            if (afis != null) {
+                Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                AfisCipleri(buildList {
+                    add(Triple(stringResource(R.string.varsayilan), afis.tema == null) { yaz(afis.copy(tema = null)) })
+                    GelenArka.entries.filter { it != GelenArka.FOTO }.forEach { t ->
+                        add(Triple(stringResource(t.ad), afis.tema == t) { yaz(afis.copy(tema = t)) })
+                    }
+                })
+            }
+            Row(Modifier.padding(top = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (afis != null) Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(Renk.Yuzey2)
+                    .basinca(0.97f, { yaz(null); acik = false }, stringResource(R.string.kaldir)), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.kaldir), style = yazi(14.5.sp, 700, Renk.KirmiziAcik))
                 }
-            })
+                Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(Renk.Nane)
+                    .basinca(0.97f, { acik = false }, stringResource(R.string.tamam)), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.tamam), style = yazi(14.5.sp, 800, Renk.NaneKoyu))
+                }
+            }
+        }
+    }
+}
+
+/** Gelen arama ekranının oranında afiş önizlemesi; [kucuk] satır içi minik hali (yazısız). */
+@Composable
+private fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier, kucuk: Boolean) {
+    val sekil = RoundedCornerShape(if (kucuk) 9.dp else 20.dp)
+    Box(modifier.clip(sekil).background(Renk.Yuzey2).border(1.dp, Renk.Cizgi, sekil)) {
+        if (onizleme != null) androidx.compose.foundation.Image(onizleme, null, Modifier.matchParentSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Box(Modifier.align(Alignment.Center)) { Avatar(ad, if (kucuk) 22.dp else 48.dp, numara = numara) }
+        if (!kucuk) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.3f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+            Text(ad, style = yazi(15.sp, 800, Color.White, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 6.dp, bottom = 22.dp))
+            Box(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 7.dp).fillMaxWidth().height(10.dp)
+                .clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.45f)))
         }
     }
 }
 
 @Composable
 private fun AfisCipleri(cipler: List<Triple<String, Boolean, () -> Unit>>) {
-    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cipler.forEach { (ad, secili, tikla) ->
             Text(ad, style = yazi(12.5.sp, 650, if (secili) Renk.Siyah10 else Renk.Metin), maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (secili) Renk.Metin else Renk.Yuzey2)

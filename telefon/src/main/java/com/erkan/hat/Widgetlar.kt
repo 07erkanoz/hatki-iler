@@ -186,14 +186,16 @@ class SonAramalarWidget : GlanceAppWidget() {
         val coklu = Hatlar.coklu
         val kayitlar = withContext(Dispatchers.IO) {
             Telefon.gecmis.value.filter { !a.sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
-                .distinctBy { numaraAnahtari(it.numara).ifBlank { it.zaman.toString() } }.take(6)
+                .distinctBy { numaraAnahtari(it.numara).ifBlank { it.zaman.toString() } }.take(8)
                 .map { it to wKisi(context, it.numara, foto = true) }
         }
         val bugun = java.time.LocalDate.now()
         val cevapsiz = Telefon.gecmis.value.count { it.tur == KayitTuru.CEVAPSIZ &&
             java.time.Instant.ofEpochMilli(it.zaman).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == bugun }
         provideContent {
-            val satir = ((LocalSize.current.height.value - 40f) / 48f).toInt().coerceIn(1, 6)
+            val sigan = ((LocalSize.current.height.value - 40f) / 48f).toInt().coerceIn(1, 8)
+            // Seçilen satır sayısı; widget o kadar uzun değilse sığan kadarı (taşan satır kesilmesin).
+            val satir = if (a.satirSayisi > 0) minOf(a.satirSayisi, sigan) else sigan.coerceAtMost(6)
             val metin = ColorProvider(a.yazi()); val soluk = ColorProvider(a.soluk())
             WZemin(a) {
                 Column(GlanceModifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 6.dp)) {

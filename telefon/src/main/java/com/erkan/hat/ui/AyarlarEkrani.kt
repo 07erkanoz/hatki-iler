@@ -81,6 +81,7 @@ fun varsayilanMi(c: Context): Boolean = c.getSystemService(RoleManager::class.ja
 enum class EksikIzin(val metin: Int) {
     VARSAYILAN(R.string.eksik_varsayilan), REHBER(R.string.eksik_rehber), GECMIS(R.string.eksik_gecmis),
     TELEFON(R.string.eksik_telefon), BILDIRIM(R.string.eksik_bildirim), TAM_EKRAN(R.string.eksik_tam_ekran),
+    UST_GOSTER(R.string.eksik_ust_goster),
 }
 
 fun eksikIzin(c: Context): EksikIzin? = when {
@@ -90,6 +91,7 @@ fun eksikIzin(c: Context): EksikIzin? = when {
     !izinVar(c, Manifest.permission.CALL_PHONE) -> EksikIzin.TELEFON
     !bildirimIzni(c) -> EksikIzin.BILDIRIM
     !tamEkranIzni(c) -> EksikIzin.TAM_EKRAN
+    !ustGosterIzni(c) -> EksikIzin.UST_GOSTER
     else -> null
 }
 
@@ -109,8 +111,17 @@ fun eksikIzniSistemdeAc(c: Context, e: EksikIzin): Boolean = when (e) {
         c.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.packageName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
+    EksikIzin.UST_GOSTER -> ustGosterIzniIste(c)
     else -> false
 }
+
+/** Yüzer gelen arama kartı ve görüşme hapı için "diğer uygulamaların üzerinde göster" izni. */
+fun ustGosterIzni(c: Context) = Settings.canDrawOverlays(c)
+
+fun ustGosterIzniIste(c: Context): Boolean = runCatching {
+    c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.packageName))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess
 
 private fun pilSerbest(c: Context) =
     c.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
@@ -250,6 +261,9 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                         ac(ctx, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + ctx.packageName)))
                                     }
                                 }
+                                Ayrac()
+                                IzinSatiri(stringResource(R.string.izin_ust_goster), stringResource(R.string.izin_ust_goster_neden),
+                                    ustGosterIzni(ctx)) { ustGosterIzniIste(ctx) }
                             }
                         }
                     }
@@ -292,6 +306,9 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                     IzinSatiri(stringResource(R.string.izin_tam_ekran), stringResource(R.string.izin_tam_ekran_neden),
                                         tamEkranIzni(ctx)) { eksikIzniSistemdeAc(ctx, EksikIzin.TAM_EKRAN) }
                                 }
+                                Ayrac()
+                                IzinSatiri(stringResource(R.string.izin_ust_goster), stringResource(R.string.izin_ust_goster_neden),
+                                    ustGosterIzni(ctx)) { ustGosterIzniIste(ctx) }
                                 Ayrac()
                                 // Pil kısıtlaması: sistem Hat'ı uykuya almasın, arama ve bildirimler gecikmesin.
                                 IzinSatiri(stringResource(R.string.izin_arka_plan), stringResource(R.string.izin_arka_plan_neden), pilSerbest(ctx)) {

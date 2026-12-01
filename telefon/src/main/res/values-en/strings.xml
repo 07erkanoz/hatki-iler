@@ -394,4 +394,12 @@
     <string name="gorusme_kisi">Contact</string>
     <string name="gorusme_ilk">Your first call with this number</string>
     <string name="not_baslik">Note</string>
+    <string name="izin_ust_goster">Display over other apps</string>
+    <string name="izin_ust_goster_neden">So incoming calls appear as a pop-up while you use other apps</string>
+    <string name="eksik_ust_goster">Display over other apps is off: incoming calls won\'t appear as a pop-up</string>
+    <string name="kaldir">Remove</string>
+    <string name="afis_resim">Picture</string>
+    <string name="afis_aciklama">How your screen looks when %1$s calls</string>
+    <string name="w_satir_sayisi">Rows</string>
+    <string name="w_otomatik">Auto</string>
 </resources>

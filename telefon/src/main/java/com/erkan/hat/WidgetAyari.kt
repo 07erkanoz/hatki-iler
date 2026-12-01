@@ -68,6 +68,8 @@ data class WidgetAyari(
     val kaynak: WKaynak = WKaynak.FAVORI, val gorunum: WGorunum = WGorunum.KARO, val arka: WArka = WArka.KOYU,
     val opaklik: Int = 88, val adlar: Boolean = true, val hemenAra: Boolean = true, val cevapsizNokta: Boolean = false,
     val secilenler: List<String> = emptyList(), val sadeceCevapsiz: Boolean = false,
+    /** Son aramalar widget'ında satır sayısı; 0 = widget boyuna göre. */
+    val satirSayisi: Int = 0,
 ) {
     /** Arka plan rengi ve üstündeki yazı rengi. */
     fun zemin(): Color = when (arka) {
@@ -87,11 +89,13 @@ data class WidgetAyari(
             return WidgetAyari(e(WKaynak.entries, 0, WKaynak.FAVORI), e(WGorunum.entries, 1, WGorunum.KARO),
                 e(WArka.entries, 2, WArka.KOYU), p.getOrNull(3)?.toIntOrNull() ?: 88, p.getOrNull(4) != "0",
                 p.getOrNull(5) != "0", p.getOrNull(6) == "1", p.getOrNull(7).orEmpty().split(',').filter { it.isNotBlank() },
-                p.getOrNull(8) == "1")
+                p.getOrNull(8) == "1", p.getOrNull(9)?.toIntOrNull()?.takeIf { it in SatirSecenekleri } ?: 0)
         }
         fun yaz(c: Context, kimlik: Int, a: WidgetAyari) = sp(c).edit().putString("w$kimlik", listOf(a.kaynak.ordinal,
             a.gorunum.ordinal, a.arka.ordinal, a.opaklik, if (a.adlar) 1 else 0, if (a.hemenAra) 1 else 0,
-            if (a.cevapsizNokta) 1 else 0, a.secilenler.joinToString(","), if (a.sadeceCevapsiz) 1 else 0).joinToString("|")).apply()
+            if (a.cevapsizNokta) 1 else 0, a.secilenler.joinToString(","), if (a.sadeceCevapsiz) 1 else 0, a.satirSayisi).joinToString("|")).apply()
+        /** Son aramalar widget'ı satır sayısı seçenekleri; 0 otomatik. */
+        val SatirSecenekleri = listOf(0, 3, 4, 5, 6, 8)
     }
 }
 
@@ -150,6 +154,19 @@ private fun WidgetDuzenleyici(ilk: WidgetAyari, sonAramalar: Boolean, kaydet: (W
                     Baslik(R.string.w_gorunum)
                     Ciplar(WGorunum.entries.map { it.ad }, a.gorunum.ordinal) { a = a.copy(gorunum = WGorunum.entries[it]) }
                 }
+                if (sonAramalar) {
+                    Baslik(R.string.w_satir_sayisi)
+                    val secenekler = WidgetAyari.SatirSecenekleri
+                    Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        secenekler.forEach { n ->
+                            val secili = a.satirSayisi == n
+                            val ad = if (n == 0) stringResource(R.string.w_otomatik) else "$n"
+                            Text(ad, style = yazi(12.5.sp, 650, if (secili) Renk.Siyah10 else Renk.Metin), maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (secili) Renk.Metin else Renk.Yuzey2)
+                                    .basinca(0.95f, { a = a.copy(satirSayisi = n) }).padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                }
                 Baslik(R.string.w_arka_plan)
                 Ciplar(WArka.entries.map { it.ad }, a.arka.ordinal) { a = a.copy(arka = WArka.entries[it]) }
                 if (a.arka != WArka.SAYDAM) Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +216,8 @@ private fun WidgetOnizleme(a: WidgetAyari, sonAramalar: Boolean) {
         .then(if (a.arka == WArka.SAYDAM) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), sekil)).padding(12.dp)) {
         if (sonAramalar) {
             Text(stringResource(R.string.son_aramalar), style = yazi(12.sp, 700, a.soluk()), modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-            ornek.take(3).forEachIndexed { i, (ad, n) ->
+            val ornekler = (ornek + ornek).take(if (a.satirSayisi == 0) 3 else a.satirSayisi.coerceAtMost(5))
+            ornekler.forEachIndexed { i, (ad, n) ->
                 val kacan = a.sadeceCevapsiz || i == 0
                 Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Avatar(ad, 32.dp, numara = n)

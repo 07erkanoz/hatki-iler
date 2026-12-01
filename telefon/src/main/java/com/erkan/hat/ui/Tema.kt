@@ -286,6 +286,8 @@ object Simge {
     const val YILDIZ = "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"
     const val ARA = "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M20 20l-3.5-3.5"
     const val GERI = "m15 18-6-6 6-6"
+    const val YAPISTIR = "M9 4h6v3H9z M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"
+    const val SAG_OK = "M9 5l7 7-7 7"
     const val GELEN_OK = "M17 7 7 17 M16 17H7V8"
     const val GIDEN_OK = "M7 17 17 7 M8 7h9v9"
     const val CEVAPSIZ_OK = "M3 7l6 6 4-4 8 8 M3 12V7h5"
