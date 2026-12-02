@@ -482,4 +482,9 @@
     <string name="tekrar_dene">Try again</string>
     <string name="izin_yakin">Nearby devices</string>
     <string name="izin_yakin_neden">So your Bluetooth headset\'s name shows during calls</string>
+    <string name="konusuluyor">Active</string>
+    <string name="gorusmede_gelen">Incoming call during a call</string>
+    <string name="su_an_konusulan">Now: %1$s</string>
+    <string name="beklemeye_alinir">%1$s will be put on hold</string>
+    <string name="kapat_ve_cevapla_kisi">End %1$s and answer</string>
 </resources>

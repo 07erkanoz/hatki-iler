@@ -66,6 +66,39 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun gorusmeIkinciGelen() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-ikinci-gelen") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                bekleyenGelen = com.erkan.hat.Arama(com.erkan.hat.AramaHali.CALIYOR, "05323979400", "g2"),
+                bekletVeCevapla = {}, kapatVeCevapla = {}, bekleyenReddet = {})
+        }
+    }
+
+    @Test fun gorusmeIkiArama() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-iki-arama") {
+            GorusmeEkrani("AŞKIM", "05323979400", baglandi = true, baglanma = System.currentTimeMillis() - 18_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                ek = com.erkan.hat.Ek(diger = "05447428205", digerKimlik = "m1", birlesebilir = true, bekletilebilir = true,
+                    digerBaglanma = System.currentTimeMillis() - 271_000, digerBeklemede = true),
+                degistir = {}, birlestir = {}, digerKapat = {}, aramaEkle = {})
+        }
+    }
+
+    @Test fun gorusmeKonferans() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-konferans") {
+            GorusmeEkrani("Konferans", "", baglandi = true, baglanma = System.currentTimeMillis() - 292_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL, konferans = true,
+                ek = com.erkan.hat.Ek(katilimcilar = listOf(
+                    com.erkan.hat.KonferansKatilimcisi("a", "05323979400", true),
+                    com.erkan.hat.KonferansKatilimcisi("b", "05447428205", true))),
+                konferansAyir = {}, konferansKapat = {})
+        }
+    }
+
     @Test fun ayarlar() {
         gorunumuHazirla()
         kural.cek("$on-ayarlar") { AyarlarEkrani("0.3.2", onizlemeAcik = false) { _, _, _ -> } }

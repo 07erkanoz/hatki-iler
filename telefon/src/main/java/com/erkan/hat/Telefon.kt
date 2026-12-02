@@ -782,6 +782,8 @@ object Telefon {
                 beklemede = c.telecomDurumu == Call.STATE_HOLDING,
                 diger = diger?.let { aramaBilgisi(it).numara },
                 digerKimlik = diger?.let { oturumlar.kimlik(it) },
+                digerBaglanma = diger?.details?.connectTimeMillis ?: 0,
+                digerBeklemede = diger?.telecomDurumu == Call.STATE_HOLDING,
                 birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
                 bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
                 katilimcilar = katilimcilar,

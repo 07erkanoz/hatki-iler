@@ -326,6 +326,10 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
         val bas = androidx.compose.runtime.withFrameMillis { it }
         while (true) androidx.compose.runtime.withFrameMillis { zaman = (it - bas) / 1000f }
     }
+    // Görüşme sürerken gelen ikinci arama: kimle konuşulduğu ve Beklet / Kapat ve cevapla seçenekleri.
+    val surenGorusme by Telefon.gorusme.collectAsStateWithLifecycle()
+    val suren = surenGorusme?.takeIf { it.kimlik != kimlik && (it.hal == AramaHali.GORUSMEDE || it.hal == AramaHali.ARANIYOR) }
+    val surenAd = suren?.let { Telefon.kisiAdi(it.numara) ?: numaraBicimi(it.numara).ifBlank { stringResource(R.string.bilinmeyen) } }
     val reddet = { Telefon.cagriEylemi(kimlik, CagriEylemi.REDDET); Unit }
     val cevapla = { Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA); Unit }
 
@@ -388,7 +392,9 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                                 if (arama.hat.isNotBlank()) Text(arama.hat, style = yazi(10.5.sp, 700, p.simMetin, 0.2.sp),
                                     maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(p.simZemin)
                                         .padding(horizontal = 6.dp, vertical = 1.dp))
-                                Text(stringResource(R.string.gelen_baslik), style = yazi(12.sp, 600, p.ikinci), maxLines = 1)
+                                if (suren != null) Text(stringResource(R.string.gorusmede_gelen), style = yazi(11.5.sp, 800, Renk.Nane),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                else Text(stringResource(R.string.gelen_baslik), style = yazi(12.sp, 600, p.ikinci), maxLines = 1)
                             }
                             Text(ad, style = yazi(18.sp, 700, p.metin, (-0.1).sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 3.dp))
@@ -403,12 +409,29 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) { Ikon(Simge.BUYUT, p.ikinci, 19.dp, kalinlik = 2.2f) }
                     }
-                    Row(Modifier.padding(top = 15.dp, end = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (suren != null && surenAd != null) {
+                        Row(Modifier.padding(top = 12.dp, end = 5.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.hafif)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Ikon(Simge.TELEFON, Renk.Nane, 14.dp, dolu = true)
+                            Text(stringResource(R.string.su_an_konusulan, surenAd), style = yazi(12.5.sp, 650, p.metin),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(Modifier.padding(top = 12.dp, end = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KartDugmesi(Modifier.weight(0.75f), stringResource(R.string.reddet), RetKirmizi, 135f, reddet)
+                            KartDugmesi(Modifier.weight(1.5f), stringResource(R.string.beklet_ve_cevapla), CevapYesil, 0f, cevapla)
+                        }
+                        Text(stringResource(R.string.kapat_ve_cevapla_kisi, surenAd), style = yazi(13.5.sp, 700, p.metin),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp, end = 5.dp).fillMaxWidth().clip(RoundedCornerShape(21.dp))
+                                .border(1.dp, p.kenar, RoundedCornerShape(21.dp))
+                                .basinca(0.97f, { Telefon.kapatVeCevapla(kimlik) }).padding(vertical = 11.dp))
+                    } else Row(Modifier.padding(top = 15.dp, end = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         KartDugmesi(Modifier.weight(1f), stringResource(R.string.reddet), RetKirmizi, 135f, reddet)
                         KartDugmesi(Modifier.weight(1f), stringResource(R.string.cevapla), CevapYesil, 0f, cevapla,
                             uzunBas = { Telefon.hoparlorleCevapla(kimlik) })
                     }
-                    androidx.compose.animation.AnimatedVisibility(yanitlar && arama.numara.isNotBlank(),
+                    androidx.compose.animation.AnimatedVisibility(suren == null && yanitlar && arama.numara.isNotBlank(),
                         enter = androidx.compose.animation.expandVertically() + fadeIn(),
                         exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
                         Column(Modifier.padding(top = 10.dp, end = 5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -421,7 +444,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                                 }
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 5.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                    if (suren == null) Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 5.dp), horizontalArrangement = Arrangement.SpaceAround) {
                         if (arama.numara.isNotBlank()) Kisayol(Simge.MESAJ, stringResource(R.string.mesaj),
                             if (yanitlar) p.metin else p.ikinci) { yanitlar = !yanitlar }
                         Kisayol(Simge.SESSIZ, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al),
@@ -588,7 +611,7 @@ private fun YuzerGorusmeHapi(
             fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(90)) using
                 androidx.compose.animation.SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.snap() }
         }, label = "yuzer") { genis ->
-            if (!genis) {
+            if (!genis) Column {
                 Row(
                     Modifier.clickable { acik = true }.padding(start = 7.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -608,6 +631,7 @@ private fun YuzerGorusmeHapi(
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
                     }
                 }
+                BekleyenSatiri(ek, Modifier.padding(start = 7.dp, end = 12.dp, bottom = 6.dp))
             } else {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -634,6 +658,7 @@ private fun YuzerGorusmeHapi(
                             contentAlignment = Alignment.Center,
                         ) { Ikon(Simge.KAPAT, Renk.Soluk, 14.dp) }
                     }
+                    BekleyenSatiri(ek, Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MiniDugme(if (sessiz) Simge.MIKROFON_KAPALI else Simge.MIKROFON, sessiz) { Telefon.sessizDegistir() }
                         MiniDugme(Simge.HOPARLOR, hoparlorAcik) {
@@ -664,5 +689,26 @@ private fun MiniDugme(simge: String, etkin: Boolean, tikla: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Ikon(simge, if (etkin) Renk.Siyah10 else Renk.Metin, 17.dp)
+    }
+}
+
+/** Hapta öteki (bekleyen) arama: dokununca ona geçilir, şimdiki beklemeye alınır. */
+@Composable
+private fun BekleyenSatiri(ek: com.erkan.hat.Ek, modifier: Modifier) {
+    val diger = ek.diger ?: return
+    val ad = Telefon.kisiAdi(diger) ?: numaraBicimi(diger).ifBlank { stringResource(R.string.bilinmeyen) }
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).basinca(0.96f, { Telefon.degistir() }, stringResource(R.string.degistir))
+            .graphicsLayer { alpha = 0.85f },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Avatar(ad, 28.dp, numara = diger)
+        Column {
+            Text(ad, style = yazi(11.5.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 120.dp))
+            Text((if (ek.digerBeklemede) stringResource(R.string.beklemede) else stringResource(R.string.konusuluyor)) +
+                " · " + stringResource(R.string.degistir), style = yazi(10.5.sp, 700, if (ek.digerBeklemede) Renk.Sari else Renk.Nane),
+                maxLines = 1)
+        }
     }
 }

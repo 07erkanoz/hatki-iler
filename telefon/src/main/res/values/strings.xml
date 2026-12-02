@@ -274,7 +274,7 @@
     <string name="devam">Devam</string>
     <string name="birlestir">Birleştir</string>
     <string name="arama_ekle">Arama ekle</string>
-    <string name="degistir">Geç</string>
+    <string name="degistir">Değiştir</string>
     <string name="engelle">Engelle</string>
     <string name="engeli_kaldir">Engeli kaldır</string>
     <string name="gecmisi_sil">Geçmişi sil</string>
@@ -484,4 +484,9 @@
     <string name="tekrar_dene">Tekrar dene</string>
     <string name="izin_yakin">Yakındaki cihazlar</string>
     <string name="izin_yakin_neden">Görüşmede Bluetooth kulaklığın adının görünmesi için</string>
+    <string name="konusuluyor">Konuşuluyor</string>
+    <string name="gorusmede_gelen">Görüşme sırasında gelen arama</string>
+    <string name="su_an_konusulan">Şu an: %1$s</string>
+    <string name="beklemeye_alinir">%1$s beklemeye alınır</string>
+    <string name="kapat_ve_cevapla_kisi">%1$s kapat ve cevapla</string>
 </resources>

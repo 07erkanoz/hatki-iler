@@ -30,6 +30,9 @@ data class Ek(
     val beklemede: Boolean = false,
     val diger: String? = null,
     val digerKimlik: String? = null,
+    /** Öteki aramanın bağlanma zamanı (süre için) ve beklemede olup olmadığı. */
+    val digerBaglanma: Long = 0,
+    val digerBeklemede: Boolean = false,
     val birlesebilir: Boolean = false,
     val bekletilebilir: Boolean = false,
     val katilimcilar: List<KonferansKatilimcisi> = emptyList(),

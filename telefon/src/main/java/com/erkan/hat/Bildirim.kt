@@ -39,6 +39,8 @@ object Bildirim {
     const val EYLEM_CEVAPLA = "com.erkan.hat.CEVAPLA"
     const val EYLEM_REDDET = "com.erkan.hat.REDDET"
     const val EYLEM_KAPAT = "com.erkan.hat.KAPAT"
+    /** Görüşme sürerken gelen aramada: sürenı kapat, geleni cevapla. */
+    const val EYLEM_KAPAT_CEVAPLA = "com.erkan.hat.KAPAT_CEVAPLA"
     const val EYLEM_GERI_ARA = "com.erkan.hat.GERI_ARA"
     const val EYLEM_HATIRLAT = "com.erkan.hat.HATIRLAT"
     const val EYLEM_CEVAPSIZLAR = "com.erkan.hat.CEVAPSIZLAR"
@@ -177,6 +179,16 @@ object Bildirim {
                     addAction(Notification.Action.Builder(null, c.getString(R.string.reddet), reddet).build())
                 }
             }
+            .apply {
+                // Görüşme sürerken gelen arama: kim beklemeye alınır ve "Kapat ve cevapla" düğmesi.
+                val suren = Telefon.gorusme.value?.takeIf { it.kimlik != kimlik }
+                if (suren != null) {
+                    val surenAd = Telefon.kisiAdi(suren.numara) ?: suren.numara.ifBlank { c.getString(R.string.bilinmeyen) }
+                    setContentText(c.getString(R.string.gorusmede_gelen) + " · " + c.getString(R.string.beklemeye_alinir, surenAd))
+                    addAction(Notification.Action.Builder(null, c.getString(R.string.kapat_ve_cevapla),
+                        cagriYayini(c, kimlik, EYLEM_KAPAT_CEVAPLA)).build())
+                }
+            }
             .setFullScreenIntent(tamEkran, true)
             .setContentIntent(tamEkran)
             .setOnlyAlertOnce(guncelleme)
@@ -276,6 +288,7 @@ class BildirimAlici : BroadcastReceiver() {
         when (i.action) {
             Bildirim.EYLEM_REDDET -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.REDDET)
             Bildirim.EYLEM_KAPAT -> Telefon.cagriEylemi(i.cagriKimligi(), CagriEylemi.KAPAT)
+            Bildirim.EYLEM_KAPAT_CEVAPLA -> Telefon.kapatVeCevapla(i.cagriKimligi())
             Bildirim.EYLEM_HATIRLAT -> Bildirim.hatirlat(c, i.getStringExtra(Bildirim.EK_NUMARA).orEmpty())
             CevapsizBildirim.EYLEM_OKUNDU -> CevapsizBildirim.hepsiniTemizle(c.applicationContext)
         }
