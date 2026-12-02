@@ -43,6 +43,32 @@ object Guncelleme {
     val durum: StateFlow<Durum> = _durum
     private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var indirme: Job? = null
+    /** İndirilip kurulmakta olan sürüm (kurulum sonucu gelince hangi sürüm olduğu buradan bilinir). */
+    private var kurulan: Surum? = null
+    /** Uygulama yükleme izni için Ayarlar'a gönderildiyse beklenen sürüm; dönünce indirme kendiliğinden başlar. */
+    private var izinBekleyen: Surum? = null
+    private val _izinGerekli = MutableStateFlow(false)
+    /** Android "bilinmeyen uygulamaları yükle" izni henüz verilmedi (güncelleme sayfasında açıklama görünür). */
+    val izinGerekli: StateFlow<Boolean> = _izinGerekli
+
+    /** Hat'ın kendini güncelleyebilmesi için gereken "bu kaynaktan yüklemeye izin ver" ayarı açık mı. */
+    fun yuklemeIzniVar(c: Context): Boolean = c.packageManager.canRequestPackageInstalls()
+
+    private fun izinSayfasiniAc(c: Context) {
+        runCatching {
+            c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /** Ayarlar'dan dönünce (MainActivity.onResume): izin verildiyse bekleyen güncelleme indirilir. */
+    fun izinDonusu(c: Context) {
+        val s = izinBekleyen ?: return
+        if (!yuklemeIzniVar(c)) return
+        izinBekleyen = null
+        _izinGerekli.value = false
+        indir(c, s)
+    }
 
     /** Yayının görünen adı: "v0.3.2-64882e0" → "0.3.2 · 64882e0". */
     fun surumAdi(s: Surum): String = s.etiket.removePrefix("v").substringBeforeLast('-') + " · " + s.derleme
@@ -111,6 +137,18 @@ object Guncelleme {
     fun indir(c: Context, s: Surum) {
         if (indirme?.isActive == true) return
         val ctx = c.applicationContext
+        // İzin yokken indirip kurmaya çalışınca Android onay sırasında izni sorar, izin verilince de oturumu
+        // "User rejected permissions" diye iptal eder. Önce izin alınır, dönünce indirme kendiliğinden başlar.
+        if (!yuklemeIzniVar(ctx)) {
+            izinBekleyen = s
+            _izinGerekli.value = true
+            _durum.value = Durum.Var(s)
+            HataKaydi.olay("güncelleme: yükleme izni isteniyor")
+            izinSayfasiniAc(c)
+            return
+        }
+        _izinGerekli.value = false
+        kurulan = s
         _durum.value = Durum.Indiriliyor(s, 0f)
         indirme = kapsam.launch {
             runCatching {
@@ -171,9 +209,12 @@ object Guncelleme {
             else -> {
                 val neden = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 HataKaydi.olay("güncelleme kurulamadı: $neden")
-                val s = (_durum.value as? Durum.Kuruluyor)?.surum
+                // Sürüm bilinmeden hata gösterilirse sayfa "Hat güncel" der; kurulan sürüm saklanır.
+                val s = kurulan ?: (_durum.value as? Durum.Kuruluyor)?.surum
                 val kod = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0)
-                _durum.value = if (s != null && kod == PackageInstaller.STATUS_FAILURE_ABORTED) Durum.Var(s)
+                val iptal = kod == PackageInstaller.STATUS_FAILURE_ABORTED || neden.contains("rejected", ignoreCase = true)
+                if (iptal && !yuklemeIzniVar(c) && s != null) { izinBekleyen = s; _izinGerekli.value = true }
+                _durum.value = if (s != null && iptal) Durum.Var(s)
                 else Durum.Hata(s, when (kod) {
                     PackageInstaller.STATUS_FAILURE_CONFLICT -> c.getString(R.string.guncelleme_hata_cakisma)
                     PackageInstaller.STATUS_FAILURE_STORAGE -> c.getString(R.string.guncelleme_hata_yer)

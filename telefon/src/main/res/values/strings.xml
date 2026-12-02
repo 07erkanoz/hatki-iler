@@ -573,4 +573,5 @@
     <string name="guncelleme_hata_yer">Yer yetersiz</string>
     <string name="guncelleme_hata_uyumsuz">Bu telefonla uyumsuz</string>
     <string name="guncelleme_hata_engel">Kurulum engellendi</string>
+    <string name="guncelleme_izin_aciklama">Hat\'ın güncellemeyi kurabilmesi için açılan sayfada \"Bu kaynaktan izin ver\"i açıp geri dönün. Güncelleme kendiliğinden devam eder.</string>
 </resources>
