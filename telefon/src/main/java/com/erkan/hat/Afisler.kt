@@ -25,7 +25,12 @@ enum class AfisTuru { FOTO, RESIM, RENK, SLAYT, VIDEO }
  * Kişiye özel gelen arama görünümü. [tema] null ise Ayarlar'daki gelen arama teması oynar.
  * Afişi olmayan kişiler eskisi gibi Ayarlar'daki temayla açılır.
  */
-data class Afis(val tur: AfisTuru, val palet: Int = 0, val tema: GelenArka? = null, val adet: Int = 0, val numara: String = "")
+data class Afis(val tur: AfisTuru, val palet: Int = 0, val tema: GelenArka? = null, val adet: Int = 0, val numara: String = "",
+                /** Videoda oynayan 15 sn'lik bölümün başı ve kapak karesinin zamanı (ms); videonun dosya adı. */
+                val baslangicMs: Long = 0, val kapakMs: Long = 0, val videoAdi: String = "")
+
+/** Seçilen videonun süresi ve diskte kapladığı yer. */
+data class VideoBilgisi(val sureMs: Long, val boyut: Long)
 
 /** Hazır renk paletleri: radyal ışık merkezinden kenara (sıcak sahil, gece mavisi, orman, lavanta). */
 val AfisPaletleri: List<IntArray> = listOf(
@@ -53,7 +58,8 @@ object Afisler {
         val tur = AfisTuru.entries.firstOrNull { it.name == p.getOrNull(0) } ?: return null
         return Afis(tur, p.getOrNull(1)?.toIntOrNull()?.coerceIn(0, AfisPaletleri.lastIndex) ?: 0,
             GelenArka.entries.firstOrNull { it.name == p.getOrNull(2) }, p.getOrNull(3)?.toIntOrNull() ?: 0,
-            p.getOrNull(4)?.takeIf { it.isNotBlank() } ?: numara)
+            p.getOrNull(4)?.takeIf { it.isNotBlank() } ?: numara,
+            p.getOrNull(5)?.toLongOrNull() ?: 0, p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7).orEmpty())
     }
 
     /** Afişi olan bütün kişiler (Ayarlar > Arama görselleri listesi için). */
@@ -72,7 +78,7 @@ object Afisler {
         sp.edit().apply {
             if (afis == null) remove(k)
             else putString(k, listOf(afis.tur.name, afis.palet.toString(), afis.tema?.name.orEmpty(), afis.adet.toString(),
-                numara).joinToString("|"))
+                numara, afis.baslangicMs.toString(), afis.kapakMs.toString(), afis.videoAdi.replace('|', ' ')).joinToString("|"))
         }.apply()
         // Artık kullanılmayan dosyalar silinir (tür değişince eski resim, slayt ya da video yer kaplamasın).
         if (afis == null || afis.tur != AfisTuru.RESIM) resimDosyasi(numara).delete()
@@ -130,6 +136,52 @@ object Afisler {
             val kucuk = if (olcek < 1f) Bitmap.createScaledBitmap(kapak, (kapak.width * olcek).toInt(), (kapak.height * olcek).toInt(), true) else kapak
             kapakDosyasi(numara).outputStream().use { kucuk.compress(Bitmap.CompressFormat.JPEG, 85, it) }
             gecici.renameTo(videoDosyasi(numara))
+        }.getOrDefault(false)
+    }
+
+    /** Videonun süresi ve boyutu (arka planda çağır). */
+    suspend fun videoBilgisi(numara: String): VideoBilgisi? = withContext(Dispatchers.IO) {
+        val f = videoDosyasi(numara).takeIf { it.exists() } ?: return@withContext null
+        runCatching {
+            android.media.MediaMetadataRetriever().run {
+                try {
+                    setDataSource(f.path)
+                    VideoBilgisi(extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0, f.length())
+                } finally { release() }
+            }
+        }.getOrNull()
+    }
+
+    /** Videonun verilen zamanlardaki kareleri, en uzun kenarı [sinir] px (film şeridi, kapak seçimi). */
+    suspend fun videoKareleri(numara: String, zamanlar: List<Long>, sinir: Int = 160): List<Bitmap?> = withContext(Dispatchers.IO) {
+        val f = videoDosyasi(numara).takeIf { it.exists() } ?: return@withContext zamanlar.map { null }
+        runCatching {
+            android.media.MediaMetadataRetriever().run {
+                try {
+                    setDataSource(f.path)
+                    zamanlar.map { ms -> runCatching { kareAl(this, ms, sinir) }.getOrNull() }
+                } finally { release() }
+            }
+        }.getOrDefault(zamanlar.map { null })
+    }
+
+    private fun kareAl(r: android.media.MediaMetadataRetriever, ms: Long, sinir: Int): Bitmap? {
+        val ham = r.getFrameAtTime(ms * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+        val olcek = minOf(1f, sinir.toFloat() / maxOf(ham.width, ham.height))
+        return if (olcek < 1f) Bitmap.createScaledBitmap(ham, (ham.width * olcek).toInt().coerceAtLeast(1),
+            (ham.height * olcek).toInt().coerceAtLeast(1), true) else ham
+    }
+
+    /** Kapak resmini videonun [ms] anındaki kareden yeniden üretir (kilit ekranı, pil tasarrufu, rehber fotoğrafı). */
+    suspend fun kapakYap(numara: String, ms: Long): Boolean = withContext(Dispatchers.IO) {
+        val f = videoDosyasi(numara).takeIf { it.exists() } ?: return@withContext false
+        runCatching {
+            val kare = android.media.MediaMetadataRetriever().run {
+                try { setDataSource(f.path); kareAl(this, ms, 1280) } finally { release() }
+            } ?: return@runCatching false
+            kapakDosyasi(numara).outputStream().use { kare.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            _surum.value++
+            true
         }.getOrDefault(false)
     }
 

@@ -82,18 +82,28 @@ internal fun slaytSirasi(adet: Int, calis: Boolean = true): Int {
 
 /**
  * Video afişi: sessiz, döngüde, ekranı dolduracak şekilde kırpılmış. Hazır olana kadar görünmez (altta kapak resmi durur),
- * sonra yumuşakça belirir. Yalnız baştan [Afisler.VIDEO_SURE_MS] kadarı oynar.
+ * sonra yumuşakça belirir. [baslangicMs]'den başlayan [Afisler.VIDEO_SURE_MS] kadarlık bölüm döner; [ilerleme] verilirse
+ * bölüm içindeki konum (0..1) oraya yazılır.
  */
 @Composable
-internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier) {
+internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs: Long = 0,
+                         ilerleme: androidx.compose.runtime.MutableFloatState? = null) {
     var hazir by remember(dosya) { mutableStateOf(false) }
     val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(450), label = "video")
     var oynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
-    LaunchedEffect(oynatici) {
+    val bas by androidx.compose.runtime.rememberUpdatedState(baslangicMs)
+    LaunchedEffect(oynatici, baslangicMs) {
         val mp = oynatici ?: return@LaunchedEffect
+        runCatching { if (hazir) mp.seekTo(baslangicMs, MediaPlayer.SEEK_CLOSEST) }
         while (true) {
-            delay(250)
-            runCatching { if (mp.isPlaying && mp.currentPosition >= Afisler.VIDEO_SURE_MS) mp.seekTo(0) }
+            delay(if (ilerleme != null) 100 else 250)
+            runCatching {
+                if (!mp.isPlaying) return@runCatching
+                val konum = mp.currentPosition.toLong()
+                val son = minOf(baslangicMs + Afisler.VIDEO_SURE_MS, mp.duration.toLong().takeIf { it > 0 } ?: Long.MAX_VALUE)
+                if (konum >= son || konum < baslangicMs - 600) mp.seekTo(baslangicMs, MediaPlayer.SEEK_CLOSEST)
+                ilerleme?.floatValue = ((konum - baslangicMs).toFloat() / (son - baslangicMs).coerceAtLeast(1)).coerceIn(0f, 1f)
+            }
         }
     }
     DisposableEffect(dosya) { onDispose { oynatici?.let { runCatching { it.release() } }; oynatici = null } }
@@ -106,10 +116,12 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier) {
                         val mp = MediaPlayer()
                         mp.setDataSource(dosya.path)
                         mp.setSurface(Surface(st))
-                        mp.isLooping = true
                         mp.setVolume(0f, 0f)
+                        // Döngüyü biz kurarız: sona gelince seçili bölümün başına döner.
+                        mp.setOnCompletionListener { p -> runCatching { p.seekTo(bas, MediaPlayer.SEEK_CLOSEST); p.start() } }
                         mp.setOnPreparedListener { p ->
                             kirp(gorunum, p.videoWidth, p.videoHeight)
+                            if (bas > 0) p.seekTo(bas, MediaPlayer.SEEK_CLOSEST)
                             p.start()
                             hazir = true
                         }

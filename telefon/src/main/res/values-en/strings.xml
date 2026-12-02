@@ -515,7 +515,6 @@
     <string name="afis_video">Video</string>
     <string name="afis_slayt_ekle">Add image</string>
     <string name="afis_slayt_ipucu">Up to 10 images. Tap an image to remove it.</string>
-    <string name="afis_video_ipucu">Plays muted; the first 15 seconds loop.</string>
     <string name="afis_video_hata">Could not add the video (80 MB max)</string>
     <string name="afis_rehber_yap">Set as contact photo</string>
     <string name="afis_rehber_yapildi">Contact photo updated</string>
@@ -549,4 +548,9 @@
     <string name="hakkinda_denetle">Check for updates</string>
     <string name="hakkinda_haklar">Hat is free to use. The source code is visible, but it may not be copied, modified, redistributed or sold without permission.</string>
     <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. All rights reserved.</string>
+    <string name="afis_video_bolum">Section to play</string>
+    <string name="afis_video_aralik">%1$s – %2$s · %3$d s</string>
+    <string name="afis_video_tamami">The whole video plays</string>
+    <string name="afis_video_kapak">Cover frame</string>
+    <string name="afis_video_kapak_neden">lock screen, battery saver, contact photo</string>
 </resources>

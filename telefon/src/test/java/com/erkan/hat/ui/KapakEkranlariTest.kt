@@ -4,6 +4,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.erkan.hat.EkranDurusu
 import org.junit.Rule
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -136,6 +140,24 @@ open class KapakEkranlariTest {
         gorunumuHazirla()
         kural.cek("$on-ayarlar-guncelleme") {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GUNCELLEME) { _, _, _ -> }
+        }
+    }
+    @Test fun videoSecimi() {
+        gorunumuHazirla()
+        val renkler = intArrayOf(0xFF264653.toInt(), 0xFF2A9D8F.toInt(), 0xFFE9C46A.toInt(), 0xFFF4A261.toInt(), 0xFFE76F51.toInt())
+        val kareler = (0 until 15).map { i ->
+            val b = android.graphics.Bitmap.createBitmap(60, 90, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            c.drawPaint(android.graphics.Paint().apply {
+                shader = android.graphics.LinearGradient(0f, 0f, 60f, 90f, renkler[i % 5], renkler[(i + 2) % 5], android.graphics.Shader.TileMode.CLAMP)
+            })
+            b.asImageBitmap()
+        }
+        kural.cek("$on-video-secimi") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(Renk.KartOpak).padding(20.dp)) {
+                VideoKarti("tatil.mp4", com.erkan.hat.VideoBilgisi(42_000, 18L * 1024 * 1024)) {}
+                VideoSecimGorunumu(42_000, kareler, 12_000, 10_500, {}) {}
+            }
         }
     }
     @Test fun ayarlarHakkinda() {

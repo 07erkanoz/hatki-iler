@@ -517,7 +517,6 @@
     <string name="afis_video">Video</string>
     <string name="afis_slayt_ekle">Resim ekle</string>
     <string name="afis_slayt_ipucu">En çok 10 resim. Çıkarmak için resme dokunun.</string>
-    <string name="afis_video_ipucu">Sessiz oynar; ilk 15 saniyesi döner.</string>
     <string name="afis_video_hata">Video eklenemedi (en çok 80 MB)</string>
     <string name="afis_rehber_yap">Rehber fotoğrafı yap</string>
     <string name="afis_rehber_yapildi">Rehber fotoğrafı güncellendi</string>
@@ -551,4 +550,9 @@
     <string name="hakkinda_denetle">Güncellemeleri denetle</string>
     <string name="hakkinda_haklar">Hat ücretsiz kullanılabilir. Kaynak kodu görülebilir; izin alınmadan kopyalanamaz, değiştirilip dağıtılamaz ya da satılamaz.</string>
     <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. Tüm hakları saklıdır.</string>
+    <string name="afis_video_bolum">Oynayacak bölüm</string>
+    <string name="afis_video_aralik">%1$s – %2$s · %3$d sn</string>
+    <string name="afis_video_tamami">Videonun tamamı oynar</string>
+    <string name="afis_video_kapak">Kapak karesi</string>
+    <string name="afis_video_kapak_neden">kilit ekranı, pil tasarrufu, rehber fotoğrafı</string>
 </resources>
