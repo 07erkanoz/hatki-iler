@@ -564,4 +564,13 @@
     <string name="genel_video_kayitsiz">Rehberde olmayanlarda da</string>
     <string name="genel_video_kayitsiz_aciklama">Kayıtsız numaralar arayınca da oynasın</string>
     <string name="afis_arayan">Arayan</string>
+    <string name="ayar_dil">Dil</string>
+    <string name="dil_uygulama">Uygulama dili</string>
+    <string name="dil_telefon">Telefonun dili</string>
+    <string name="dil_su_an">Şu an: %1$s</string>
+    <string name="dil_not">Telefonun ayarlarındaki Uygulama dilleri bölümünden de değiştirilebilir. Bildirimler ve gelen arama ekranı da seçilen dilde görünür.</string>
+    <string name="guncelleme_hata_cakisma">Yüklü sürümle çakışıyor (daha eski ya da farklı imzalı)</string>
+    <string name="guncelleme_hata_yer">Yer yetersiz</string>
+    <string name="guncelleme_hata_uyumsuz">Bu telefonla uyumsuz</string>
+    <string name="guncelleme_hata_engel">Kurulum engellendi</string>
 </resources>

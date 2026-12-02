@@ -187,6 +187,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             AyarBolumu.GUNCELLEME -> stringResource(R.string.surum, surum) +
                 (com.erkan.hat.BuildConfig.DERLEME.takeIf { it != "yerel" }?.let { " · $it" } ?: "")
             AyarBolumu.HAKKINDA -> stringResource(R.string.hakkinda_ozet)
+            AyarBolumu.DIL -> dilOzeti()
         }
     }
 
@@ -363,6 +364,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 { HataKaydiKarti() },
             )
             AyarBolumu.HAKKINDA -> listOf({ Hakkinda(surum) { bolum = AyarBolumu.GUNCELLEME } })
+            AyarBolumu.DIL -> listOf({ DilSecimi() })
         }
     }
 
@@ -460,6 +462,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
     IZIN(R.string.ayar_izinler_bildirimler, "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", AyarGrubu.SISTEM),
+    DIL(R.string.ayar_dil, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20", AyarGrubu.SISTEM),
     GUNCELLEME(R.string.ayar_guncelleme, "M12 3v12 M7 10l5 5 5-5 M5 21h14", AyarGrubu.SISTEM),
     HAKKINDA(R.string.hakkinda, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-5 M12 8h.01", AyarGrubu.SISTEM),
 }
@@ -1157,4 +1160,54 @@ private fun GenelVideo() {
             }
         }
     }
+}
+
+/** Dilin kendi dilindeki adı, baş harfi büyük: "Türkçe", "English". */
+private fun dilAdi(l: java.util.Locale): String = l.getDisplayLanguage(l).replaceFirstChar { it.titlecase(l) }
+
+@Composable
+private fun dilOzeti(): String {
+    val ctx = LocalContext.current
+    return when (com.erkan.hat.Dil.secim) {
+        com.erkan.hat.Dil.Secim.TELEFON -> stringResource(R.string.dil_telefon) + " · " + dilAdi(com.erkan.hat.Dil.telefonDili(ctx))
+        com.erkan.hat.Dil.Secim.TR -> "Türkçe"
+        com.erkan.hat.Dil.Secim.EN -> "English"
+    }
+}
+
+/** Ayarlar > Dil: telefonun dili, Türkçe ya da English. Seçince uygulama hemen o dile geçer. */
+@Composable
+private fun DilSecimi() {
+    val ctx = LocalContext.current
+    val secili = com.erkan.hat.Dil.secim
+    Baslik(stringResource(R.string.dil_uygulama))
+    Kart {
+        Column(Modifier.selectableGroup()) {
+            listOf(
+                Triple(com.erkan.hat.Dil.Secim.TELEFON, stringResource(R.string.dil_telefon),
+                    stringResource(R.string.dil_su_an, dilAdi(com.erkan.hat.Dil.telefonDili(ctx)))),
+                Triple(com.erkan.hat.Dil.Secim.TR, "Türkçe", null),
+                Triple(com.erkan.hat.Dil.Secim.EN, "English", null),
+            ).forEachIndexed { i, (s, ad, alt) ->
+                if (i > 0) Ayrac()
+                Row(Modifier.fillMaxWidth().selectable(secili == s, role = Role.RadioButton) { com.erkan.hat.Dil.sec(ctx, s) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(32.dp, 24.dp).clip(RoundedCornerShape(6.dp)).background(Renk.Nane.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center) {
+                        if (s == com.erkan.hat.Dil.Secim.TELEFON) Ikon("M7 2h10v20H7z M11 18h2", Renk.Nane, 14.dp, kalinlik = 2f)
+                        else Text(s.etiket!!.uppercase(java.util.Locale.ROOT), style = yazi(11.5.sp, 800, Renk.Nane))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(ad, style = yazi(15.sp, 650, Renk.Metin))
+                        if (alt != null) Text(alt, style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Box(Modifier.size(22.dp).clip(CircleShape).border(if (secili == s) 6.dp else 2.dp,
+                        if (secili == s) Renk.Nane else Renk.Soluk2, CircleShape))
+                }
+            }
+        }
+    }
+    Text(stringResource(R.string.dil_not), style = yazi(12.5.sp, 500, Renk.Soluk).copy(lineHeight = 19.sp),
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp))
 }
