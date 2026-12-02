@@ -396,6 +396,8 @@
     <string name="not_baslik">Note</string>
     <string name="izin_ust_goster">Display over other apps</string>
     <string name="izin_ust_goster_neden">So incoming calls appear as a pop-up while you use other apps</string>
+    <string name="izin_kullanim">Usage access</string>
+    <string name="izin_kullanim_neden">So incoming calls open full screen when you are on the home screen</string>
     <string name="eksik_ust_goster">Display over other apps is off: incoming calls won\'t appear as a pop-up</string>
     <string name="kaldir">Remove</string>
     <string name="afis_resim">Picture</string>

@@ -357,6 +357,9 @@ fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, onizle: (Int, GelenArka?
                                 IzinSatiri(stringResource(R.string.izin_ust_goster), stringResource(R.string.izin_ust_goster_neden),
                                     ustGosterIzni(ctx)) { ustGosterIzniIste(ctx) }
                                 Ayrac()
+                                IzinSatiri(stringResource(R.string.izin_kullanim), stringResource(R.string.izin_kullanim_neden),
+                                    com.erkan.hat.kullanimIzni(ctx)) { com.erkan.hat.kullanimIzniIste(ctx) }
+                                Ayrac()
                                 // Pil kısıtlaması: sistem Hat'ı uykuya almasın, arama ve bildirimler gecikmesin.
                                 IzinSatiri(stringResource(R.string.izin_arka_plan), stringResource(R.string.izin_arka_plan_neden), pilSerbest(ctx)) {
                                     ac(ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)))

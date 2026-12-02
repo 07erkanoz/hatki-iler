@@ -15,6 +15,8 @@ internal data class GelenOrtami(
     val ustteIzni: Boolean,
     /** Android'in tam ekran bildirim izni (kilitliyken ekranı sistem açar). */
     val tamEkranBildirimIzni: Boolean,
+    /** Önde ana ekran (launcher) var, bir uygulama değil: tercih ne olursa olsun tam ekran (Kullanım erişimi gerekir). */
+    val anaEkranda: Boolean = false,
 )
 
 internal enum class GelenYolu {
@@ -29,8 +31,8 @@ internal enum class GelenYolu {
 }
 
 internal fun gelenYolu(o: GelenOrtami): GelenYolu = when {
-    // Telefon kullanılıyor.
-    o.etkilesimli && o.tamEkranTercihi && (o.ustteIzni || o.tamEkranBildirimIzni) -> GelenYolu.EKRANI_AC
+    // Telefon kullanılıyor. Yüzen pencere yalnız bir uygulama açıkken; ana ekrandayken tam ekran.
+    o.etkilesimli && (o.tamEkranTercihi || o.anaEkranda) && (o.ustteIzni || o.tamEkranBildirimIzni) -> GelenYolu.EKRANI_AC
     o.etkilesimli && o.ustteIzni -> GelenYolu.YUZER_KART
     o.etkilesimli -> GelenYolu.SISTEM_BILDIRIMI
     // Kilitli ya da ekran kapalı: önce Android'in kendi tam ekranı, o izin yoksa Hat ekranı kendisi açar.

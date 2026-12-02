@@ -26,6 +26,17 @@ class GelenGosterimTest {
         assertEquals(GelenYolu.SISTEM_BILDIRIMI, yol(true, true, ustte = false, fsi = false))
     }
 
+    @Test fun anaEkrandaYuzenPencereSeciliOlsaBileTamEkran() {
+        fun ana(ustte: Boolean, fsi: Boolean) = gelenYolu(GelenOrtami(true, false, ustte, fsi, anaEkranda = true))
+        assertEquals(GelenYolu.EKRANI_AC, ana(ustte = true, fsi = true))
+        assertEquals(GelenYolu.EKRANI_AC, ana(ustte = true, fsi = false))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, ana(ustte = false, fsi = false))
+        // Ekran engellenirse yine yüzer kart.
+        assertEquals(GelenYolu.YUZER_KART, ekranAcilamadiysa(GelenOrtami(true, false, true, true, anaEkranda = true)))
+        // Kilitliyken ana ekran bilgisi kararı değiştirmez.
+        assertEquals(GelenYolu.SISTEM_TAM_EKRAN, gelenYolu(GelenOrtami(false, false, true, true, anaEkranda = true)))
+    }
+
     @Test fun kilitliyken() {
         for (tamEkran in listOf(true, false)) {
             assertEquals(GelenYolu.SISTEM_TAM_EKRAN, yol(false, tamEkran, ustte = true, fsi = true))
