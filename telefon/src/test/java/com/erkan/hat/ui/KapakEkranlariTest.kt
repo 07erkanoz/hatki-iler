@@ -125,6 +125,13 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun ayarlarGorseller() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-gorseller") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GORSELLER) { _, _, _ -> }
+        }
+    }
+
     @Test fun ayarlarGuncelleme() {
         gorunumuHazirla()
         kural.cek("$on-ayarlar-guncelleme") {

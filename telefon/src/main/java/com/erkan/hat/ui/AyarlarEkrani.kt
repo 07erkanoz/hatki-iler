@@ -168,6 +168,8 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
     val hatListesi by com.erkan.hat.Hatlar.liste.collectAsState()
     val engelli by Telefon.engelli.collectAsState()
     val gelenTema = Gorunum.gelenArka
+    val afisSurum by com.erkan.hat.Afisler.surum.collectAsState()
+    val afisler = remember(afisSurum) { com.erkan.hat.Afisler.hepsi() }
     val ozet: @Composable (AyarBolumu) -> String? = { b ->
         when (b) {
             AyarBolumu.GELEN -> stringResource(gelenTema.ad) + " · " + stringResource(Gorunum.gelenCevaplama(gelenTema).ad)
@@ -175,6 +177,8 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             AyarBolumu.SONRASI -> stringResource(R.string.ayar_sonrasi_ozet)
             AyarBolumu.HATLAR -> hatListesi.joinToString(" · ") { it.ad }.ifBlank { null }
             AyarBolumu.ENGEL -> if (engelli.isEmpty()) null else stringResource(R.string.engelli_sayisi, engelli.size)
+            AyarBolumu.GORSELLER -> if (afisler.isEmpty()) stringResource(R.string.ayar_gorseller_bos)
+                else stringResource(R.string.ayar_gorseller_ozet, afisler.size)
             AyarBolumu.TEMA -> stringResource(R.string.ayar_tema_ozet)
             AyarBolumu.LISTE -> stringResource(R.string.ayar_liste_ozet)
             AyarBolumu.IZIN -> if (eksik > 0) stringResource(R.string.izin_eksik_sayisi, eksik) else stringResource(R.string.izinler_tamam)
@@ -199,6 +203,30 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     Baslik(stringResource(R.string.gelen_temasi))
                     Grup { GelenTemaSecimi { tema, cevaplama -> onizle(1, tema, cevaplama) } }
                 },
+                {
+                    Baslik(stringResource(R.string.ayar_grup_kisiler))
+                    Kart { AyarBolumSatiri(AyarBolumu.GORSELLER, ozet(AyarBolumu.GORSELLER), false) { bolum = AyarBolumu.GORSELLER } }
+                },
+            )
+            AyarBolumu.GORSELLER -> listOf(
+                {
+                    Spacer(Modifier.height(12.dp))
+                    Grup {
+                        Anahtar(stringResource(R.string.gorsel_kullan), stringResource(R.string.gorsel_kullan_aciklama),
+                            com.erkan.hat.Afisler.kullan) { com.erkan.hat.Afisler.kullan = it }
+                    }
+                    Baslik(stringResource(R.string.gorsel_varsayilanlar))
+                    Grup {
+                        Secim(stringResource(R.string.gorsel_sure), listOf(R.string.sure_3, R.string.sure_4, R.string.sure_6, R.string.sure_8),
+                            com.erkan.hat.Afisler.sureSecimi) { com.erkan.hat.Afisler.sureSecimi = it }
+                        Anahtar(stringResource(R.string.gorsel_gorusmede), stringResource(R.string.gorsel_gorusmede_aciklama),
+                            com.erkan.hat.Afisler.gorusmede) { com.erkan.hat.Afisler.gorusmede = it }
+                        Anahtar(stringResource(R.string.gorsel_kilitte), null, com.erkan.hat.Afisler.kilitte) { com.erkan.hat.Afisler.kilitte = it }
+                        Anahtar(stringResource(R.string.gorsel_pilde), stringResource(R.string.gorsel_pilde_aciklama),
+                            com.erkan.hat.Afisler.pilde) { com.erkan.hat.Afisler.pilde = it }
+                    }
+                },
+                { GorselKisileri(afisler) },
             )
             AyarBolumu.GORUSME -> listOf(
                 {
@@ -412,7 +440,8 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
 }
 
 internal enum class AyarGrubu(val baslik: Int) {
-    ARAMALAR(R.string.ayar_grup_aramalar), GORUNUM(R.string.ayar_grup_gorunum), SISTEM(R.string.ayar_grup_sistem),
+    ARAMALAR(R.string.ayar_grup_aramalar), KISILER(R.string.ayar_grup_kisiler), GORUNUM(R.string.ayar_grup_gorunum),
+    SISTEM(R.string.ayar_grup_sistem),
 }
 
 internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: AyarGrubu) {
@@ -421,6 +450,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     SONRASI(R.string.ayar_arama_sonrasi, Simge.SAAT, AyarGrubu.ARAMALAR),
     HATLAR(R.string.hatlar, "M7 3h7l5 5v13H7z M10 12h6 M10 16h6", AyarGrubu.ARAMALAR),
     ENGEL(R.string.engellenenler, Simge.ENGEL, AyarGrubu.ARAMALAR),
+    GORSELLER(R.string.ayar_gorseller, "M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", AyarGrubu.KISILER),
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
     IZIN(R.string.ayar_izinler_bildirimler, "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", AyarGrubu.SISTEM),
@@ -430,6 +460,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
 @Composable
 private fun AyarBolumu.renk(): Color = when (grup) {
     AyarGrubu.ARAMALAR -> Renk.Nane
+    AyarGrubu.KISILER -> Color(0xFFC4B5FD)
     AyarGrubu.GORUNUM -> Renk.Mavi
     AyarGrubu.SISTEM -> if (this == AyarBolumu.IZIN) Renk.Sari else Renk.Soluk
 }
@@ -467,6 +498,42 @@ private fun IzinSeridi(e: EksikIzin?, ac: () -> Unit) {
             modifier = Modifier.weight(1f))
         Text(stringResource(R.string.duzelt), style = yazi(13.sp, 800, Renk.Sari))
     }
+}
+
+/** Ayarlar > Arama görselleri: görsel seçilmiş kişiler; dokununca kişinin sayfası açılır. */
+@Composable
+private fun GorselKisileri(afisler: List<com.erkan.hat.Afis>) {
+    Baslik(stringResource(R.string.gorsel_kisiler))
+    Kart {
+        Column {
+            if (afisler.isEmpty()) Text(stringResource(R.string.gorsel_kisi_yok), style = yazi(13.sp, 550, Renk.Soluk).copy(lineHeight = 18.sp),
+                modifier = Modifier.padding(16.dp))
+            afisler.forEachIndexed { i, a ->
+                if (i > 0) Ayrac()
+                val ad = Telefon.kisiAdi(a.numara) ?: numaraBicimi(a.numara)
+                val tur = when (a.tur) {
+                    com.erkan.hat.AfisTuru.FOTO -> stringResource(R.string.afis_fotograf)
+                    com.erkan.hat.AfisTuru.RESIM -> stringResource(R.string.afis_resim)
+                    com.erkan.hat.AfisTuru.RENK -> stringResource(R.string.afis_renk)
+                    com.erkan.hat.AfisTuru.SLAYT -> stringResource(R.string.afis_slayt_ozet, a.adet)
+                    com.erkan.hat.AfisTuru.VIDEO -> stringResource(R.string.afis_video)
+                }
+                Row(Modifier.fillMaxWidth().basinca(0.98f, { com.erkan.hat.MainActivity.acilacakKisi.value = a.numara }, ad)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(ad, 36.dp, sekil = RoundedCornerShape(11.dp), numara = a.numara)
+                    Column(Modifier.weight(1f)) {
+                        Text(ad, style = yazi(14.sp, 750, Renk.Metin), maxLines = 1)
+                        Text(tur, style = yazi(12.sp, 550, Renk.Soluk))
+                    }
+                    Ikon("M9 5l7 7-7 7", Renk.Soluk2, 16.dp, kalinlik = 2f)
+                }
+            }
+        }
+    }
+    val alan = remember(afisler) { com.erkan.hat.Afisler.kullanilanAlan() }
+    if (alan > 0) Text(stringResource(R.string.gorsel_alan, android.text.format.Formatter.formatShortFileSize(LocalContext.current, alan)),
+        style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 10.dp, start = 6.dp))
 }
 
 /** Ayarlar > Engellenenler. */

@@ -15,14 +15,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Arama afişinin arka planı: rehberdeki fotoğraf, galeriden seçilen resim ya da hazır renk paleti. */
-enum class AfisTuru { FOTO, RESIM, RENK }
+/**
+ * Arama afişinin arka planı: rehberdeki fotoğraf, galeriden seçilen resim, hazır renk paleti, sırayla değişen
+ * resimler (slayt) ya da sessiz döngüde oynayan video.
+ */
+enum class AfisTuru { FOTO, RESIM, RENK, SLAYT, VIDEO }
 
 /**
  * Kişiye özel gelen arama görünümü. [tema] null ise Ayarlar'daki gelen arama teması oynar.
  * Afişi olmayan kişiler eskisi gibi Ayarlar'daki temayla açılır.
  */
-data class Afis(val tur: AfisTuru, val palet: Int = 0, val tema: GelenArka? = null)
+data class Afis(val tur: AfisTuru, val palet: Int = 0, val tema: GelenArka? = null, val adet: Int = 0, val numara: String = "")
 
 /** Hazır renk paletleri: radyal ışık merkezinden kenara (sıcak sahil, gece mavisi, orman, lavanta). */
 val AfisPaletleri: List<IntArray> = listOf(
@@ -49,19 +52,141 @@ object Afisler {
         val p = sp.getString(k, null)?.split('|') ?: return null
         val tur = AfisTuru.entries.firstOrNull { it.name == p.getOrNull(0) } ?: return null
         return Afis(tur, p.getOrNull(1)?.toIntOrNull()?.coerceIn(0, AfisPaletleri.lastIndex) ?: 0,
-            GelenArka.entries.firstOrNull { it.name == p.getOrNull(2) })
+            GelenArka.entries.firstOrNull { it.name == p.getOrNull(2) }, p.getOrNull(3)?.toIntOrNull() ?: 0,
+            p.getOrNull(4)?.takeIf { it.isNotBlank() } ?: numara)
+    }
+
+    /** Afişi olan bütün kişiler (Ayarlar > Arama görselleri listesi için). */
+    fun hepsi(): List<Afis> {
+        if (!::ctx.isInitialized) return emptyList()
+        return sp.all.keys.filter { it.isNotBlank() && !it.startsWith("_") }.mapNotNull { k ->
+            val p = (sp.all[k] as? String)?.split('|') ?: return@mapNotNull null
+            val n = p.getOrNull(4)?.takeIf { it.isNotBlank() } ?: k
+            oku(n)?.copy(numara = n)
+        }
     }
 
     fun yaz(numara: String, afis: Afis?) {
         val k = anahtar(numara).ifBlank { return }
+        val eski = oku(numara)
         sp.edit().apply {
-            if (afis == null) { remove(k); resimDosyasi(numara).delete() }
-            else putString(k, listOf(afis.tur.name, afis.palet.toString(), afis.tema?.name.orEmpty()).joinToString("|"))
+            if (afis == null) remove(k)
+            else putString(k, listOf(afis.tur.name, afis.palet.toString(), afis.tema?.name.orEmpty(), afis.adet.toString(),
+                numara).joinToString("|"))
         }.apply()
+        // Artık kullanılmayan dosyalar silinir (tür değişince eski resim, slayt ya da video yer kaplamasın).
+        if (afis == null || afis.tur != AfisTuru.RESIM) resimDosyasi(numara).delete()
+        if (afis == null || afis.tur != AfisTuru.VIDEO) { videoDosyasi(numara).delete(); kapakDosyasi(numara).delete() }
+        val slayt = if (afis?.tur == AfisTuru.SLAYT) afis.adet else 0
+        for (i in slayt until maxOf(eski?.adet ?: 0, SLAYT_EN_COK)) slaytDosyasi(numara, i).delete()
         _surum.value++
     }
 
-    fun resimDosyasi(numara: String) = File(File(ctx.filesDir, "afis").apply { mkdirs() }, anahtar(numara) + ".jpg")
+    private fun klasor() = File(ctx.filesDir, "afis").apply { mkdirs() }
+    fun slaytDosyasi(numara: String, i: Int) = File(klasor(), anahtar(numara) + "_s$i.jpg")
+    fun videoDosyasi(numara: String) = File(klasor(), anahtar(numara) + ".mp4")
+    fun kapakDosyasi(numara: String) = File(klasor(), anahtar(numara) + "_kapak.jpg")
+
+    /** Afiş dosyalarının diskte kapladığı alan (bayt). */
+    fun kullanilanAlan(): Long = if (!::ctx.isInitialized) 0 else klasor().listFiles()?.sumOf { it.length() } ?: 0
+
+    /** Seçilen resimleri slaytın sonuna ekler (en çok [SLAYT_EN_COK]); yeni resim sayısını döner, hata olursa null. */
+    suspend fun slaytEkle(numara: String, kaynaklar: List<Uri>, mevcut: Int): Int? = withContext(Dispatchers.IO) {
+        var adet = mevcut.coerceIn(0, SLAYT_EN_COK)
+        for (u in kaynaklar) {
+            if (adet >= SLAYT_EN_COK) break
+            if (resimKopyala(u, slaytDosyasi(numara, adet))) adet++
+        }
+        if (adet == mevcut) null else adet
+    }
+
+    /** Slayttan [i]. resmi çıkarır, arkadakileri bir öne kaydırır; kalan resim sayısını döner. */
+    suspend fun slaytSil(numara: String, i: Int, adet: Int): Int = withContext(Dispatchers.IO) {
+        slaytDosyasi(numara, i).delete()
+        for (j in i + 1 until adet) slaytDosyasi(numara, j).renameTo(slaytDosyasi(numara, j - 1))
+        (adet - 1).coerceAtLeast(0)
+    }
+
+    /** Slayt resimleri, sırayla (arka planda çağır). */
+    suspend fun slaytResimleri(numara: String, adet: Int, sinir: Int = 1600): List<Bitmap> = withContext(Dispatchers.IO) {
+        (0 until adet).mapNotNull { i -> slaytDosyasi(numara, i).takeIf { it.exists() }?.let { kucult(it, sinir) } }
+    }
+
+    /**
+     * Galeriden seçilen videoyu uygulamanın alanına kopyalar ve ilk karesini kapak olarak saklar. Çok büyük dosya
+     * ([VIDEO_EN_BUYUK]) ya da okunamayan video kabul edilmez.
+     */
+    suspend fun videoKaydet(numara: String, kaynak: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val boyut = ctx.contentResolver.openAssetFileDescriptor(kaynak, "r")?.use { it.length } ?: -1L
+            if (boyut > VIDEO_EN_BUYUK) return@runCatching false
+            val gecici = File(klasor(), anahtar(numara) + ".tmp")
+            ctx.contentResolver.openInputStream(kaynak)?.use { g -> gecici.outputStream().use { g.copyTo(it) } } ?: return@runCatching false
+            val kapak = android.media.MediaMetadataRetriever().run {
+                try { setDataSource(gecici.path); getFrameAtTime(0) } finally { release() }
+            }
+            if (kapak == null) { gecici.delete(); return@runCatching false }
+            val olcek = minOf(1f, 1280f / maxOf(kapak.width, kapak.height))
+            val kucuk = if (olcek < 1f) Bitmap.createScaledBitmap(kapak, (kapak.width * olcek).toInt(), (kapak.height * olcek).toInt(), true) else kapak
+            kapakDosyasi(numara).outputStream().use { kucuk.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            gecici.renameTo(videoDosyasi(numara))
+        }.getOrDefault(false)
+    }
+
+    private fun resimKopyala(kaynak: Uri, hedef: File): Boolean = runCatching {
+        val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, kaynak)) { d, bilgi, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val en = bilgi.size.width; val boy = bilgi.size.height; val uzun = maxOf(en, boy)
+            if (uzun > 1600) d.setTargetSize((en * 1600f / uzun).toInt(), (boy * 1600f / uzun).toInt())
+        }
+        hedef.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        true
+    }.getOrDefault(false)
+
+    private fun kucult(f: File, sinir: Int): Bitmap? = runCatching {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(f.path, o)
+        var oran = 1
+        while (maxOf(o.outWidth, o.outHeight) / (oran * 2) >= sinir) oran *= 2
+        android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = oran })
+    }.getOrNull()
+
+    // Genel ayarlar (Ayarlar > Arama görselleri). Compose durumu: değişince ekranlar hemen yenilenir.
+    private val ayar by lazy { ctx.getSharedPreferences("afis_ayar", Context.MODE_PRIVATE) }
+    private fun bayrak(ad: String, varsayilan: Boolean) = androidx.compose.runtime.mutableStateOf(
+        if (::ctx.isInitialized) ayar.getBoolean(ad, varsayilan) else varsayilan)
+    private val _kullan by lazy { bayrak("kullan", true) }
+    private val _gorusmede by lazy { bayrak("gorusmede", true) }
+    private val _kilitte by lazy { bayrak("kilitte", true) }
+    private val _pilde by lazy { bayrak("pilde", false) }
+    private val _sure by lazy { androidx.compose.runtime.mutableIntStateOf(if (::ctx.isInitialized) ayar.getInt("sure", 1) else 1) }
+    /** Arama görselleri (afişler) kullanılsın mı; kapalıysa her kişi Ayarlar'daki temayla açılır. */
+    var kullan: Boolean get() = _kullan.value; set(v) { _kullan.value = v; ayar.edit().putBoolean("kullan", v).apply() }
+    /** Görüşme ekranında avatarın yerinde de afiş gösterilsin mi. */
+    var gorusmede: Boolean get() = _gorusmede.value; set(v) { _gorusmede.value = v; ayar.edit().putBoolean("gorusmede", v).apply() }
+    /** Ekran kilitliyken video oynasın mı (kapalıysa kapak resmi). */
+    var kilitte: Boolean get() = _kilitte.value; set(v) { _kilitte.value = v; ayar.edit().putBoolean("kilitte", v).apply() }
+    /** Pil tasarrufu açıkken de video oynasın mı (varsayılan kapalı: kapak resmi). */
+    var pilde: Boolean get() = _pilde.value; set(v) { _pilde.value = v; ayar.edit().putBoolean("pilde", v).apply() }
+    /** Slayt geçiş süresi seçimi: [SLAYT_SURELERI] içindeki sıra. */
+    var sureSecimi: Int get() = _sure.intValue; set(v) { _sure.intValue = v; ayar.edit().putInt("sure", v).apply() }
+    val slaytSuresiMs: Long get() = SLAYT_SURELERI[sureSecimi.coerceIn(SLAYT_SURELERI.indices)] * 1000L
+
+    /** Şu an video oynatılabilir mi: kilit ekranı ve pil tasarrufu ayarlarına göre. */
+    fun videoOynasin(): Boolean {
+        if (!::ctx.isInitialized) return false
+        val kilitli = ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        val tasarruf = ctx.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+        return (!kilitli || kilitte) && (!tasarruf || pilde)
+    }
+
+    const val SLAYT_EN_COK = 10
+    const val VIDEO_EN_BUYUK = 80L * 1024 * 1024
+    /** Videonun döngüde oynayan bölümü: baştan en çok bu kadar. */
+    const val VIDEO_SURE_MS = 15_000L
+    val SLAYT_SURELERI = intArrayOf(3, 4, 6, 8)
+
+    fun resimDosyasi(numara: String) = File(klasor(), anahtar(numara) + ".jpg")
 
     /** Galeriden seçilen resmi en uzun kenarı 1600 px olacak şekilde küçültüp uygulamanın kendi alanına kopyalar. */
     suspend fun resimKaydet(numara: String, kaynak: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -84,6 +209,8 @@ object Afisler {
                 resimDosyasi(numara).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
             }.getOrNull()
             AfisTuru.RENK -> paletGorseli(afis.palet)
+            AfisTuru.SLAYT -> slaytDosyasi(numara, 0).takeIf { it.exists() }?.let { kucult(it, 1600) }
+            AfisTuru.VIDEO -> kapakDosyasi(numara).takeIf { it.exists() }?.let { kucult(it, 1600) }
         }
     }
 
