@@ -540,4 +540,13 @@
     <string name="sure_4">4 s</string>
     <string name="sure_6">6 s</string>
     <string name="sure_8">8 s</string>
+    <string name="hakkinda">About</string>
+    <string name="hakkinda_ozet">Erkan Öz · LifeOS</string>
+    <string name="hakkinda_ucretsiz">Free · No ads</string>
+    <string name="hakkinda_gelistiren">Developer</string>
+    <string name="hakkinda_parcasi">Part of</string>
+    <string name="hakkinda_kaynak">Source code</string>
+    <string name="hakkinda_denetle">Check for updates</string>
+    <string name="hakkinda_haklar">Hat is free to use. The source code is visible, but it may not be copied, modified, redistributed or sold without permission.</string>
+    <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. All rights reserved.</string>
 </resources>

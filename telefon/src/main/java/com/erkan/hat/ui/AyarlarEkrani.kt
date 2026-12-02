@@ -183,6 +183,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             AyarBolumu.LISTE -> stringResource(R.string.ayar_liste_ozet)
             AyarBolumu.IZIN -> if (eksik > 0) stringResource(R.string.izin_eksik_sayisi, eksik) else stringResource(R.string.izinler_tamam)
             AyarBolumu.GUNCELLEME -> stringResource(R.string.surum, surum)
+            AyarBolumu.HAKKINDA -> stringResource(R.string.hakkinda_ozet)
         }
     }
 
@@ -357,6 +358,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 { GuncellemeAyari() },
                 { HataKaydiKarti() },
             )
+            AyarBolumu.HAKKINDA -> listOf({ Hakkinda(surum) { bolum = AyarBolumu.GUNCELLEME } })
         }
     }
 
@@ -455,6 +457,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
     IZIN(R.string.ayar_izinler_bildirimler, "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", AyarGrubu.SISTEM),
     GUNCELLEME(R.string.ayar_guncelleme, "M12 3v12 M7 10l5 5 5-5 M5 21h14", AyarGrubu.SISTEM),
+    HAKKINDA(R.string.hakkinda, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-5 M12 8h.01", AyarGrubu.SISTEM),
 }
 
 @Composable
@@ -1004,5 +1007,47 @@ private fun GuncellemeAyari() {
         Anahtar(stringResource(R.string.guncelleme_otomatik), null, otomatik) {
             otomatik = it; com.erkan.hat.Guncelleme.otomatik = it
         }
+    }
+}
+
+/** Ayarlar > Hakkında: uygulama, sürüm, geliştiren, haklar. */
+@Composable
+private fun Hakkinda(surum: String, guncelleme: () -> Unit) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_on), null, Modifier.size(112.dp))
+        Text(stringResource(R.string.app_name), style = yazi(26.sp, 800))
+        Text(stringResource(R.string.surum, surum) + " · " + com.erkan.hat.BuildConfig.DERLEME,
+            style = yazi(13.5.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.hakkinda_ucretsiz), style = yazi(13.sp, 750, Renk.Nane),
+            modifier = Modifier.padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(Renk.Nane.copy(alpha = 0.13f))
+                .padding(horizontal = 14.dp, vertical = 6.dp))
+    }
+    Spacer(Modifier.height(18.dp))
+    Kart {
+        Column {
+            HakkindaSatiri(stringResource(R.string.hakkinda_gelistiren), "Erkan Öz")
+            Ayrac()
+            HakkindaSatiri(stringResource(R.string.hakkinda_parcasi), "LifeOS")
+            Ayrac()
+            HakkindaSatiri(stringResource(R.string.hakkinda_kaynak), "GitHub ↗", Renk.Nane) {
+                ac(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/07erkanoz/hatki-iler")))
+            }
+            Ayrac()
+            HakkindaSatiri(stringResource(R.string.hakkinda_denetle), "›", Renk.Nane, guncelleme)
+        }
+    }
+    Text(stringResource(R.string.hakkinda_haklar), style = yazi(12.5.sp, 550, Renk.Soluk).copy(lineHeight = 19.sp),
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 16.dp))
+    Text(stringResource(R.string.hakkinda_telif, java.time.Year.now().value.coerceAtLeast(2026).let { if (it == 2026) "2026" else "2026–$it" }),
+        style = yazi(12.sp, 600, Renk.Soluk2), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+}
+
+@Composable
+private fun HakkindaSatiri(ad: String, deger: String, renk: Color = Renk.Soluk, tikla: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().let { if (tikla != null) it.clickable(onClick = tikla) else it }
+        .padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(ad, style = yazi(15.sp, 600), modifier = Modifier.weight(1f))
+        Text(deger, style = yazi(14.sp, 600, renk))
     }
 }

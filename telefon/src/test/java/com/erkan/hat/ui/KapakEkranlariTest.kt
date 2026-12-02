@@ -138,10 +138,17 @@ open class KapakEkranlariTest {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GUNCELLEME) { _, _, _ -> }
         }
     }
+    @Test fun ayarlarHakkinda() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-hakkinda") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.HAKKINDA) { _, _, _ -> }
+        }
+    }
 }
 
 /** Fold iç ekran (geniş) boyutu: aynı ekranlar. */
 @Config(application = android.app.Application::class, sdk = [35], qualifiers = "tr-w880dp-h980dp-xhdpi")
 class IcEkranlarTest : KapakEkranlariTest() {
     override val on = "ic"
+
 }
