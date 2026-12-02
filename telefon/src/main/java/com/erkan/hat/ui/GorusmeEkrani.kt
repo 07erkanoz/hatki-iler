@@ -19,6 +19,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -246,7 +248,8 @@ internal fun GorusmeEkrani(
                         modifier = Modifier.padding(top = 6.dp).yuksel(110))
                 }
                 val avatarBoyu by animateDpAsState(if (tuslar && !ciftBolme) 52.dp else if (masaustu) 56.dp else if (Gorunum.buyukAvatar) 84.dp else 60.dp, label = "ab")
-                Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.3f), numara = numara,
+                if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.8f, Modifier.yuksel(140))
+                else Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.3f), numara = numara,
                     modifier = Modifier.yuksel(140))
             }
         }
@@ -424,7 +427,8 @@ internal fun GorusmeEkrani(
                                         Color.Transparent, Color.Transparent), m), r - 7.dp.toPx(), m, style = Stroke(1.6.dp.toPx()))
                                 }
                             }
-                            Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.32f), numara = numara,
+                            if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.78f)
+                            else Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.32f), numara = numara,
                                 yaziBoyutu = (avatarBoyu.value * 0.34f).sp,
                                 modifier = Modifier.graphicsLayer {
                                     val o = if (hareketli && baglandi && !beklemede) 1f + 0.018f * sin(nefes * 2f * PI.toFloat()) else 1f
@@ -1044,6 +1048,28 @@ private fun KonferansBolumu(katilimcilar: List<KonferansKatilimcisi>, ayir: (Str
                     Ikon(Simge.TELEFON, Renk.Kirmizi, 14.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
                 }
             }
+        }
+    }
+}
+
+/** Konferans: katılımcıların avatarları üst üste (en çok 3, fazlası +N). */
+@Composable
+private fun YiginAvatar(katilimcilar: List<KonferansKatilimcisi>, boyut: Dp, modifier: Modifier = Modifier) {
+    val gosterilen = katilimcilar.take(3)
+    val fazla = katilimcilar.size - gosterilen.size
+    val adim = boyut * 0.62f
+    val adet = gosterilen.size + if (fazla > 0) 1 else 0
+    val bilinmeyen = stringResource(R.string.bilinmeyen)
+    Box(modifier.size(width = boyut + adim * (adet - 1), height = boyut)) {
+        gosterilen.forEachIndexed { i, k ->
+            val kad = com.erkan.hat.Telefon.kisiAdi(k.numara) ?: numaraBicimi(k.numara).ifBlank { bilinmeyen }
+            Box(Modifier.offset(x = adim * i).size(boyut).clip(CircleShape).background(Renk.Sayfa).padding(3.dp)) {
+                Avatar(kad, boyut - 6.dp, numara = k.numara)
+            }
+        }
+        if (fazla > 0) Box(Modifier.offset(x = adim * gosterilen.size).size(boyut).clip(CircleShape).background(Renk.Sayfa).padding(3.dp)
+            .clip(CircleShape).background(Renk.Yuzey2), contentAlignment = Alignment.Center) {
+            Text("+$fazla", style = yazi((boyut.value * 0.3f).sp, 800, Renk.Metin))
         }
     }
 }
