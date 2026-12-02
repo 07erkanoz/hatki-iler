@@ -436,7 +436,9 @@ private fun Uygulama() {
             }
             // İç ekranda iki bölme her zaman korunur: tuş takımı sol bölmede açılır, kişi sağda kalır. Ayarlar tam sayfa açılır.
             if (genis && onizleme == 0) {
-                Row(Modifier.fillMaxSize()) {
+                // Ayarlar tam sayfa açıkken alttaki iki bölme gizlenir: saydam arka planda (duvar kağıdı, bulanık, Mica)
+                // Ayarlar'ın zemini saydam olduğundan kişi ve pano içeriğin arkasından görünürdü.
+                Row(Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk }) {
                     Box(Modifier.weight(0.48f).fillMaxHeight()) {
                         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
                             HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk }.then(
