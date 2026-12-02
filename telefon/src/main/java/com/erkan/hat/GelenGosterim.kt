@@ -17,9 +17,13 @@ internal data class GelenOrtami(
     val tamEkranBildirimIzni: Boolean,
     /** Önde ana ekran (launcher) var, bir uygulama değil: tercih ne olursa olsun tam ekran (Kullanım erişimi gerekir). */
     val anaEkranda: Boolean = false,
+    /** Hat'ın arama ekranı şu an açık (görüşme sürüyor): yeni arama onun üstünde kart olarak gösterilir. */
+    val cagriEkraniAcik: Boolean = false,
 )
 
 internal enum class GelenYolu {
+    /** Hat'ın arama ekranı zaten açık: gelen arama orada kart olarak çıkar (kilitli ya da ekran kararmış olsa da). */
+    EKRANDA,
     /** Hat gelen arama ekranını kendisi açar. */
     EKRANI_AC,
     /** Hat'ın yüzer kartı (telefon kullanılırken). */
@@ -31,6 +35,8 @@ internal enum class GelenYolu {
 }
 
 internal fun gelenYolu(o: GelenOrtami): GelenYolu = when {
+    // Görüşme ekranı açıkken Android'in bildirimi ya da ikinci bir pencere çıkmaz.
+    o.cagriEkraniAcik -> GelenYolu.EKRANDA
     // Telefon kullanılıyor. Yüzen pencere yalnız bir uygulama açıkken; ana ekrandayken tam ekran.
     o.etkilesimli && (o.tamEkranTercihi || o.anaEkranda) && (o.ustteIzni || o.tamEkranBildirimIzni) -> GelenYolu.EKRANI_AC
     o.etkilesimli && o.ustteIzni -> GelenYolu.YUZER_KART
@@ -49,7 +55,7 @@ internal fun ekranAcilamadiysa(o: GelenOrtami): GelenYolu = when {
 }
 
 /** Hat kendi ekranını ya da kartını gösteriyorsa sistemin bildirimi üstten düşmez (sessiz kanalda, çekmecede durur). */
-internal fun bildirimSessiz(y: GelenYolu): Boolean = y == GelenYolu.EKRANI_AC || y == GelenYolu.YUZER_KART
+internal fun bildirimSessiz(y: GelenYolu): Boolean = y == GelenYolu.EKRANDA || y == GelenYolu.EKRANI_AC || y == GelenYolu.YUZER_KART
 
 /** Bildirimde tam ekran amacı (kilit ekranında Android'in açması) yalnız bu yolda gerekir. */
 internal fun sistemTamEkranAcsin(y: GelenYolu): Boolean = y == GelenYolu.SISTEM_TAM_EKRAN

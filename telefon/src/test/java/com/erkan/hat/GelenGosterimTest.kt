@@ -37,6 +37,16 @@ class GelenGosterimTest {
         assertEquals(GelenYolu.SISTEM_TAM_EKRAN, gelenYolu(GelenOrtami(false, false, true, true, anaEkranda = true)))
     }
 
+    @Test fun gorusmeEkraniAcikkenHepEkranda() {
+        // Kilit üstünde ya da ekran kulakta kararmışken de: Android'in bildirimi üstten düşmez.
+        for (e in listOf(true, false)) for (t in listOf(true, false)) for (u in listOf(true, false)) for (f in listOf(true, false)) {
+            val y = gelenYolu(GelenOrtami(e, t, u, f, cagriEkraniAcik = true))
+            assertEquals(GelenYolu.EKRANDA, y)
+            assertTrue(bildirimSessiz(y))
+            assertFalse(sistemTamEkranAcsin(y))
+        }
+    }
+
     @Test fun kilitliyken() {
         for (tamEkran in listOf(true, false)) {
             assertEquals(GelenYolu.SISTEM_TAM_EKRAN, yol(false, tamEkran, ustte = true, fsi = true))

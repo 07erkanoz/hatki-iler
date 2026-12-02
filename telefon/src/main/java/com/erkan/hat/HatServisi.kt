@@ -286,6 +286,7 @@ class HatServisi : InCallService() {
         tamEkranBildirimIzni = Build.VERSION.SDK_INT < 34 ||
             getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
         anaEkranda = anaEkranOnde(this),
+        cagriEkraniAcik = Telefon.ekranGorunur.value,
     )
 
     /**
@@ -318,6 +319,16 @@ class HatServisi : InCallService() {
     }
 
     internal fun bildirimTemasiniGuncelle() = bildir()
+
+    /** Çalan arama için kararı baştan verir; bildirim yeniden (gerekirse sesli) gönderilir. */
+    internal fun gelenKarariniYenile() {
+        ana.post {
+            HataKaydi.olay("arama ekranı kapandı, gelen arama kararı yenileniyor")
+            Telefon.gelenKarari = null
+            bildirilenCalanKimlik = null
+            runCatching { bildir() }
+        }
+    }
 
     private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean =
         runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)) }.isSuccess

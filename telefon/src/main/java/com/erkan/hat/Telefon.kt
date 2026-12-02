@@ -72,6 +72,8 @@ object Telefon {
     internal fun ekranGorunurlugu(gorunur: Boolean) {
         if (_ekranGorunur.value == gorunur) return
         _ekranGorunur.value = gorunur
+        // Arama ekranı kapandı ama arama hâlâ çalıyor: "ekranda" kararı geçersiz, yeniden karar (yüzer kart vb.).
+        if (!gorunur && gelenKarari?.second == GelenYolu.EKRANDA) servis?.gelenKarariniYenile()
         servis?.yuzerCagriGuncelle()
     }
 
