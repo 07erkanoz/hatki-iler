@@ -487,4 +487,27 @@
     <string name="su_an_konusulan">Now: %1$s</string>
     <string name="beklemeye_alinir">%1$s will be put on hold</string>
     <string name="kapat_ve_cevapla_kisi">End %1$s and answer</string>
+    <string name="ayar_grup_aramalar">Calls</string>
+    <string name="ayar_grup_gorunum">Appearance</string>
+    <string name="ayar_grup_sistem">System</string>
+    <string name="ayar_gorusme_ekrani">In-call screen</string>
+    <string name="ayar_arama_sonrasi">After a call</string>
+    <string name="ayar_sonrasi_ozet">Summary, auto redial</string>
+    <string name="ayar_tema_renkler">Theme and colours</string>
+    <string name="ayar_tema_ozet">Theme, background, accent colour</string>
+    <string name="ayar_listeler">Lists</string>
+    <string name="ayar_liste_ozet">Font, size, density</string>
+    <string name="ayar_izinler_bildirimler">Permissions and notifications</string>
+    <string name="ayar_guncelleme">Updates</string>
+    <string name="ayar_gosterim">Display</string>
+    <string name="ayar_ses">Sound</string>
+    <string name="ayar_gorunus">Look</string>
+    <string name="ayar_tekrar">Auto redial</string>
+    <string name="engelli_sayisi">%1$d numbers</string>
+    <string name="izin_eksik_sayisi">%1$d permissions missing</string>
+    <string name="izinler_tamam">All granted</string>
+    <string name="duzelt">Fix</string>
+    <string name="izin_grup_arama">Needed for calls</string>
+    <string name="izin_grup_gelen">Incoming call screen</string>
+    <string name="izin_grup_arka">Running in the background</string>
 </resources>
