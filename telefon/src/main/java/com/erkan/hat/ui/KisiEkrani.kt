@@ -609,7 +609,7 @@ private fun AfisBolumu(ad: String, numara: String) {
 
 /** Gelen arama ekranının oranında afiş önizlemesi; [kucuk] satır içi minik hali (yazısız). */
 @Composable
-private fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier, kucuk: Boolean,
+internal fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier, kucuk: Boolean,
                          video: java.io.File? = null, baslangicMs: Long = 0) {
     val sekil = RoundedCornerShape(if (kucuk) 9.dp else 20.dp)
     val ilerleme = remember(video) { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -648,7 +648,7 @@ private fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.
 }
 
 @Composable
-private fun AfisCipleri(cipler: List<Triple<String, Boolean, () -> Unit>>) {
+internal fun AfisCipleri(cipler: List<Triple<String, Boolean, () -> Unit>>) {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cipler.forEach { (ad, secili, tikla) ->
             Text(ad, style = yazi(12.5.sp, 650, if (secili) Renk.Siyah10 else Renk.Metin), maxLines = 1,
@@ -678,13 +678,13 @@ private fun SlaytDuzenleyici(numara: String, afis: com.erkan.hat.Afis, ekle: () 
 }
 
 /** Seçilen videonun dosya adı (bilinmiyorsa boş). */
-private fun dosyaAdi(c: android.content.Context, uri: android.net.Uri): String = runCatching {
+internal fun dosyaAdi(c: android.content.Context, uri: android.net.Uri): String = runCatching {
     c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     }
 }.getOrNull().orEmpty()
 
-private fun sureYazisi(ms: Long): String { val sn = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(sn / 60, sn % 60) }
+internal fun sureYazisi(ms: Long): String { val sn = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(sn / 60, sn % 60) }
 
 /** Video afişinin bilgi satırı: dosya adı, süre ve boyut; yanında başka video seçmek için "Değiştir". */
 @Composable
@@ -709,7 +709,7 @@ internal fun VideoKarti(videoAdi: String, bilgi: com.erkan.hat.VideoBilgisi?, de
  * (kilit ekranında, pil tasarrufunda ve rehber fotoğrafında kullanılır).
  */
 @Composable
-private fun VideoSecimleri(numara: String, afis: com.erkan.hat.Afis, bilgi: com.erkan.hat.VideoBilgisi, yaz: (com.erkan.hat.Afis) -> Unit) {
+internal fun VideoSecimleri(numara: String, afis: com.erkan.hat.Afis, bilgi: com.erkan.hat.VideoBilgisi, yaz: (com.erkan.hat.Afis) -> Unit) {
     val kapsam = rememberCoroutineScope()
     val sure = bilgi.sureMs
     val serit = remember(sure) { (0 until 10).map { sure * (2 * it + 1) / 20 } }

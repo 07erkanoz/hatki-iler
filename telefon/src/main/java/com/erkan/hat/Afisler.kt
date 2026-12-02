@@ -49,7 +49,10 @@ object Afisler {
 
     fun baslat(c: Context) { ctx = c.applicationContext }
 
-    private fun anahtar(numara: String) = numaraAnahtari(numara)
+    /** Genel video: kendine özel görseli olmayan herkes için; kişi afişleriyle aynı dosya düzeninde "_genel" adıyla saklanır. */
+    const val GENEL = "_genel"
+
+    private fun anahtar(numara: String) = if (numara == GENEL) GENEL else numaraAnahtari(numara)
 
     fun oku(numara: String): Afis? {
         if (!::ctx.isInitialized) return null
@@ -211,9 +214,28 @@ object Afisler {
     private val _gorusmede by lazy { bayrak("gorusmede", true) }
     private val _kilitte by lazy { bayrak("kilitte", true) }
     private val _pilde by lazy { bayrak("pilde", false) }
+    private val _genelKayitsiz by lazy { bayrak("genel_kayitsiz", false) }
     private val _sure by lazy { androidx.compose.runtime.mutableIntStateOf(if (::ctx.isInitialized) ayar.getInt("sure", 1) else 1) }
     /** Arama görselleri (afişler) kullanılsın mı; kapalıysa her kişi Ayarlar'daki temayla açılır. */
     var kullan: Boolean get() = _kullan.value; set(v) { _kullan.value = v; ayar.edit().putBoolean("kullan", v).apply() }
+    /** Genel video rehberde kayıtlı olmayan numaralar arayınca da oynasın mı. */
+    var genelKayitsiz: Boolean get() = _genelKayitsiz.value
+        set(v) { _genelKayitsiz.value = v; ayar.edit().putBoolean("genel_kayitsiz", v).apply() }
+
+    /** Genel video (yoksa ya da dosyası silinmişse null). */
+    fun genel(): Afis? = oku(GENEL)?.takeIf { it.tur == AfisTuru.VIDEO && videoDosyasi(GENEL).exists() }
+
+    /** Bu numaraya genel video oynar mı: genel video varsa, görseller açıksa ve numara rehberdeyse (ya da kayıtsızlara da açıksa). */
+    fun genelFor(numara: String): Afis? {
+        val g = genel() ?: return null
+        if (!kullan) return null
+        val kayitli = numara.isNotBlank() && runCatching { Telefon.kisiBul(numara) != null }.getOrDefault(false)
+        return g.takeIf { kayitli || genelKayitsiz }
+    }
+
+    /** Gelen aramada kullanılacak afiş: kişinin kendisi, yoksa genel video. */
+    fun gelenAfisi(numara: String): Afis? = oku(numara) ?: genelFor(numara)
+
     /** Görüşme ekranında avatarın yerinde de afiş gösterilsin mi. */
     var gorusmede: Boolean get() = _gorusmede.value; set(v) { _gorusmede.value = v; ayar.edit().putBoolean("gorusmede", v).apply() }
     /** Ekran kilitliyken video oynasın mı (kapalıysa kapak resmi). */

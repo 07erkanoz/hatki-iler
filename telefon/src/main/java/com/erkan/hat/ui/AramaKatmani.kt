@@ -134,7 +134,7 @@ internal fun AramaKatmani(
                 }
                 GelenEkrani(
                     ad = ad, numara = numara, kacinciArama = kacinci, sessiz = zilSessiz,
-                    arka = remember(numara) { com.erkan.hat.Afisler.oku(numara)?.tema } ?: com.erkan.hat.ui.Gorunum.gelenArka,
+                    arka = remember(numara) { com.erkan.hat.Afisler.gelenAfisi(numara)?.tema } ?: com.erkan.hat.ui.Gorunum.gelenArka,
                     sessizDegistir = {
                         if (!zilSessiz && Telefon.arama.value.kimlik == kimlik &&
                             Telefon.arama.value.hal == AramaHali.CALIYOR) {

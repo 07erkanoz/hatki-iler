@@ -105,6 +105,9 @@ data class WidgetAyari(
  * "Kaydet" widget'ı hemen yeniler.
  */
 class WidgetAyarActivity : ComponentActivity() {
+    // Android 12 ve öncesinde uygulama içinden seçilen dil (13+ sistem kendisi uygular).
+    override fun attachBaseContext(taban: android.content.Context) = super.attachBaseContext(Dil.sar(taban))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)

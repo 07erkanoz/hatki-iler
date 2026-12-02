@@ -44,6 +44,9 @@ object Guncelleme {
     private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var indirme: Job? = null
 
+    /** Yayının görünen adı: "v0.3.2-64882e0" → "0.3.2 · 64882e0". */
+    fun surumAdi(s: Surum): String = s.etiket.removePrefix("v").substringBeforeLast('-') + " · " + s.derleme
+
     /** Kartı kapatan kullanıcı bu sürüm için bir daha kart görmez (Ayarlar'dan yine güncellenebilir). */
     var gizlenen: String
         get() = Tercih.metin("guncelleme_gizli")
@@ -172,11 +175,11 @@ object Guncelleme {
                 val kod = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0)
                 _durum.value = if (s != null && kod == PackageInstaller.STATUS_FAILURE_ABORTED) Durum.Var(s)
                 else Durum.Hata(s, when (kod) {
-                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Yüklü sürümle çakışıyor (daha eski ya da farklı imzalı)"
-                    PackageInstaller.STATUS_FAILURE_STORAGE -> "Yer yetersiz"
-                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Bu telefonla uyumsuz"
-                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Kurulum engellendi"
-                    else -> neden.ifBlank { "Kurulum tamamlanamadı" }
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> c.getString(R.string.guncelleme_hata_cakisma)
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> c.getString(R.string.guncelleme_hata_yer)
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> c.getString(R.string.guncelleme_hata_uyumsuz)
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> c.getString(R.string.guncelleme_hata_engel)
+                    else -> neden.ifBlank { c.getString(R.string.guncelleme_hata) }
                 })
             }
         }

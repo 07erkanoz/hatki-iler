@@ -36,6 +36,9 @@ import kotlinx.coroutines.launch
  * Bağlı görüşmede ahize ve pencere duruşu uygunsa yakınlık sensörü ekranı karartır.
  */
 class GelenActivity : ComponentActivity() {
+    // Android 12 ve öncesinde uygulama içinden seçilen dil (13+ sistem kendisi uygular).
+    override fun attachBaseContext(taban: android.content.Context) = super.attachBaseContext(Dil.sar(taban))
+
     private var yakinlik: PowerManager.WakeLock? = null
     private var sensorler: SensorManager? = null
     private var mentese: Sensor? = null

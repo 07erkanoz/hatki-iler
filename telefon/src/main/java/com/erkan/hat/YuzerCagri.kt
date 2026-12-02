@@ -304,7 +304,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val renk = Renk.kisi(ad)
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
-    val tema = remember(arama.numara) { Afisler.oku(arama.numara)?.tema } ?: Gorunum.gelenArka
+    val tema = remember(arama.numara) { Afisler.gelenAfisi(arama.numara)?.tema } ?: Gorunum.gelenArka
     val hareketli = Gorunum.gelenHareket
     var kucuk by remember(kimlik) { mutableStateOf(false) }
     var yanitlar by remember(kimlik) { mutableStateOf(false) }

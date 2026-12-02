@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -182,8 +184,10 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             AyarBolumu.TEMA -> stringResource(R.string.ayar_tema_ozet)
             AyarBolumu.LISTE -> stringResource(R.string.ayar_liste_ozet)
             AyarBolumu.IZIN -> if (eksik > 0) stringResource(R.string.izin_eksik_sayisi, eksik) else stringResource(R.string.izinler_tamam)
-            AyarBolumu.GUNCELLEME -> stringResource(R.string.surum, surum)
+            AyarBolumu.GUNCELLEME -> stringResource(R.string.surum, surum) +
+                (com.erkan.hat.BuildConfig.DERLEME.takeIf { it != "yerel" }?.let { " · $it" } ?: "")
             AyarBolumu.HAKKINDA -> stringResource(R.string.hakkinda_ozet)
+            AyarBolumu.DIL -> dilOzeti()
         }
     }
 
@@ -216,6 +220,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                         Anahtar(stringResource(R.string.gorsel_kullan), stringResource(R.string.gorsel_kullan_aciklama),
                             com.erkan.hat.Afisler.kullan) { com.erkan.hat.Afisler.kullan = it }
                     }
+                    GenelVideo()
                     Baslik(stringResource(R.string.gorsel_varsayilanlar))
                     Grup {
                         Secim(stringResource(R.string.gorsel_sure), listOf(R.string.sure_3, R.string.sure_4, R.string.sure_6, R.string.sure_8),
@@ -359,6 +364,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 { HataKaydiKarti() },
             )
             AyarBolumu.HAKKINDA -> listOf({ Hakkinda(surum) { bolum = AyarBolumu.GUNCELLEME } })
+            AyarBolumu.DIL -> listOf({ DilSecimi() })
         }
     }
 
@@ -456,6 +462,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
     IZIN(R.string.ayar_izinler_bildirimler, "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", AyarGrubu.SISTEM),
+    DIL(R.string.ayar_dil, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M2 12h20 M12 2a15 15 0 0 1 0 20 M12 2a15 15 0 0 0 0 20", AyarGrubu.SISTEM),
     GUNCELLEME(R.string.ayar_guncelleme, "M12 3v12 M7 10l5 5 5-5 M5 21h14", AyarGrubu.SISTEM),
     HAKKINDA(R.string.hakkinda, "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-5 M12 8h.01", AyarGrubu.SISTEM),
 }
@@ -1030,8 +1037,8 @@ private fun Hakkinda(surum: String, guncelleme: () -> Unit) {
             Ayrac()
             HakkindaSatiri(stringResource(R.string.hakkinda_parcasi), "LifeOS")
             Ayrac()
-            HakkindaSatiri(stringResource(R.string.hakkinda_kaynak), "GitHub ↗", Renk.Nane) {
-                ac(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/07erkanoz/hatki-iler")))
+            HakkindaSatiri(stringResource(R.string.hakkinda_web), "lifeos.com.tr ↗", Renk.Nane) {
+                ac(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://lifeos.com.tr")))
             }
             Ayrac()
             HakkindaSatiri(stringResource(R.string.hakkinda_denetle), "›", Renk.Nane, guncelleme)
@@ -1050,4 +1057,157 @@ private fun HakkindaSatiri(ad: String, deger: String, renk: Color = Renk.Soluk, 
         Text(ad, style = yazi(15.sp, 600), modifier = Modifier.weight(1f))
         Text(deger, style = yazi(14.sp, 600, renk))
     }
+}
+
+/**
+ * Ayarlar > Arama görselleri > Genel video: kendine özel görseli olmayan herkes arayınca oynar.
+ * Seçilince kişi sayfasındakiyle aynı düzenleyici açılır (bölüm, kapak karesi, animasyon).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun GenelVideo() {
+    val ctx = LocalContext.current
+    val kapsam = rememberCoroutineScope()
+    val G = com.erkan.hat.Afisler.GENEL
+    val surum by com.erkan.hat.Afisler.surum.collectAsState()
+    val afis = remember(surum) { com.erkan.hat.Afisler.genel() }
+    var duzenle by remember { mutableStateOf(false) }
+    val kapak by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, afis, surum) {
+        value = afis?.let { com.erkan.hat.Afisler.gorsel(G, it)?.asImageBitmap() }
+    }
+    val bilgi by androidx.compose.runtime.produceState<com.erkan.hat.VideoBilgisi?>(null, afis, surum) {
+        value = afis?.let { com.erkan.hat.Afisler.videoBilgisi(G) }
+    }
+    val sec = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) kapsam.launch {
+            if (com.erkan.hat.Afisler.videoKaydet(G, uri)) {
+                com.erkan.hat.Afisler.yaz(G, com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, tema = afis?.tema, videoAdi = dosyaAdi(ctx, uri)))
+                duzenle = true
+            } else android.widget.Toast.makeText(ctx, R.string.afis_video_hata, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    val videoSec = { sec.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+    val arayan = stringResource(R.string.afis_arayan)
+
+    Baslik(stringResource(R.string.genel_video))
+    Kart {
+        Column {
+            if (afis == null) Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.genel_video_aciklama), style = yazi(13.sp, 500, Renk.Soluk).copy(lineHeight = 19.sp))
+                Dugme(stringResource(R.string.genel_video_sec)) { videoSec() }
+            } else Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AfisOnizleme(arayan, "", kapak, Modifier.size(92.dp, 164.dp), kucuk = false,
+                    video = com.erkan.hat.Afisler.videoDosyasi(G).takeIf { it.exists() }, baslangicMs = afis.baslangicMs)
+                Column(Modifier.weight(1f).height(164.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(afis.videoAdi.ifBlank { stringResource(R.string.afis_video) }, style = yazi(15.sp, 750, Renk.Metin), maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    bilgi?.let { b ->
+                        Text(listOf(sureYazisi(b.sureMs), android.text.format.Formatter.formatShortFileSize(ctx, b.boyut),
+                            sureYazisi(afis.baslangicMs) + "–" + sureYazisi(minOf(b.sureMs, afis.baslangicMs + com.erkan.hat.Afisler.VIDEO_SURE_MS)))
+                            .joinToString(" · "), style = yazi(12.sp, 550, Renk.Soluk))
+                    }
+                    Text(stringResource(R.string.genel_video_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Text(stringResource(R.string.duzenle), style = yazi(13.sp, 750, Renk.Nane),
+                            modifier = Modifier.clickable { duzenle = true }.padding(vertical = 4.dp))
+                        Text(stringResource(R.string.kaldir), style = yazi(13.sp, 750, Renk.KirmiziAcik),
+                            modifier = Modifier.clickable { com.erkan.hat.Afisler.yaz(G, null) }.padding(vertical = 4.dp))
+                    }
+                }
+            }
+            Ayrac()
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Anahtar(stringResource(R.string.genel_video_kayitsiz), stringResource(R.string.genel_video_kayitsiz_aciklama),
+                    com.erkan.hat.Afisler.genelKayitsiz) { com.erkan.hat.Afisler.genelKayitsiz = it }
+            }
+        }
+    }
+
+    if (duzenle && afis != null) androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = { duzenle = false },
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Renk.KartOpak, contentColor = Renk.Metin,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            Text(stringResource(R.string.genel_video), style = yazi(18.sp, 800, Renk.Metin))
+            Text(stringResource(R.string.genel_video_herkes), style = yazi(13.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                AfisOnizleme(arayan, "", kapak, Modifier.size(112.dp, 202.dp), kucuk = false,
+                    video = com.erkan.hat.Afisler.videoDosyasi(G).takeIf { it.exists() }, baslangicMs = afis.baslangicMs)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VideoKarti(afis.videoAdi, bilgi, videoSec)
+                    Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk), modifier = Modifier.padding(top = 6.dp))
+                    AfisCipleri(buildList {
+                        add(Triple(stringResource(R.string.varsayilan), afis.tema == null) { com.erkan.hat.Afisler.yaz(G, afis.copy(tema = null)) })
+                        GelenArka.entries.filter { it != GelenArka.FOTO }.forEach { t ->
+                            add(Triple(stringResource(t.ad), afis.tema == t) { com.erkan.hat.Afisler.yaz(G, afis.copy(tema = t)) })
+                        }
+                    })
+                }
+            }
+            bilgi?.takeIf { it.sureMs > 0 }?.let { b -> VideoSecimleri(G, afis, b) { com.erkan.hat.Afisler.yaz(G, it) } }
+            Row(Modifier.padding(top = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(Renk.Yuzey2)
+                    .clickable { com.erkan.hat.Afisler.yaz(G, null); duzenle = false }, contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.kaldir), style = yazi(14.5.sp, 700, Renk.KirmiziAcik))
+                }
+                Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(Renk.Nane)
+                    .clickable { duzenle = false }, contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.tamam), style = yazi(14.5.sp, 800, Renk.NaneKoyu))
+                }
+            }
+        }
+    }
+}
+
+/** Dilin kendi dilindeki adı, baş harfi büyük: "Türkçe", "English". */
+private fun dilAdi(l: java.util.Locale): String = l.getDisplayLanguage(l).replaceFirstChar { it.titlecase(l) }
+
+@Composable
+private fun dilOzeti(): String {
+    val ctx = LocalContext.current
+    return when (com.erkan.hat.Dil.secim) {
+        com.erkan.hat.Dil.Secim.TELEFON -> stringResource(R.string.dil_telefon) + " · " + dilAdi(com.erkan.hat.Dil.telefonDili(ctx))
+        com.erkan.hat.Dil.Secim.TR -> "Türkçe"
+        com.erkan.hat.Dil.Secim.EN -> "English"
+    }
+}
+
+/** Ayarlar > Dil: telefonun dili, Türkçe ya da English. Seçince uygulama hemen o dile geçer. */
+@Composable
+private fun DilSecimi() {
+    val ctx = LocalContext.current
+    val secili = com.erkan.hat.Dil.secim
+    Baslik(stringResource(R.string.dil_uygulama))
+    Kart {
+        Column(Modifier.selectableGroup()) {
+            listOf(
+                Triple(com.erkan.hat.Dil.Secim.TELEFON, stringResource(R.string.dil_telefon),
+                    stringResource(R.string.dil_su_an, dilAdi(com.erkan.hat.Dil.telefonDili(ctx)))),
+                Triple(com.erkan.hat.Dil.Secim.TR, "Türkçe", null),
+                Triple(com.erkan.hat.Dil.Secim.EN, "English", null),
+            ).forEachIndexed { i, (s, ad, alt) ->
+                if (i > 0) Ayrac()
+                Row(Modifier.fillMaxWidth().selectable(secili == s, role = Role.RadioButton) { com.erkan.hat.Dil.sec(ctx, s) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(32.dp, 24.dp).clip(RoundedCornerShape(6.dp)).background(Renk.Nane.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center) {
+                        if (s == com.erkan.hat.Dil.Secim.TELEFON) Ikon("M7 2h10v20H7z M11 18h2", Renk.Nane, 14.dp, kalinlik = 2f)
+                        else Text(s.etiket!!.uppercase(java.util.Locale.ROOT), style = yazi(11.5.sp, 800, Renk.Nane))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(ad, style = yazi(15.sp, 650, Renk.Metin))
+                        if (alt != null) Text(alt, style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Box(Modifier.size(22.dp).clip(CircleShape).border(if (secili == s) 6.dp else 2.dp,
+                        if (secili == s) Renk.Nane else Renk.Soluk2, CircleShape))
+                }
+            }
+        }
+    }
+    Text(stringResource(R.string.dil_not), style = yazi(12.5.sp, 500, Renk.Soluk).copy(lineHeight = 19.sp),
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp))
 }

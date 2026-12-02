@@ -56,6 +56,17 @@ internal fun kisiAfisi(numara: String): Afis? {
     return if (Afisler.kullan) afis else null
 }
 
+/**
+ * Gelen arama ekranının görseli: önce kişinin kendi afişi; yoksa genel video (rehberde kayıtlıysa ya da Ayarlar'da
+ * "rehberde olmayanlarda da" açıksa). Genel videonun [Afis.numara]'sı [Afisler.GENEL]'dir; dosyalar onunla okunur.
+ */
+@Composable
+internal fun gelenAfisi(numara: String): Afis? {
+    kisiAfisi(numara)?.let { return it }
+    val surum by Afisler.surum.collectAsState()
+    return remember(numara, surum, Afisler.kullan, Afisler.genelKayitsiz) { Afisler.genelFor(numara) }
+}
+
 /** Slayt afişinin resimleri; slayt değilse boş. */
 @Composable
 internal fun slaytResimleri(numara: String, afis: Afis?, sinir: Int = 1600): List<ImageBitmap> {

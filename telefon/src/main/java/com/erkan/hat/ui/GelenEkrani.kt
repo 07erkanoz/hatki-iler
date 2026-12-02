@@ -160,9 +160,11 @@ fun GelenEkrani(
     val flas = sonsuz?.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "flas")
     // Kişiye özel arama afişi: varsa onun görseli tam ekran gösterilir (rehber fotoğrafı, seçilen resim ya da renk).
     // Slayt: resimler Ayarlar'daki süreyle sırayla değişir. Video: kapak resmi altta, video hazır olunca üstünde oynar.
-    val afis = kisiAfisi(numara)
-    val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, numara, afis) {
-        value = afis?.let { com.erkan.hat.Afisler.gorsel(numara, it)?.asImageBitmap() }
+    val afis = gelenAfisi(numara)
+    // Genel videoda dosyalar "_genel" adıyla durur; kişinin kendi afişinde kişinin numarasıyla.
+    val afisKaynagi = if (afis?.numara == com.erkan.hat.Afisler.GENEL) com.erkan.hat.Afisler.GENEL else numara
+    val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, afisKaynagi, afis) {
+        value = afis?.let { com.erkan.hat.Afisler.gorsel(afisKaynagi, it)?.asImageBitmap() }
     }
     val slayt = slaytResimleri(numara, afis)
     val slaytSira = slaytSirasi(slayt.size)
@@ -170,7 +172,7 @@ fun GelenEkrani(
     val foto = slayt.getOrNull(slaytSira) ?: afisGorsel ?: rehberFotosu
     val video = remember(numara, afis) {
         if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO && com.erkan.hat.Afisler.videoOynasin())
-            com.erkan.hat.Afisler.videoDosyasi(numara).takeIf { it.exists() } else null
+            com.erkan.hat.Afisler.videoDosyasi(afisKaynagi).takeIf { it.exists() } else null
     }
 
     Box(Modifier.fillMaxSize().background(Renk.Sayfa).then(

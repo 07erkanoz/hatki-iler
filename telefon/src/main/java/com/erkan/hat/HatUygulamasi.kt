@@ -13,6 +13,7 @@ class HatUygulamasi : Application() {
         super.onCreate()
         HataKaydi.baslat(this)
         Tercih.baslat(this)
+        Dil.baslat(this)
         Notlar.baslat(this)
         Afisler.baslat(this)
         Gorunum.baslat()
