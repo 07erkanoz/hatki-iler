@@ -546,7 +546,7 @@
     <string name="hakkinda_ucretsiz">Ücretsiz · Reklamsız</string>
     <string name="hakkinda_gelistiren">Geliştiren</string>
     <string name="hakkinda_parcasi">Bir parçası olduğu</string>
-    <string name="hakkinda_kaynak">Kaynak kodu</string>
+    <string name="hakkinda_web">Web sitesi</string>
     <string name="hakkinda_denetle">Güncellemeleri denetle</string>
     <string name="hakkinda_haklar">Hat ücretsiz kullanılabilir. Kaynak kodu görülebilir; izin alınmadan kopyalanamaz, değiştirilip dağıtılamaz ya da satılamaz.</string>
     <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. Tüm hakları saklıdır.</string>
@@ -555,4 +555,13 @@
     <string name="afis_video_tamami">Videonun tamamı oynar</string>
     <string name="afis_video_kapak">Kapak karesi</string>
     <string name="afis_video_kapak_neden">kilit ekranı, pil tasarrufu, rehber fotoğrafı</string>
+    <string name="guncelleme_yuklu">Yüklü</string>
+    <string name="guncelleme_yeni">Yeni</string>
+    <string name="genel_video">Genel video</string>
+    <string name="genel_video_aciklama">Özel görseli olmayan kişiler arayınca oynar.</string>
+    <string name="genel_video_herkes">Özel görseli olmayan herkes için.</string>
+    <string name="genel_video_sec">Video seç</string>
+    <string name="genel_video_kayitsiz">Rehberde olmayanlarda da</string>
+    <string name="genel_video_kayitsiz_aciklama">Kayıtsız numaralar arayınca da oynasın</string>
+    <string name="afis_arayan">Arayan</string>
 </resources>

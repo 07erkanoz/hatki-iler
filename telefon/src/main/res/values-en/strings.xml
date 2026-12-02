@@ -544,7 +544,7 @@
     <string name="hakkinda_ucretsiz">Free · No ads</string>
     <string name="hakkinda_gelistiren">Developer</string>
     <string name="hakkinda_parcasi">Part of</string>
-    <string name="hakkinda_kaynak">Source code</string>
+    <string name="hakkinda_web">Website</string>
     <string name="hakkinda_denetle">Check for updates</string>
     <string name="hakkinda_haklar">Hat is free to use. The source code is visible, but it may not be copied, modified, redistributed or sold without permission.</string>
     <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. All rights reserved.</string>
@@ -553,4 +553,13 @@
     <string name="afis_video_tamami">The whole video plays</string>
     <string name="afis_video_kapak">Cover frame</string>
     <string name="afis_video_kapak_neden">lock screen, battery saver, contact photo</string>
+    <string name="guncelleme_yuklu">Installed</string>
+    <string name="guncelleme_yeni">New</string>
+    <string name="genel_video">General video</string>
+    <string name="genel_video_aciklama">Plays when someone without their own call image calls.</string>
+    <string name="genel_video_herkes">For everyone without their own call image.</string>
+    <string name="genel_video_sec">Choose video</string>
+    <string name="genel_video_kayitsiz">Also for unknown numbers</string>
+    <string name="genel_video_kayitsiz_aciklama">Play when numbers not in contacts call</string>
+    <string name="afis_arayan">Caller</string>
 </resources>

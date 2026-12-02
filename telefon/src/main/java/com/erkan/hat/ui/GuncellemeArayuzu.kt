@@ -130,6 +130,8 @@ fun GuncellemeSayfasi() {
                         .joinToString(" · "), style = yazi(12.5.sp, 500, Renk.Soluk))
                 }
             }
+            // Bütün test sürümleri "0.3.2" diye görünüyor; hangisinin yüklü, hangisinin yeni olduğu derleme koduyla ayrılır.
+            SurumKarsilastirma(s)
             if (s != null && s.notlar.isNotEmpty()) {
                 Text(stringResource(R.string.yenilikler).uppercase(java.util.Locale.forLanguageTag("tr")), style = BolumBasligi,
                     modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 2.dp))
@@ -179,6 +181,23 @@ fun GuncellemeSayfasi() {
                     }), style = yazi(15.sp, 800, if (etkin) Renk.NaneKoyu else Renk.Metin))
                 }
             }
+        }
+    }
+}
+
+/** Yüklü derleme ve (varsa) yeni derleme: "0.3.2 · 838e898 → 0.3.2 · 64882e0". */
+@Composable
+private fun SurumKarsilastirma(s: Guncelleme.Surum?) {
+    val yuklu = com.erkan.hat.BuildConfig.VERSION_NAME + " · " + com.erkan.hat.BuildConfig.DERLEME
+    Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
+        .padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row {
+            Text(stringResource(R.string.guncelleme_yuklu), style = yazi(13.sp, 600, Renk.Soluk), modifier = Modifier.weight(1f))
+            Text(yuklu, style = yazi(13.sp, 700, Renk.Metin))
+        }
+        if (s != null) Row {
+            Text(stringResource(R.string.guncelleme_yeni), style = yazi(13.sp, 600, Renk.Soluk), modifier = Modifier.weight(1f))
+            Text(Guncelleme.surumAdi(s), style = yazi(13.sp, 800, Renk.Nane))
         }
     }
 }

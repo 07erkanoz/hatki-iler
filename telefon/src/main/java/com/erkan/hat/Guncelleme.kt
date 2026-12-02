@@ -44,6 +44,9 @@ object Guncelleme {
     private val kapsam = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var indirme: Job? = null
 
+    /** Yayının görünen adı: "v0.3.2-64882e0" → "0.3.2 · 64882e0". */
+    fun surumAdi(s: Surum): String = s.etiket.removePrefix("v").substringBeforeLast('-') + " · " + s.derleme
+
     /** Kartı kapatan kullanıcı bu sürüm için bir daha kart görmez (Ayarlar'dan yine güncellenebilir). */
     var gizlenen: String
         get() = Tercih.metin("guncelleme_gizli")
