@@ -103,6 +103,34 @@ open class KapakEkranlariTest {
         gorunumuHazirla()
         kural.cek("$on-ayarlar") { AyarlarEkrani("0.3.2", onizlemeAcik = false) { _, _, _ -> } }
     }
+
+    @Test fun ayarlarGorusme() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-gorusme") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GORUSME) { _, _, _ -> }
+        }
+    }
+
+    @Test fun ayarlarTema() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-tema") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.TEMA) { _, _, _ -> }
+        }
+    }
+
+    @Test fun ayarlarIzin() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-izin") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.IZIN) { _, _, _ -> }
+        }
+    }
+
+    @Test fun ayarlarGuncelleme() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-guncelleme") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GUNCELLEME) { _, _, _ -> }
+        }
+    }
 }
 
 /** Fold iç ekran (geniş) boyutu: aynı ekranlar. */

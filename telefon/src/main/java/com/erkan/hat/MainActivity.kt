@@ -434,7 +434,7 @@ private fun Uygulama() {
                 if (!genis || sekme == Sekme.AYARLAR) return@LaunchedEffect
                 if (sekme != panoSekmesi) { panoSekmesi = sekme; kisi = null }
             }
-            // İç ekranda iki bölme her zaman korunur: tuş takımı ve Ayarlar sol bölmede açılır, kişi sağda kalır.
+            // İç ekranda iki bölme her zaman korunur: tuş takımı sol bölmede açılır, kişi sağda kalır. Ayarlar tam sayfa açılır.
             if (genis && onizleme == 0) {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(0.48f).fillMaxHeight()) {
@@ -470,22 +470,6 @@ private fun Uygulama() {
             horizontalArrangement = Arrangement.SpaceBetween) {
                             GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.weight(1f, fill = false))
                             TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
-                        }
-                        androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
-                            exit = fadeOut(tween(180))) {
-                            CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                                Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
-                                    AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0) { ekran, tema, cevaplama ->
-                                        gelenOnizlemeTemasi = tema
-                                        gelenOnizlemeCevabi = cevaplama
-                                        onizleme = ekran
-                                    }
-                                }
-                            }
-                        }
-                        if (ayarlar) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            GezinmeCubugu(sekme, { if (it == Sekme.TUSLAR) tuslar = true else sekmeyeGit(it) }, Modifier.align(Alignment.CenterStart))
                         }
                         androidx.compose.animation.AnimatedVisibility(devamEden != null && !tuslar,
                             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp),
@@ -526,6 +510,24 @@ private fun Uygulama() {
                                         favorile = { Telefon.favoriDegistir(it); favoriSurum++ })
                                     else -> com.erkan.hat.ui.AramalarPanosu(gecmis, kisiAc = { kisi = it }, ara = ara)
                                 }
+                            }
+                        }
+                    }
+                }
+                // İç ekranda Ayarlar iki bölmenin üstünde tam sayfa açılır: solda bölümler, sağda içerik; ✕ ile kapanır.
+                androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
+                    exit = fadeOut(tween(180))) {
+                    CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
+                        Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+                            AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0, kapat = { ayarlar = false }) { ekran, tema, cevaplama ->
+                                gelenOnizlemeTemasi = tema
+                                gelenOnizlemeCevabi = cevaplama
+                                onizleme = ekran
+                            }
+                            androidx.compose.animation.AnimatedVisibility(devamEden != null,
+                                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
+                                enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+                                devamEden?.let { GorusmeKarti(it) }
                             }
                         }
                     }
