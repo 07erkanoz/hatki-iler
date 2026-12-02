@@ -285,6 +285,7 @@ class HatServisi : InCallService() {
         ustteIzni = android.provider.Settings.canDrawOverlays(this),
         tamEkranBildirimIzni = Build.VERSION.SDK_INT < 34 ||
             getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+        anaEkranda = anaEkranOnde(this),
     )
 
     /**
