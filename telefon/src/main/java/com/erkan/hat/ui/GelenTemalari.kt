@@ -59,6 +59,8 @@ internal fun GelenTemaZemini(
     hareketli: Boolean,
     foto: ImageBitmap?,
     modifier: Modifier = Modifier,
+    /** Yalnız temanın çizimi (ışık, yörünge, hat çizgisi), zeminsiz: genel videonun üstünde avatarla hizalı oynar. */
+    yalnizCizim: Boolean = false,
 ) {
     val dalga = if (hareketli) {
         rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
@@ -81,7 +83,7 @@ internal fun GelenTemaZemini(
         }
         z
     } else null
-    Box(modifier.background(zemin).drawWithCache {
+    Box((if (yalnizCizim) modifier else modifier.background(zemin)).drawWithCache {
         val merkez = Offset(size.width * 0.5f, size.height * 0.40f)
         val yaricap = (size.minDimension * 0.82f).coerceAtLeast(1f)
         val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, if (Gorunum.saydam) Color.Black.copy(alpha = 0.35f) else Color(0xFF080E1B)))
@@ -96,7 +98,7 @@ internal fun GelenTemaZemini(
         onDrawBehind {
             val konum = dalga?.value ?: 0.14f
             val evre = konum * (2 * PI).toFloat()
-            drawRect(altZemin)
+            if (!yalnizCizim) drawRect(altZemin)
             when (tema) {
                 GelenArka.YORUNGE -> {
                     drawCircle(isik, yaricap, merkez)
@@ -142,7 +144,7 @@ internal fun GelenTemaZemini(
             }
         }
     }) {
-        if (foto != null) {
+        if (foto != null && !yalnizCizim) {
             val saydam = remember(foto) { Animatable(if (hareketli) 0f else 1f) }
             LaunchedEffect(saydam, hareketli) { saydam.animateTo(1f, tween(if (hareketli) 240 else 0)) }
             Image(foto, contentDescription = null, contentScale = ContentScale.Crop,

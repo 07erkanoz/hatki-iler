@@ -167,8 +167,12 @@ private fun kirp(v: TextureView, vEn: Int, vBoy: Int) {
 
 /** Gelen arama ekranında videonun üstü: yazılar okunsun diye fotoğraf temasıyla aynı karartma. */
 @Composable
-internal fun AfisKarartmasi(modifier: Modifier = Modifier) {
-    Box(modifier.background(Brush.verticalGradient(
+internal fun AfisKarartmasi(modifier: Modifier = Modifier, orta: Boolean = false) {
+    // [orta]: genel videoda ortadaki fotoğraf ve isim de okunsun diye orta kısım da karartılır.
+    Box(modifier.background(if (orta) Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.58f), 0.30f to Color.Black.copy(alpha = 0.30f),
+        0.55f to Color.Black.copy(alpha = 0.30f), 0.75f to Color(0xC008101D), 1f to Color(0xFF080E1B))
+    else Brush.verticalGradient(
         0f to Color.Black.copy(alpha = 0.64f), 0.22f to Color.Black.copy(alpha = 0.10f),
         0.43f to Color.Transparent, 0.67f to Color(0xB008101D), 1f to Color(0xFF080E1B))))
 }

@@ -117,6 +117,8 @@ fun GelenEkrani(
     hat: String = "",
     hatKimligi: String = "",
     mesajlaReddet: ((String) -> Unit)? = null,
+    /** Yalnız ekran görüntüsü testleri: genel videonun kapağı yerine bu resimle çizilir. */
+    genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     val renk = Renk.kisi(ad)
     val yogunluk = LocalDensity.current
@@ -160,11 +162,15 @@ fun GelenEkrani(
     val flas = sonsuz?.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "flas")
     // Kişiye özel arama afişi: varsa onun görseli tam ekran gösterilir (rehber fotoğrafı, seçilen resim ya da renk).
     // Slayt: resimler Ayarlar'daki süreyle sırayla değişir. Video: kapak resmi altta, video hazır olunca üstünde oynar.
-    val afis = gelenAfisi(numara)
+    val afis = if (genelOrnek != null) com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, numara = com.erkan.hat.Afisler.GENEL)
+        else gelenAfisi(numara)
+    // Genel video herkes için aynı: arkada oynar, önde kişinin fotoğrafı ve temanın avatar animasyonu durur.
+    // Kişiye özel görselde ise görsel tam ekrandır, isim alta iner.
+    val genelMi = afis?.numara == com.erkan.hat.Afisler.GENEL
     // Genel videoda dosyalar "_genel" adıyla durur; kişinin kendi afişinde kişinin numarasıyla.
     val afisKaynagi = if (afis?.numara == com.erkan.hat.Afisler.GENEL) com.erkan.hat.Afisler.GENEL else numara
     val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, afisKaynagi, afis) {
-        value = afis?.let { com.erkan.hat.Afisler.gorsel(afisKaynagi, it)?.asImageBitmap() }
+        value = genelOrnek ?: afis?.let { com.erkan.hat.Afisler.gorsel(afisKaynagi, it)?.asImageBitmap() }
     }
     val slayt = slaytResimleri(numara, afis)
     val slaytSira = slaytSirasi(slayt.size)
@@ -180,12 +186,15 @@ fun GelenEkrani(
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             foto, Modifier.fillMaxSize())
-        if (video != null) {
-            AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0)
-            AfisKarartmasi(Modifier.fillMaxSize())
-        }
-        // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter).
-        if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
+        if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0)
+        if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true)
+        else if (video != null) AfisKarartmasi(Modifier.fillMaxSize())
+        // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter). Genel videoda
+        // avatar ortada durduğu için temanın kendi çizimi (yörünge, hat çizgisi, ışık) zeminsiz olarak, normal
+        // temadaki yerinde çizilir; halka ve nabız avatarın çevresinde zaten çizilir.
+        if (genelMi && foto != null) GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
+            null, Modifier.fillMaxSize(), yalnizCizim = true)
+        else if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {
             val evre = flas.value
             val parlama = when {
@@ -230,14 +239,16 @@ fun GelenEkrani(
             }
 
         }
+        // Görsel tam ekran mı (kişiye özel görsel ya da tam ekran portre); genel videoda değil, avatar görünür.
+        val tamEkranGorsel = foto != null && !genelMi
         val merkez: @Composable (Modifier) -> Unit = { m ->
             BoxWithConstraints(m.fillMaxWidth().padding(horizontal = 16.dp),
-                contentAlignment = if (foto != null) Alignment.BottomCenter else Alignment.Center) {
+                contentAlignment = if (tamEkranGorsel) Alignment.BottomCenter else Alignment.Center) {
                 val kisa = maxHeight < 238.dp
                 val gorselBoyut = minOf(300.dp, maxWidth, maxHeight * 0.66f)
-                val avatarGoster = foto == null && maxHeight >= 140.dp
+                val avatarGoster = !tamEkranGorsel && maxHeight >= 140.dp
                 val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK || arka == GelenArka.HAT
-                Column(Modifier.padding(bottom = if (foto != null) 24.dp else 8.dp).widthIn(max = 580.dp),
+                Column(Modifier.padding(bottom = if (tamEkranGorsel) 24.dp else 8.dp).widthIn(max = 580.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (avatarGoster) {
                         val avatarBoyut = minOf(if (sadeAvatar) 120.dp else 148.dp, gorselBoyut * 0.60f)
@@ -286,13 +297,13 @@ fun GelenEkrani(
                                 }.shadow(22.dp, CircleShape, ambientColor = renk, spotColor = renk)
                                     .clip(CircleShape).background(Renk.Zemin).padding(5.dp)
                             ) {
-                                if (sadeAvatar) SadeCagriAvatari(ad, numara, renk, avatarBoyut, fotoGoster = arka != GelenArka.FOTO)
+                                if (sadeAvatar) SadeCagriAvatari(ad, numara, renk, avatarBoyut, fotoGoster = genelMi || arka != GelenArka.FOTO)
                                 else Avatar(ad, avatarBoyut, yaziBoyutu = if (kisa) 32.sp else 44.sp,
                                     yaziRengi = Color(0xFF0A1A24), kalinlik = 800, numara = numara)
                             }
                         }
                     }
-                    val baslik = if (kisa) 28.sp else if (foto != null) 42.sp else 36.sp
+                    val baslik = if (kisa) 28.sp else if (tamEkranGorsel) 42.sp else 36.sp
                     Text(ad, style = yazi(baslik, 900, Color.White, (-0.7).sp).copy(lineHeight = baslik * 1.08f),
                         textAlign = TextAlign.Center, maxLines = if (kisa) 1 else 2, overflow = TextOverflow.Ellipsis)
                     Text(listOf(numaraBicimi(numara), stringResource(R.string.mobil), "$kacinciArama.")
