@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Gorunum.saydamSayfa.value = true
         ikondanCevapsizlariAc()
+        // "Bu kaynaktan yüklemeye izin ver" açılıp dönüldüyse bekleyen güncelleme devam eder.
+        Guncelleme.izinDonusu(this)
     }
 
     /**

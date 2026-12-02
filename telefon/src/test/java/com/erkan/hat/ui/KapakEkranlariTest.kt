@@ -54,6 +54,109 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun gelenTemaHalka() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-halka") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HALKA)
+        }
+    }
+
+    @Test fun gelenTemaSade() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-sade") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.SADE)
+        }
+    }
+
+    @Test fun gelenTemaFoto() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-foto") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.FOTO)
+        }
+    }
+
+    @Test fun gelenTemaYorunge() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-yorunge") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE)
+        }
+    }
+
+    @Test fun gelenTemaIsik() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-isik") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.ISIK)
+        }
+    }
+
+    @Test fun gelenTemaHat() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-hat") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HAT)
+        }
+    }
+
+    /** Genel videonun kapağı yerine: mor-mavi ışıklı örnek resim (video testte oynamaz). */
+    private fun genelOrnek(): androidx.compose.ui.graphics.ImageBitmap {
+        val b = android.graphics.Bitmap.createBitmap(270, 585, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFF12163A.toInt())
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.RadialGradient(70f, 150f, 220f, 0xFF7AA8FF.toInt(), 0x007AA8FF, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 270f, 585f, p)
+        p.shader = android.graphics.RadialGradient(200f, 400f, 260f, 0xFFA073E0.toInt(), 0x00A073E0, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 270f, 585f, p)
+        return b.asImageBitmap()
+    }
+
+    @Test fun gelenGenelHalka() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-halka") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HALKA, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenGenelSade() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-sade") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.SADE, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenGenelFoto() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-foto") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.FOTO, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenGenelYorunge() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-yorunge") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenGenelIsik() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-isik") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.ISIK, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenGenelHat() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-genel-hat") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HAT, genelOrnek = ornek)
+        }
+    }
+
     @Test fun gorusme() {
         gorunumuHazirla()
         kural.cek("$on-gorusme") {

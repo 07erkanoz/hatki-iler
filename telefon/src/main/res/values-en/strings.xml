@@ -571,4 +571,5 @@
     <string name="guncelleme_hata_yer">Not enough storage</string>
     <string name="guncelleme_hata_uyumsuz">Not compatible with this phone</string>
     <string name="guncelleme_hata_engel">Installation blocked</string>
+    <string name="guncelleme_izin_aciklama">To let Hat install the update, turn on \"Allow from this source\" on the page that opened, then come back. The update continues by itself.</string>
 </resources>

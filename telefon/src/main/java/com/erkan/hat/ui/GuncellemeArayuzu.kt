@@ -144,6 +144,9 @@ fun GuncellemeSayfasi() {
                     }
                 }
             }
+            val izinGerekli by Guncelleme.izinGerekli.collectAsState()
+            if (izinGerekli && durum is Guncelleme.Durum.Var) Text(stringResource(R.string.guncelleme_izin_aciklama),
+                style = yazi(13.sp, 600, Renk.Sari).copy(lineHeight = 19.sp), modifier = Modifier.padding(top = 14.dp))
             when (durum) {
                 is Guncelleme.Durum.Indiriliyor -> {
                     val oran = (durum as Guncelleme.Durum.Indiriliyor).oran
