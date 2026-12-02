@@ -31,6 +31,20 @@ class HatServisi : InCallService() {
     private var acilanGelenKimlik: String? = null
     private var yuzerCagri: YuzerCagri? = null
     private var yuzerBasarisizKimlik: String? = null
+    private var acilisDenetimi: Runnable? = null
+
+    /** Kilit açılınca: kilitliyken başlayan çalan arama için karar yeniden verilir (yüzer kart gelebilsin). */
+    private val kilitAlici = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            val calan = Telefon.arama.value.takeIf { it.hal == AramaHali.CALIYOR } ?: return
+            val karar = Telefon.gelenKarari?.takeIf { it.first == calan.kimlik } ?: return
+            if (karar.second != GelenYolu.SISTEM_TAM_EKRAN && karar.second != GelenYolu.SISTEM_BILDIRIMI) return
+            if (Telefon.ekranGorunur.value) return
+            HataKaydi.olay("kilit açıldı, gelen arama kararı yenileniyor")
+            Telefon.gelenKarari = null
+            bildir()
+        }
+    }
 
     private val geri = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -54,9 +68,16 @@ class HatServisi : InCallService() {
             bildir()
         }
         Telefon.servisBasladi(this)
+        runCatching {
+            val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(kilitAlici, f, RECEIVER_NOT_EXPORTED)
+            else registerReceiver(kilitAlici, f)
+        }
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(kilitAlici) }
+        acilisDenetimi?.let { ana.removeCallbacks(it) }
         bildirimKapsami.cancel()
         yuzerCagri?.kapat()
         yuzerCagri = null
@@ -247,21 +268,48 @@ class HatServisi : InCallService() {
 
     /** Gelen aramanın gösterim yolunu belirler ve gerekiyorsa ekranı açar (karar mantığı GelenGosterim.kt'de). */
     private fun gelenKarariVer(kimlik: String) {
-        val etkilesimli = getSystemService(PowerManager::class.java).isInteractive &&
-            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val ortam = GelenOrtami(
-            etkilesimli = etkilesimli,
-            tamEkranTercihi = com.erkan.hat.ui.Gorunum.tamEkran,
-            ustteIzni = android.provider.Settings.canDrawOverlays(this),
-            tamEkranBildirimIzni = Build.VERSION.SDK_INT < 34 ||
-                getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
-        )
+        val ortam = gelenOrtami()
         var yol = gelenYolu(ortam)
         if (yol == GelenYolu.YUZER_KART && kimlik == yuzerBasarisizKimlik) yol = ekranAcilamadiysa(ortam.copy(ustteIzni = false))
         if (yol == GelenYolu.EKRANI_AC && !ac(kimlik)) yol = ekranAcilamadiysa(ortam)
         acilanGelenKimlik = kimlik.takeIf { yol == GelenYolu.EKRANI_AC }
         Telefon.gelenKarari = kimlik to yol
         HataKaydi.olay("gelen arama: yol=$yol $ortam")
+        if (yol == GelenYolu.EKRANI_AC) acilisiDenetle(kimlik)
+    }
+
+    private fun gelenOrtami() = GelenOrtami(
+        etkilesimli = getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+        tamEkranTercihi = com.erkan.hat.ui.Gorunum.tamEkran,
+        ustteIzni = android.provider.Settings.canDrawOverlays(this),
+        tamEkranBildirimIzni = Build.VERSION.SDK_INT < 34 ||
+            getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+    )
+
+    /**
+     * Android (özellikle Samsung) arka plandan ekran açmayı hata vermeden engelleyebiliyor: startActivity başarılı
+     * döner ama ekran gelmez. Kısa süre sonra ekran gerçekten görünmüyorsa ve hâlâ çalıyorsa ikinci yola geçilir
+     * (yüzer kart ya da sesli bildirim). Ekran açıldıysa hiçbir şey yapılmaz; iki pencere çıkmaz.
+     */
+    private fun acilisiDenetle(kimlik: String) {
+        acilisDenetimi?.let { ana.removeCallbacks(it) }
+        val denetim = Runnable {
+            acilisDenetimi = null
+            if (Telefon.ekranGorunur.value) return@Runnable
+            if (Telefon.gelenKarari != (kimlik to GelenYolu.EKRANI_AC)) return@Runnable
+            val calan = Telefon.arama.value
+            if (calan.hal != AramaHali.CALIYOR || calan.kimlik != kimlik) return@Runnable
+            val yeni = ekranAcilamadiysa(gelenOrtami())
+            HataKaydi.olay("gelen ekranı açılmadı (Android engelledi), yeni yol=$yeni")
+            acilanGelenKimlik = null
+            Telefon.gelenKarari = kimlik to yeni
+            // Bildirim yeniden, sesli kanala geçebilecek biçimde gönderilir.
+            bildirilenCalanKimlik = null
+            bildir()
+        }
+        acilisDenetimi = denetim
+        ana.postDelayed(denetim, ACILIS_BEKLEME_MS)
     }
 
     internal fun yuzerCagriGuncelle() {
@@ -273,3 +321,6 @@ class HatServisi : InCallService() {
     private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean =
         runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)) }.isSuccess
 }
+
+/** Ekran açma isteğinden sonra ekranın görünmesi için beklenen süre. */
+private const val ACILIS_BEKLEME_MS = 1500L
