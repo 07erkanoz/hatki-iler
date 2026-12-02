@@ -28,3 +28,15 @@ Aktif uygulama `telefon/` dizinindeki `:telefon` modülüdür (`com.erkan.hat.te
 | `ANDROID_KEY_PASSWORD` | Anahtar parolası |
 
 Mevcut kurulumlara güncelleme göndermek için aynı imzalama anahtarını kullan. Keystore ve parolaları özel bir yedekte sakla. GitHub Actions, `release` derlemesini `main` dalında imzalayıp APK imzasını doğrular. Yerelde `./gradlew :telefon:assembleRelease` imzasız APK üretir.
+
+## Hakkında
+
+Hat, **Erkan Öz** tarafından **LifeOS** ailesinin bir parçası olarak geliştirilir. Uygulama **ücretsizdir** ve reklam içermez.
+
+## Haklar
+
+© 2026 Erkan Öz · LifeOS. **Tüm hakları saklıdır.**
+
+Kaynak kodu yalnızca incelenmek için açıktır. Yazılı izin olmadan kodun tamamı ya da bir kısmı kopyalanamaz, değiştirilemez, başka bir uygulamada kullanılamaz, dağıtılamaz ya da satılamaz. Ayrıntılar [LICENSE](LICENSE) dosyasındadır.
+
+*Hat is free to use. © 2026 Erkan Öz · LifeOS. All rights reserved.*

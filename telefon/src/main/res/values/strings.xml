@@ -542,4 +542,13 @@
     <string name="sure_4">4 sn</string>
     <string name="sure_6">6 sn</string>
     <string name="sure_8">8 sn</string>
+    <string name="hakkinda">Hakkında</string>
+    <string name="hakkinda_ozet">Erkan Öz · LifeOS</string>
+    <string name="hakkinda_ucretsiz">Ücretsiz · Reklamsız</string>
+    <string name="hakkinda_gelistiren">Geliştiren</string>
+    <string name="hakkinda_parcasi">Bir parçası olduğu</string>
+    <string name="hakkinda_kaynak">Kaynak kodu</string>
+    <string name="hakkinda_denetle">Güncellemeleri denetle</string>
+    <string name="hakkinda_haklar">Hat ücretsiz kullanılabilir. Kaynak kodu görülebilir; izin alınmadan kopyalanamaz, değiştirilip dağıtılamaz ya da satılamaz.</string>
+    <string name="hakkinda_telif">© %1$s Erkan Öz · LifeOS. Tüm hakları saklıdır.</string>
 </resources>
