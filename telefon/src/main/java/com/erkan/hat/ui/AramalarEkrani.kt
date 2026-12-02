@@ -257,6 +257,8 @@ fun AramalarEkrani(
     val gorunur by remember(gosterilen, simFiltre) { androidx.compose.runtime.derivedStateOf {
         gosterilen.filter { !KayitSilme.gizliMi(it) && (simFiltre == null || it.hat == simFiltre) }
     } }
+    // Geri aranan ya da sonra konuşulan cevapsızlar kırmızı kalmaz (bütün geçmişe bakılır, günler arası da).
+    val temaslar = remember(gecmis) { com.erkan.hat.sonTemaslar(gecmis) }
     val gruplar = remember(gorunur, sadeceCevapsiz) {
         gorunur.asSequence().filter { !sadeceCevapsiz || it.tur == KayitTuru.CEVAPSIZ }
             .groupBy { gun(it.zaman) }.mapValues { (_, kayitlar) ->
@@ -370,7 +372,7 @@ fun AramalarEkrani(
                     if (sira > 0) Box(Modifier.padding(start = 16.dp + gorunum.avatarBoyutu + 14.dp).fillMaxWidth().height(1.dp)
                         .background(Renk.Cizgi3))
                     var menu by remember { mutableStateOf(false) }
-                    AramaSatiri(k, uyeler, gorunum, (250 + 50 * sira).coerceAtMost(900),
+                    AramaSatiri(k, uyeler, temaslar, gorunum, (250 + 50 * sira).coerceAtMost(900),
                         secili = seciliNumara != null && k.numara.isNotBlank() && com.erkan.hat.ayniNumara(k.numara, seciliNumara),
                         uzunBas = { menu = true }) { kisiAc(k.numara) }
                     SatirMenusu(menu, { menu = false }, k.numara.takeIf { it.isNotBlank() }, uyeler.size,
@@ -403,12 +405,12 @@ private fun Segment(ad: String, secili: Boolean, seciliZemin: Color, seciliYazi:
 
 @Composable
 private fun AramaSatiri(
-    k: Kayit, uyeler: List<Kayit>, gorunum: ListeGorunumu, gecikme: Int, secili: Boolean = false,
+    k: Kayit, uyeler: List<Kayit>, temaslar: Map<String, Long>, gorunum: ListeGorunumu, gecikme: Int, secili: Boolean = false,
     uzunBas: () -> Unit, tikla: () -> Unit,
 ) {
     val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
-    val cevapsizVar = uyeler.any { it.tur == KayitTuru.CEVAPSIZ }
+    val cevapsizVar = uyeler.any { com.erkan.hat.donulmemisCevapsiz(it, temaslar) }
     val tekTur = uyeler.all { it.tur == k.tur }
     val toplamSure = uyeler.sumOf { it.sure }
     // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
