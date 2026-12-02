@@ -298,31 +298,18 @@ internal fun GorusmeEkrani(
             }
         }
 
+        // İki arama varken: konuşulan ve bekleyen birlikte, altlarında Değiştir / Birleştir. Konferansta kişiler listesi.
         val digerAramaKarti: @Composable () -> Unit = {
-            if (ek.diger != null) {
-                val digerAd = com.erkan.hat.Telefon.kisiAdi(ek.diger) ?: numaraBicimi(ek.diger)
-                Row(
-                    Modifier.padding(bottom = 8.dp, start = 20.dp, end = 20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(Renk.Yuzey2).border(1.dp, Renk.Cizgi, RoundedCornerShape(18.dp))
-                        .then(if (degistir != null) Modifier.basinca(0.97f, degistir, stringResource(R.string.degistir)) else Modifier)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Ikon(Simge.BEKLET, Renk.Sari, 18.dp, kalinlik = 2.6f)
-                    Column(Modifier.weight(1f)) {
-                        Text(digerAd, style = yazi(15.sp, 600), maxLines = 1)
-                        Text(stringResource(R.string.beklemede), style = yazi(12.sp, 500, Renk.Soluk))
-                    }
-                    if (degistir != null) Text(stringResource(R.string.degistir), style = yazi(13.sp, 700, Renk.Nane))
-                    if (digerKapat != null) {
-                        Box(Modifier.size(32.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
-                            .basinca(0.92f, digerKapat, stringResource(R.string.kapat)),
-                            contentAlignment = Alignment.Center) {
-                            Ikon(Simge.KAPAT, Renk.Kirmizi, 15.dp, kalinlik = 2.4f)
-                        }
-                    }
-                }
-            }
+            if (ek.diger != null) IkiAramaBolumu(
+                ad = ad, numara = numara, gecen = gecen, beklemede = beklemede, ek = ek,
+                bitir = bitir, digerKapat = digerKapat, degistir = degistir,
+                birlestir = birlestir?.takeIf { ek.birlesebilir && baglandi },
+                modifier = Modifier.padding(bottom = 10.dp, start = if (ciftBolme) 0.dp else 14.dp, end = if (ciftBolme) 0.dp else 14.dp),
+            )
+            else if (konferans && ek.katilimcilar.isNotEmpty()) KonferansBolumu(
+                ek.katilimcilar, ayir = { id -> konferansAyir?.invoke(id) }, kapat = { id -> konferansKapat?.invoke(id) },
+                modifier = Modifier.padding(bottom = 10.dp, start = if (ciftBolme) 0.dp else 14.dp, end = if (ciftBolme) 0.dp else 14.dp),
+            )
         }
 
         val kontrolVeBitir: @Composable () -> Unit = {
@@ -342,9 +329,7 @@ internal fun GorusmeEkrani(
                         kalinlik = 3.2f, tikla = tusGonder?.let { { tuslar = !tuslar; if (tuslar) notAcik = false } }, modifier = Modifier.weight(1f))
                     Kontrol(Simge.BEKLET, stringResource(if (beklemede) R.string.devam else R.string.beklet), beklemede, sekil,
                         tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, modifier = Modifier.weight(1f))
-                    if (birlestir != null && ek.birlesebilir) Kontrol(Simge.BIRLESTIR, stringResource(R.string.birlestir), false, sekil,
-                        tikla = birlestir.takeIf { baglandi }, modifier = Modifier.weight(1f))
-                    else Kontrol(Simge.ARTI, stringResource(R.string.ekle_kisa), false, sekil,
+                    Kontrol(Simge.ARTI, stringResource(R.string.ekle_kisa), false, sekil,
                         tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, modifier = Modifier.weight(1f))
                     Kontrol(Simge.KALEM, stringResource(R.string.not_kisa), notAcik, sekil,
                         tikla = numara.takeIf { it.isNotBlank() }?.let { { notAcik = !notAcik; if (notAcik) tuslar = false } },
@@ -519,9 +504,7 @@ internal fun GorusmeEkrani(
                             Kontrol(Simge.BEKLET, stringResource(if (beklemede) R.string.devam else R.string.beklet), beklemede, sekil,
                                 tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, boyut = buyuk,
                                 modifier = Modifier.weight(1f).yuksel(340, 22.dp))
-                            if (birlestir != null && ek.birlesebilir) Kontrol(Simge.BIRLESTIR, stringResource(R.string.birlestir), false, sekil,
-                                tikla = birlestir.takeIf { baglandi }, boyut = buyuk, modifier = Modifier.weight(1f).yuksel(380, 22.dp))
-                            else Kontrol(Simge.ARTI, stringResource(R.string.arama_ekle), false, sekil,
+                            Kontrol(Simge.ARTI, stringResource(R.string.arama_ekle), false, sekil,
                                 tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, boyut = buyuk,
                                 modifier = Modifier.weight(1f).yuksel(380, 22.dp))
                             Kontrol(Simge.KISI, stringResource(R.string.gorusme_kisi), false, sekil,
@@ -968,6 +951,99 @@ private fun GorusmeNotu(numara: String, kapat: () -> Unit, modifier: Modifier) {
                             kapat()
                         }
                     }).padding(horizontal = 18.dp, vertical = 10.dp))
+        }
+    }
+}
+
+/** Süre metni: [baglanma] zamanından bu yana, saniyede bir güncellenir. */
+@Composable
+private fun gecenSure(baglanma: Long): Long {
+    var gecen by remember(baglanma) { mutableLongStateOf(0L) }
+    LaunchedEffect(baglanma) {
+        if (baglanma <= 0) return@LaunchedEffect
+        while (true) { gecen = ((System.currentTimeMillis() - baglanma) / 1000).coerceAtLeast(0); delay(1000) }
+    }
+    return gecen
+}
+
+/** İki arama: konuşulan (yeşil) ve bekleyen (sarı) satır; bekleyene dokununca ona geçilir. */
+@Composable
+private fun IkiAramaBolumu(
+    ad: String, numara: String, gecen: Long, beklemede: Boolean, ek: com.erkan.hat.Ek,
+    bitir: () -> Unit, digerKapat: (() -> Unit)?, degistir: (() -> Unit)?, birlestir: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val diger = ek.diger ?: return
+    val digerAd = com.erkan.hat.Telefon.kisiAdi(diger) ?: numaraBicimi(diger).ifBlank { stringResource(R.string.bilinmeyen) }
+    val digerGecen = gecenSure(ek.digerBaglanma)
+    val sekil = RoundedCornerShape(22.dp)
+    Column(modifier.fillMaxWidth().clip(sekil).background(Renk.Yuzey2).border(1.dp, Renk.Cizgi, sekil)) {
+        AramaSatiri(ad, numara, if (beklemede) stringResource(R.string.beklemede) + " · " + sure(gecen)
+            else stringResource(R.string.konusuluyor) + " · " + sure(gecen), !beklemede, bitir,
+            tikla = if (beklemede) degistir else null)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
+        AramaSatiri(digerAd, diger, (if (ek.digerBeklemede) stringResource(R.string.beklemede) else stringResource(R.string.konusuluyor)) +
+            (if (ek.digerBaglanma > 0) " · " + sure(digerGecen) else ""), !ek.digerBeklemede, digerKapat,
+            tikla = if (ek.digerBeklemede) degistir else null)
+        if (degistir != null || birlestir != null) Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (degistir != null) BolumDugmesi(Simge.DEGISTIR, stringResource(R.string.degistir), Renk.Nane, degistir, Modifier.weight(1f))
+            if (birlestir != null) BolumDugmesi(Simge.BIRLESTIR, stringResource(R.string.birlestir), Renk.Mavi, birlestir, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun AramaSatiri(ad: String, numara: String, durum: String, konusulan: Boolean, kapat: (() -> Unit)?, tikla: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().then(if (konusulan) Modifier.background(Renk.Nane.copy(alpha = 0.07f)) else Modifier)
+            .then(if (tikla != null) Modifier.basinca(0.98f, tikla, stringResource(R.string.degistir)) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Avatar(ad, 38.dp, numara = numara, modifier = Modifier.graphicsLayer { alpha = if (konusulan) 1f else 0.75f })
+        Column(Modifier.weight(1f)) {
+            Text(ad, style = yazi(15.sp, if (konusulan) 800 else 650, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(durum, style = yazi(12.sp, 700, if (konusulan) Renk.Nane else Renk.Sari).copy(fontFeatureSettings = "tnum"), maxLines = 1)
+        }
+        if (kapat != null) Box(Modifier.size(34.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
+            .basinca(0.92f, kapat, stringResource(R.string.kapat)), contentAlignment = Alignment.Center) {
+            Ikon(Simge.TELEFON, Renk.Kirmizi, 16.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
+        }
+    }
+}
+
+@Composable
+private fun BolumDugmesi(simge: String, metin: String, renk: Color, tikla: () -> Unit, modifier: Modifier) {
+    Row(modifier.height(46.dp).clip(RoundedCornerShape(16.dp)).background(Renk.Kart).basinca(0.96f, tikla, metin),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
+        Ikon(simge, renk, 18.dp, kalinlik = 2.4f)
+        Text(metin, style = yazi(13.5.sp, 800, Renk.Metin), maxLines = 1)
+    }
+}
+
+/** Konferans: kişiler ekranda listelenir; Ayır o kişiyle ayrı konuşur, kırmızı yalnız onu çıkarır. */
+@Composable
+private fun KonferansBolumu(katilimcilar: List<KonferansKatilimcisi>, ayir: (String) -> Unit, kapat: (String) -> Unit,
+    modifier: Modifier = Modifier) {
+    val sekil = RoundedCornerShape(22.dp)
+    Column(modifier.fillMaxWidth().heightIn(max = 240.dp).clip(sekil).background(Renk.Yuzey2).border(1.dp, Renk.Cizgi, sekil)
+        .verticalScroll(rememberScrollState())) {
+        katilimcilar.forEachIndexed { i, k ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
+            val kad = com.erkan.hat.Telefon.kisiAdi(k.numara) ?: numaraBicimi(k.numara).ifBlank { stringResource(R.string.bilinmeyen) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Avatar(kad, 34.dp, numara = k.numara)
+                Text(kad, style = yazi(14.5.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (k.ayrilabilir) Text(stringResource(R.string.konferanstan_ayir), style = yazi(12.sp, 800, Renk.Nane),
+                    modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(Renk.Kart)
+                        .basinca(0.95f, { ayir(k.kimlik) }).padding(horizontal = 11.dp, vertical = 6.dp))
+                Box(Modifier.size(30.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
+                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.kapat)), contentAlignment = Alignment.Center) {
+                    Ikon(Simge.TELEFON, Renk.Kirmizi, 14.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
+                }
+            }
         }
     }
 }
