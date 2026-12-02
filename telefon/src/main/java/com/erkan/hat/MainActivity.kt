@@ -121,6 +121,23 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Gorunum.saydamSayfa.value = true
+        ikondanCevapsizlariAc()
+    }
+
+    /**
+     * Uygulama ikonundan (rozetli) ya da son uygulamalardan açıldı ve görülmemiş cevapsız bildirimi duruyorsa
+     * Aramalar > Cevapsız açılır. Bildirim temizlendiği için yalnız bir kez olur.
+     */
+    private fun ikondanCevapsizlariAc() {
+        val eylem = intent?.action
+        if (eylem != null && eylem != Intent.ACTION_MAIN) return
+        val bekliyor = runCatching {
+            getSystemService(android.app.NotificationManager::class.java).activeNotifications
+                .any { it.id == Bildirim.NO_CEVAPSIZ }
+        }.getOrDefault(false)
+        if (!bekliyor) return
+        CevapsizBildirim.hepsiniTemizle(applicationContext)
+        acilacakAramalar.value = true
     }
 
     override fun onPause() {
@@ -146,6 +163,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         isle(intent)
     }
 
