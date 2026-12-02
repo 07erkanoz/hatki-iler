@@ -12,6 +12,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
 import android.content.ClipData
@@ -455,7 +459,7 @@ private fun AfisBolumu(ad: String, numara: String) {
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) kapsam.launch {
             if (com.erkan.hat.Afisler.videoKaydet(numara, uri))
-                yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, afis?.palet ?: 0, afis?.tema))
+                yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, afis?.palet ?: 0, afis?.tema, videoAdi = dosyaAdi(ctx, uri)))
             else Toast.makeText(ctx, R.string.afis_video_hata, Toast.LENGTH_LONG).show()
         }
     }
@@ -475,6 +479,13 @@ private fun AfisBolumu(ad: String, numara: String) {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { verildi -> if (verildi) rehbereYaz() }
 
     var acik by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val videoBilgisi by produceState<com.erkan.hat.VideoBilgisi?>(null, numara, afis?.tur, surum) {
+        value = if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO) com.erkan.hat.Afisler.videoBilgisi(numara) else null
+    }
+    val videoSecAc = {
+        videoSec.launch(androidx.activity.result.PickVisualMediaRequest(
+            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+    }
     val temaAdi = afis?.tema?.let { stringResource(it.ad) }
     val turAdi = when (afis?.tur) {
         null -> stringResource(R.string.varsayilan)
@@ -513,7 +524,10 @@ private fun AfisBolumu(ad: String, numara: String) {
             Text(stringResource(R.string.afis_aciklama, ad.substringBefore(' ')), style = yazi(13.sp, 500, Renk.Soluk),
                 modifier = Modifier.padding(top = 2.dp))
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                AfisOnizleme(ad, numara, onizleme, Modifier.size(104.dp, 188.dp), kucuk = false)
+                val videoMu = afis?.tur == com.erkan.hat.AfisTuru.VIDEO
+                AfisOnizleme(ad, numara, onizleme, if (videoMu) Modifier.size(112.dp, 202.dp) else Modifier.size(104.dp, 188.dp),
+                    kucuk = false, video = if (videoMu) com.erkan.hat.Afisler.videoDosyasi(numara).takeIf { it.exists() } else null,
+                    baslangicMs = afis?.baslangicMs ?: 0)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.afis_arka_plan), style = yazi(12.sp, 600, Renk.Soluk))
                     val tur = afis?.tur
@@ -531,8 +545,7 @@ private fun AfisBolumu(ad: String, numara: String) {
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
                         add(Triple(stringResource(R.string.afis_video), tur == com.erkan.hat.AfisTuru.VIDEO) {
-                            videoSec.launch(androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            if (tur != com.erkan.hat.AfisTuru.VIDEO) videoSecAc()
                         })
                         add(Triple(stringResource(R.string.afis_renk), tur == com.erkan.hat.AfisTuru.RENK) {
                             yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, afis?.palet ?: 0, afis?.tema))
@@ -547,8 +560,7 @@ private fun AfisBolumu(ad: String, numara: String) {
                             yaz(if (kalan == 0) null else afis.copy(adet = kalan))
                         }
                     })
-                    if (tur == com.erkan.hat.AfisTuru.VIDEO) Text(stringResource(R.string.afis_video_ipucu),
-                        style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 16.sp))
+                    if (tur == com.erkan.hat.AfisTuru.VIDEO) VideoKarti(afis.videoAdi, videoBilgisi, videoSecAc)
                     val rehberde = com.erkan.hat.Telefon.kisiBul(numara) != null
                     if (rehberde && tur in setOf(com.erkan.hat.AfisTuru.RESIM, com.erkan.hat.AfisTuru.SLAYT, com.erkan.hat.AfisTuru.VIDEO))
                         Text(stringResource(R.string.afis_rehber_yap), style = yazi(12.5.sp, 750, Renk.Nane),
@@ -569,6 +581,8 @@ private fun AfisBolumu(ad: String, numara: String) {
                     }
                 }
             }
+            val sure = videoBilgisi?.sureMs ?: 0
+            if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO && sure > 0) VideoSecimleri(numara, afis, videoBilgisi!!) { yaz(it) }
             if (afis != null) {
                 Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk),
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
@@ -595,13 +609,34 @@ private fun AfisBolumu(ad: String, numara: String) {
 
 /** Gelen arama ekranının oranında afiş önizlemesi; [kucuk] satır içi minik hali (yazısız). */
 @Composable
-private fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier, kucuk: Boolean) {
+private fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier, kucuk: Boolean,
+                         video: java.io.File? = null, baslangicMs: Long = 0) {
     val sekil = RoundedCornerShape(if (kucuk) 9.dp else 20.dp)
+    val ilerleme = remember(video) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Box(modifier.clip(sekil).background(Renk.Yuzey2).border(1.dp, Renk.Cizgi, sekil)) {
         if (onizleme != null) androidx.compose.foundation.Image(onizleme, null, Modifier.matchParentSize(),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else Box(Modifier.align(Alignment.Center)) { Avatar(ad, if (kucuk) 22.dp else 48.dp, numara = numara) }
-        if (!kucuk) {
+        // Video seçiliyse önizleme sessizce oynar: seçili 15 sn, altta ilerleme çizgisi.
+        if (!kucuk && video != null) {
+            AfisVideosu(video, Modifier.matchParentSize(), baslangicMs, ilerleme)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.3f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+            Row(Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.55f))
+                .padding(start = 6.dp, end = 7.dp, top = 3.dp, bottom = 3.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Renk.Kirmizi))
+                Text(stringResource(R.string.afis_video).uppercase(java.util.Locale.getDefault()), style = yazi(10.sp, 800, Color.White))
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center) { Ikon(Simge.SESSIZ, Color.White, 12.dp, kalinlik = 2.2f) }
+            Text(ad, style = yazi(15.sp, 800, Color.White, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 6.dp, bottom = 20.dp))
+            Box(Modifier.align(Alignment.BottomCenter).padding(start = 10.dp, end = 10.dp, bottom = 9.dp).fillMaxWidth().height(3.dp)
+                .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(ilerleme.floatValue).background(Renk.Nane))
+            }
+        } else if (!kucuk) {
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = 0.3f), 0.35f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
             Text(ad, style = yazi(15.sp, 800, Color.White, (-0.4).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -640,4 +675,126 @@ private fun SlaytDuzenleyici(numara: String, afis: com.erkan.hat.Afis, ekle: () 
             contentAlignment = Alignment.Center) { Ikon(Simge.ARTI, Renk.Soluk, 18.dp) }
     }
     Text(stringResource(R.string.afis_slayt_ipucu), style = yazi(11.5.sp, 500, Renk.Soluk).copy(lineHeight = 15.sp))
+}
+
+/** Seçilen videonun dosya adı (bilinmiyorsa boş). */
+private fun dosyaAdi(c: android.content.Context, uri: android.net.Uri): String = runCatching {
+    c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }
+}.getOrNull().orEmpty()
+
+private fun sureYazisi(ms: Long): String { val sn = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(sn / 60, sn % 60) }
+
+/** Video afişinin bilgi satırı: dosya adı, süre ve boyut; yanında başka video seçmek için "Değiştir". */
+@Composable
+internal fun VideoKarti(videoAdi: String, bilgi: com.erkan.hat.VideoBilgisi?, degistir: () -> Unit) {
+    val ctx = LocalContext.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(videoAdi.ifBlank { stringResource(R.string.afis_video) }, style = yazi(13.sp, 650, Renk.Metin), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            if (bilgi != null) Text(sureYazisi(bilgi.sureMs) + " · " + android.text.format.Formatter.formatShortFileSize(ctx, bilgi.boyut),
+                style = yazi(11.5.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+        }
+        Text(stringResource(R.string.degistir), style = yazi(12.5.sp, 750, Renk.Nane),
+            modifier = Modifier.clip(RoundedCornerShape(14.dp)).basinca(0.95f, degistir, stringResource(R.string.degistir))
+                .padding(horizontal = 8.dp, vertical = 8.dp))
+    }
+}
+
+/**
+ * Video afişinin altı: hangi 15 saniyenin oynayacağı (film şeridinde sürüklenen pencere) ve kapak karesi
+ * (kilit ekranında, pil tasarrufunda ve rehber fotoğrafında kullanılır).
+ */
+@Composable
+private fun VideoSecimleri(numara: String, afis: com.erkan.hat.Afis, bilgi: com.erkan.hat.VideoBilgisi, yaz: (com.erkan.hat.Afis) -> Unit) {
+    val kapsam = rememberCoroutineScope()
+    val sure = bilgi.sureMs
+    val serit = remember(sure) { (0 until 10).map { sure * (2 * it + 1) / 20 } }
+    val kapaklar = remember(sure) { (0..4).map { (sure * it / 4).coerceAtMost((sure - 200).coerceAtLeast(0)) } }
+    val kareler by produceState<List<androidx.compose.ui.graphics.ImageBitmap?>>(emptyList(), numara, bilgi) {
+        value = com.erkan.hat.Afisler.videoKareleri(numara, serit + kapaklar, 200).map { it?.asImageBitmap() }
+    }
+    val guncelAfis by androidx.compose.runtime.rememberUpdatedState(afis)
+    VideoSecimGorunumu(sure, kareler, afis.baslangicMs, afis.kapakMs, bolumSec = { yaz(guncelAfis.copy(baslangicMs = it)) }) { ms ->
+        kapsam.launch { if (com.erkan.hat.Afisler.kapakYap(numara, ms)) yaz(guncelAfis.copy(kapakMs = ms)) }
+    }
+}
+
+/** Film şeridi ve kapak kareleri; [kareler] önce 10 şerit, sonra 5 kapak karesi. */
+@Composable
+internal fun VideoSecimGorunumu(sure: Long, kareler: List<androidx.compose.ui.graphics.ImageBitmap?>, baslangicMs: Long, kapakMs: Long,
+                                bolumSec: (Long) -> Unit, kapakSec: (Long) -> Unit) {
+    val pencere = com.erkan.hat.Afisler.VIDEO_SURE_MS
+    val enCok = (sure - pencere).coerceAtLeast(0)
+    val serit = remember(sure) { (0 until 10).map { sure * (2 * it + 1) / 20 } }
+    val kapaklar = remember(sure) { (0..4).map { (sure * it / 4).coerceAtMost((sure - 200).coerceAtLeast(0)) } }
+    val guncelSec by androidx.compose.runtime.rememberUpdatedState(bolumSec)
+    var bas by remember(baslangicMs, sure) { androidx.compose.runtime.mutableFloatStateOf(baslangicMs.coerceIn(0, enCok).toFloat()) }
+    val sekil = RoundedCornerShape(12.dp)
+
+    Text(stringResource(R.string.afis_video_bolum), style = yazi(12.sp, 600, Renk.Soluk), modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(sekil).background(Renk.Yuzey2)
+        .then(if (enCok > 0) Modifier.pointerInput(sure) {
+            detectHorizontalDragGestures(
+                onDragEnd = { guncelSec(bas.toLong()) }) { _, dx ->
+                bas = (bas + dx / size.width * sure).coerceIn(0f, enCok.toFloat())
+            }
+        } else Modifier)) {
+        Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            serit.indices.forEach { i ->
+                Box(Modifier.weight(1f).fillMaxHeight().background(Renk.Kart)) {
+                    kareler.getOrNull(i)?.let { androidx.compose.foundation.Image(it, null, Modifier.matchParentSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                }
+            }
+        }
+        val oran = (pencere.toFloat() / sure).coerceAtMost(1f)
+        val pencereEn = maxWidth * oran
+        val sol = (maxWidth - pencereEn) * (if (enCok > 0) bas / enCok else 0f)
+        // Pencerenin dışı kararır: tam dikdörtgenden yuvarlak pencere çıkarılır, köşelerde açık kalan yer olmaz.
+        Box(Modifier.matchParentSize().drawBehind {
+            val yaricap = 12.dp.toPx()
+            val disi = androidx.compose.ui.graphics.Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)) }
+            val ici = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(sol.toPx(), 0f, (sol + pencereEn).toPx(), size.height,
+                    androidx.compose.ui.geometry.CornerRadius(yaricap)))
+            }
+            drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, disi, ici),
+                Color.Black.copy(alpha = 0.55f))
+        })
+        Box(Modifier.offset(x = sol).fillMaxHeight().width(pencereEn).border(3.dp, Renk.Nane, sekil)) {
+            if (enCok > 0) listOf(Alignment.CenterStart, Alignment.CenterEnd).forEach { y ->
+                Box(Modifier.align(y).padding(horizontal = 4.dp).size(4.dp, 20.dp).clip(RoundedCornerShape(2.dp)).background(Renk.Sayfa))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text("0:00", style = yazi(11.5.sp, 550, Renk.Soluk))
+        Text(if (enCok > 0) stringResource(R.string.afis_video_aralik, sureYazisi(bas.toLong()), sureYazisi(bas.toLong() + pencere), pencere / 1000)
+            else stringResource(R.string.afis_video_tamami),
+            style = yazi(11.5.sp, 750, Renk.Nane), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+        Text(sureYazisi(sure), style = yazi(11.5.sp, 550, Renk.Soluk))
+    }
+
+    Row(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        Text(stringResource(R.string.afis_video_kapak), style = yazi(12.sp, 600, Renk.Soluk))
+        Text(" (" + stringResource(R.string.afis_video_kapak_neden) + ")", style = yazi(12.sp, 500, Renk.Soluk2),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    val secili = kapaklar.indices.minByOrNull { kotlin.math.abs(kapaklar[it] - kapakMs) } ?: 0
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        kapaklar.forEachIndexed { i, ms ->
+            val ks = RoundedCornerShape(10.dp)
+            Box(Modifier.size(46.dp, 70.dp).then(if (i == secili) Modifier.border(2.5.dp, Renk.Nane, RoundedCornerShape(13.dp)).padding(4.dp) else Modifier)
+                .clip(ks).background(Renk.Kart).basinca(0.94f, {
+                    if (i != secili) kapakSec(ms)
+                }, sureYazisi(ms))) {
+                kareler.getOrNull(serit.size + i)?.let { androidx.compose.foundation.Image(it, null, Modifier.matchParentSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            }
+        }
+    }
 }

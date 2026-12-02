@@ -179,7 +179,7 @@ fun GelenEkrani(
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             foto, Modifier.fillMaxSize())
         if (video != null) {
-            AfisVideosu(video, Modifier.fillMaxSize())
+            AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0)
             AfisKarartmasi(Modifier.fillMaxSize())
         }
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter).
