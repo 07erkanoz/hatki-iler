@@ -50,6 +50,25 @@ data class Kayit(val numara: String, val ad: String, val tur: KayitTuru, val zam
 internal fun arananNumarayiHazirla(numara: String): String =
     numara.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
 
+/**
+ * Her numarayla en son konuşma/arama zamanı (giden ya da cevaplanan gelen). Bundan önceki cevapsızlar "dönüldü"
+ * sayılır ve listede kırmızı kalmaz.
+ */
+internal fun sonTemaslar(gecmis: List<Kayit>): Map<String, Long> {
+    val son = HashMap<String, Long>()
+    for (k in gecmis) {
+        if (k.tur != KayitTuru.GIDEN && k.tur != KayitTuru.GELEN) continue
+        val a = numaraAnahtari(k.numara)
+        if (a.isBlank()) continue
+        if (k.zaman > (son[a] ?: Long.MIN_VALUE)) son[a] = k.zaman
+    }
+    return son
+}
+
+/** Cevapsız arama ve ardından o numarayla hiç konuşulmadı / geri aranmadı. */
+internal fun donulmemisCevapsiz(k: Kayit, sonTemaslar: Map<String, Long>): Boolean =
+    k.tur == KayitTuru.CEVAPSIZ && k.zaman > (sonTemaslar[numaraAnahtari(k.numara)] ?: Long.MIN_VALUE)
+
 /** Karşılaştırma için numaranın son 10 rakamı (+90, 0 öneki fark etmez). */
 fun numaraAnahtari(n: String): String = n.filter { it.isDigit() }.takeLast(10)
 
