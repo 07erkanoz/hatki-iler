@@ -65,4 +65,25 @@ object Foto {
         sonuc.prepareToDraw()
         sonuc.asImageBitmap()
     }.getOrNull()
+
+    /**
+     * Resmi kişinin rehber fotoğrafı yapar (telefonun rehberine yazar; Google hesabıyla eşitlenir).
+     * Kişi rehberde yoksa ya da yazma izni yoksa false döner. Arka planda çağır.
+     */
+    fun rehbereYaz(c: Context, numara: String, dosya: java.io.File): Boolean = runCatching {
+        val cr = c.contentResolver
+        val arama = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(numara))
+        val kisiId = cr.query(arama, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return false
+        val hamId = cr.query(ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID),
+            "${ContactsContract.RawContacts.CONTACT_ID}=?", arrayOf(kisiId.toString()), null)
+            ?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return false
+        val hedef = android.net.Uri.withAppendedPath(ContentUris.withAppendedId(ContactsContract.RawContacts.CONTENT_URI, hamId),
+            ContactsContract.RawContacts.DisplayPhoto.CONTENT_DIRECTORY)
+        cr.openAssetFileDescriptor(hedef, "rw")?.use { fd ->
+            fd.createOutputStream().use { o -> dosya.inputStream().use { it.copyTo(o) } }
+        } ?: return false
+        unut()
+        true
+    }.getOrDefault(false)
 }

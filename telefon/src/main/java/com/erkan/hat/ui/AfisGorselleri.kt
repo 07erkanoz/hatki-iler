@@ -1,0 +1,187 @@
+package com.erkan.hat.ui
+
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.erkan.hat.Afis
+import com.erkan.hat.AfisTuru
+import com.erkan.hat.Afisler
+import kotlinx.coroutines.delay
+import java.io.File
+
+/** Kişinin afişi (arama görseli); ayarlardan kapatıldıysa null. */
+@Composable
+internal fun kisiAfisi(numara: String): Afis? {
+    val surum by Afisler.surum.collectAsState()
+    val afis = remember(numara, surum) { Afisler.oku(numara) }
+    return if (Afisler.kullan) afis else null
+}
+
+/** Slayt afişinin resimleri; slayt değilse boş. */
+@Composable
+internal fun slaytResimleri(numara: String, afis: Afis?, sinir: Int = 1600): List<ImageBitmap> {
+    val liste by produceState(emptyList<ImageBitmap>(), numara, afis, sinir) {
+        value = if (afis?.tur == AfisTuru.SLAYT) Afisler.slaytResimleri(numara, afis.adet, sinir).map { it.asImageBitmap() }
+        else emptyList()
+    }
+    return liste
+}
+
+/** Slayt sırası: [adet] resim arasında Ayarlar'daki süreyle döner. */
+@Composable
+internal fun slaytSirasi(adet: Int, calis: Boolean = true): Int {
+    var sira by remember(adet) { mutableIntStateOf(0) }
+    LaunchedEffect(adet, calis, Afisler.sureSecimi) {
+        if (adet < 2 || !calis) return@LaunchedEffect
+        while (true) {
+            delay(Afisler.slaytSuresiMs)
+            sira = (sira + 1) % adet
+        }
+    }
+    return sira.coerceIn(0, (adet - 1).coerceAtLeast(0))
+}
+
+/**
+ * Video afişi: sessiz, döngüde, ekranı dolduracak şekilde kırpılmış. Hazır olana kadar görünmez (altta kapak resmi durur),
+ * sonra yumuşakça belirir. Yalnız baştan [Afisler.VIDEO_SURE_MS] kadarı oynar.
+ */
+@Composable
+internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier) {
+    var hazir by remember(dosya) { mutableStateOf(false) }
+    val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(450), label = "video")
+    var oynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
+    LaunchedEffect(oynatici) {
+        val mp = oynatici ?: return@LaunchedEffect
+        while (true) {
+            delay(250)
+            runCatching { if (mp.isPlaying && mp.currentPosition >= Afisler.VIDEO_SURE_MS) mp.seekTo(0) }
+        }
+    }
+    DisposableEffect(dosya) { onDispose { oynatici?.let { runCatching { it.release() } }; oynatici = null } }
+    AndroidView(factory = { c ->
+        TextureView(c).apply {
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: SurfaceTexture, en: Int, boy: Int) {
+                    val gorunum = this@apply
+                    runCatching {
+                        val mp = MediaPlayer()
+                        mp.setDataSource(dosya.path)
+                        mp.setSurface(Surface(st))
+                        mp.isLooping = true
+                        mp.setVolume(0f, 0f)
+                        mp.setOnPreparedListener { p ->
+                            kirp(gorunum, p.videoWidth, p.videoHeight)
+                            p.start()
+                            hazir = true
+                        }
+                        mp.setOnErrorListener { _, _, _ -> hazir = false; true }
+                        mp.prepareAsync()
+                        oynatici = mp
+                    }
+                }
+                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, en: Int, boy: Int) {
+                    oynatici?.let { runCatching { kirp(this@apply, it.videoWidth, it.videoHeight) } }
+                }
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    oynatici?.let { runCatching { it.release() } }
+                    oynatici = null
+                    return true
+                }
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+            }
+        }
+    }, modifier = modifier.graphicsLayer { alpha = gorunurluk })
+}
+
+/** Videoyu ortadan kırparak görünümü doldurur (ContentScale.Crop gibi). */
+private fun kirp(v: TextureView, vEn: Int, vBoy: Int) {
+    if (vEn <= 0 || vBoy <= 0 || v.width <= 0 || v.height <= 0) return
+    val en = v.width.toFloat(); val boy = v.height.toFloat()
+    val olcek = maxOf(en / vEn, boy / vBoy)
+    val m = Matrix()
+    m.setScale(vEn * olcek / en, vBoy * olcek / boy, en / 2f, boy / 2f)
+    v.setTransform(m)
+}
+
+/** Gelen arama ekranında videonun üstü: yazılar okunsun diye fotoğraf temasıyla aynı karartma. */
+@Composable
+internal fun AfisKarartmasi(modifier: Modifier = Modifier) {
+    Box(modifier.background(Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.64f), 0.22f to Color.Black.copy(alpha = 0.10f),
+        0.43f to Color.Transparent, 0.67f to Color(0xB008101D), 1f to Color(0xFF080E1B))))
+}
+
+/**
+ * Görüşme ekranında avatarın yerinde kişinin arama görseli: resim, slayt (sırayla değişir) ya da videonun kapağı.
+ * Görsel yoksa ya da Ayarlar'da kapalıysa normal [Avatar] çizilir. Slaytta altında kaçıncı resimde olduğu görünür.
+ */
+@Composable
+internal fun AfisAvatari(ad: String, numara: String, boyut: Dp, sekil: Shape, modifier: Modifier = Modifier,
+                         yaziBoyutu: TextUnit = TextUnit.Unspecified) {
+    val afis = kisiAfisi(numara)?.takeIf {
+        Afisler.gorusmede && it.tur in setOf(AfisTuru.RESIM, AfisTuru.SLAYT, AfisTuru.VIDEO)
+    }
+    val slayt = slaytResimleri(numara, afis, sinir = 640)
+    val tekil by produceState<ImageBitmap?>(null, numara, afis) {
+        value = afis?.takeIf { it.tur != AfisTuru.SLAYT }?.let { Afisler.gorsel(numara, it)?.asImageBitmap() }
+    }
+    val sira = slaytSirasi(slayt.size)
+    val gorsel = slayt.getOrNull(sira) ?: tekil
+    if (afis == null || gorsel == null) {
+        if (yaziBoyutu == TextUnit.Unspecified) Avatar(ad, boyut, sekil = sekil, numara = numara, modifier = modifier)
+        else Avatar(ad, boyut, sekil = sekil, yaziBoyutu = yaziBoyutu, numara = numara, modifier = modifier)
+        return
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier.size(boyut).clip(sekil)) {
+            if (slayt.size > 1) Crossfade(sira, animationSpec = tween(600), label = "slayt") { i ->
+                Image(slayt[i.coerceIn(slayt.indices)], null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else Image(gorsel, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        if (slayt.size > 1) Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            slayt.indices.forEach { i ->
+                Box(Modifier.size(if (i == sira) 12.dp else 5.dp, 5.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (i == sira) Renk.Nane else Renk.Soluk2))
+            }
+        }
+    }
+}

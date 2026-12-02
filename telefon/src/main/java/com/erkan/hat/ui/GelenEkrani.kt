@@ -159,19 +159,29 @@ fun GelenEkrani(
     val sonsuz = if (hareketli && arka == GelenArka.HALKA) rememberInfiniteTransition(label = "gelen") else null
     val flas = sonsuz?.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "flas")
     // Kişiye özel arama afişi: varsa onun görseli tam ekran gösterilir (rehber fotoğrafı, seçilen resim ya da renk).
-    val afisSurum by com.erkan.hat.Afisler.surum.collectAsState()
-    val afis = remember(numara, afisSurum) { com.erkan.hat.Afisler.oku(numara) }
+    // Slayt: resimler Ayarlar'daki süreyle sırayla değişir. Video: kapak resmi altta, video hazır olunca üstünde oynar.
+    val afis = kisiAfisi(numara)
     val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, numara, afis) {
         value = afis?.let { com.erkan.hat.Afisler.gorsel(numara, it)?.asImageBitmap() }
     }
+    val slayt = slaytResimleri(numara, afis)
+    val slaytSira = slaytSirasi(slayt.size)
     val rehberFotosu = if (arka == GelenArka.FOTO || afis?.tur == com.erkan.hat.AfisTuru.FOTO) kisiFotosu(ad, numara, portre = true) else null
-    val foto = afisGorsel ?: rehberFotosu
+    val foto = slayt.getOrNull(slaytSira) ?: afisGorsel ?: rehberFotosu
+    val video = remember(numara, afis) {
+        if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO && com.erkan.hat.Afisler.videoOynasin())
+            com.erkan.hat.Afisler.videoDosyasi(numara).takeIf { it.exists() } else null
+    }
 
     Box(Modifier.fillMaxSize().background(Renk.Sayfa).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             foto, Modifier.fillMaxSize())
+        if (video != null) {
+            AfisVideosu(video, Modifier.fillMaxSize())
+            AfisKarartmasi(Modifier.fillMaxSize())
+        }
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter).
         if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {

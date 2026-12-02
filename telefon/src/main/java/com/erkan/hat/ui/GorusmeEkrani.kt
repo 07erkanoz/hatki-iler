@@ -249,8 +249,7 @@ internal fun GorusmeEkrani(
                 }
                 val avatarBoyu by animateDpAsState(if (tuslar && !ciftBolme) 52.dp else if (masaustu) 56.dp else if (Gorunum.buyukAvatar) 84.dp else 60.dp, label = "ab")
                 if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.8f, Modifier.yuksel(140))
-                else Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.3f), numara = numara,
-                    modifier = Modifier.yuksel(140))
+                else AfisAvatari(ad, numara, avatarBoyu, RoundedCornerShape(avatarBoyu * 0.3f), Modifier.yuksel(140))
             }
         }
 
@@ -428,7 +427,7 @@ internal fun GorusmeEkrani(
                                 }
                             }
                             if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.78f)
-                            else Avatar(ad, avatarBoyu, sekil = RoundedCornerShape(avatarBoyu * 0.32f), numara = numara,
+                            else AfisAvatari(ad, numara, avatarBoyu, RoundedCornerShape(avatarBoyu * 0.32f),
                                 yaziBoyutu = (avatarBoyu.value * 0.34f).sp,
                                 modifier = Modifier.graphicsLayer {
                                     val o = if (hareketli && baglandi && !beklemede) 1f + 0.018f * sin(nefes * 2f * PI.toFloat()) else 1f

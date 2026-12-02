@@ -441,6 +441,38 @@ private fun AfisBolumu(ad: String, numara: String) {
         }
     }
     fun yaz(yeni: com.erkan.hat.Afis?) = com.erkan.hat.Afisler.yaz(numara, yeni)
+    // Slayt: birden çok resim seçilir, mevcutların sonuna eklenir. Video: tek video, sessiz döngüde oynar.
+    val slaytSec = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(com.erkan.hat.Afisler.SLAYT_EN_COK)) { uriler ->
+        if (uriler.isNotEmpty()) kapsam.launch {
+            val mevcut = if (afis?.tur == com.erkan.hat.AfisTuru.SLAYT) afis.adet else 0
+            val adet = com.erkan.hat.Afisler.slaytEkle(numara, uriler, mevcut)
+            if (adet != null) yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.SLAYT, afis?.palet ?: 0, afis?.tema, adet))
+            else Toast.makeText(ctx, R.string.afis_resim_hata, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val videoSec = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) kapsam.launch {
+            if (com.erkan.hat.Afisler.videoKaydet(numara, uri))
+                yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, afis?.palet ?: 0, afis?.tema))
+            else Toast.makeText(ctx, R.string.afis_video_hata, Toast.LENGTH_LONG).show()
+        }
+    }
+    // Rehber fotoğrafı yap: seçilen resmi (slaytta ilkini) telefonun rehberine yazar.
+    fun rehbereYaz() = kapsam.launch {
+        val dosya = when (afis?.tur) {
+            com.erkan.hat.AfisTuru.RESIM -> com.erkan.hat.Afisler.resimDosyasi(numara)
+            com.erkan.hat.AfisTuru.SLAYT -> com.erkan.hat.Afisler.slaytDosyasi(numara, 0)
+            com.erkan.hat.AfisTuru.VIDEO -> com.erkan.hat.Afisler.kapakDosyasi(numara)
+            else -> null
+        } ?: return@launch
+        val tamam = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.erkan.hat.Foto.rehbereYaz(ctx, numara, dosya) }
+        Toast.makeText(ctx, if (tamam) R.string.afis_rehber_yapildi else R.string.afis_rehber_hata, Toast.LENGTH_SHORT).show()
+        if (tamam) com.erkan.hat.Telefon.yenile()
+    }
+    val yazmaIzni = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { verildi -> if (verildi) rehbereYaz() }
 
     var acik by remember { androidx.compose.runtime.mutableStateOf(false) }
     val temaAdi = afis?.tema?.let { stringResource(it.ad) }
@@ -449,6 +481,8 @@ private fun AfisBolumu(ad: String, numara: String) {
         com.erkan.hat.AfisTuru.FOTO -> stringResource(R.string.afis_fotograf)
         com.erkan.hat.AfisTuru.RESIM -> stringResource(R.string.afis_resim)
         com.erkan.hat.AfisTuru.RENK -> stringResource(R.string.afis_renk)
+        com.erkan.hat.AfisTuru.SLAYT -> stringResource(R.string.afis_slayt_ozet, afis.adet)
+        com.erkan.hat.AfisTuru.VIDEO -> stringResource(R.string.afis_video)
     }
     // Kişi sayfasında tek satır: küçük önizleme ve seçili afiş; dokununca alttan düzenleme sayfası açılır.
     val vurgulu = afis != null
@@ -492,10 +526,37 @@ private fun AfisBolumu(ad: String, numara: String) {
                             sec.launch(androidx.activity.result.PickVisualMediaRequest(
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
+                        add(Triple(stringResource(R.string.afis_slayt), tur == com.erkan.hat.AfisTuru.SLAYT) {
+                            if (tur != com.erkan.hat.AfisTuru.SLAYT) slaytSec.launch(androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                        add(Triple(stringResource(R.string.afis_video), tur == com.erkan.hat.AfisTuru.VIDEO) {
+                            videoSec.launch(androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        })
                         add(Triple(stringResource(R.string.afis_renk), tur == com.erkan.hat.AfisTuru.RENK) {
                             yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, afis?.palet ?: 0, afis?.tema))
                         })
                     })
+                    if (tur == com.erkan.hat.AfisTuru.SLAYT) SlaytDuzenleyici(numara, afis, ekle = {
+                        slaytSec.launch(androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, sil = { i ->
+                        kapsam.launch {
+                            val kalan = com.erkan.hat.Afisler.slaytSil(numara, i, afis.adet)
+                            yaz(if (kalan == 0) null else afis.copy(adet = kalan))
+                        }
+                    })
+                    if (tur == com.erkan.hat.AfisTuru.VIDEO) Text(stringResource(R.string.afis_video_ipucu),
+                        style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 16.sp))
+                    val rehberde = com.erkan.hat.Telefon.kisiBul(numara) != null
+                    if (rehberde && tur in setOf(com.erkan.hat.AfisTuru.RESIM, com.erkan.hat.AfisTuru.SLAYT, com.erkan.hat.AfisTuru.VIDEO))
+                        Text(stringResource(R.string.afis_rehber_yap), style = yazi(12.5.sp, 750, Renk.Nane),
+                            modifier = Modifier.clip(RoundedCornerShape(16.dp)).basinca(0.95f, {
+                                if (ctx.checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) ==
+                                    android.content.pm.PackageManager.PERMISSION_GRANTED) rehbereYaz()
+                                else yazmaIzni.launch(android.Manifest.permission.WRITE_CONTACTS)
+                            }).padding(vertical = 6.dp))
                     if (tur == com.erkan.hat.AfisTuru.RENK) androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         com.erkan.hat.AfisPaletleri.forEachIndexed { i, p ->
@@ -560,4 +621,23 @@ private fun AfisCipleri(cipler: List<Triple<String, Boolean, () -> Unit>>) {
                     .basinca(0.95f, tikla, ad).padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
+}
+
+/** Slayt resimleri: küçük kareler, dokununca o resim çıkar; sonda yeni resim ekleme. */
+@Composable
+private fun SlaytDuzenleyici(numara: String, afis: com.erkan.hat.Afis, ekle: () -> Unit, sil: (Int) -> Unit) {
+    val resimler = slaytResimleri(numara, afis, sinir = 200)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        resimler.forEachIndexed { i, r ->
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).basinca(0.92f, { sil(i) }, stringResource(R.string.kaldir))) {
+                androidx.compose.foundation.Image(r, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(14.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center) { Ikon(Simge.KAPAT, Color.White, 9.dp, kalinlik = 3f) }
+            }
+        }
+        if (afis.adet < com.erkan.hat.Afisler.SLAYT_EN_COK) Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+            .border(1.dp, Renk.Cizgi, RoundedCornerShape(10.dp)).basinca(0.92f, ekle, stringResource(R.string.afis_slayt_ekle)),
+            contentAlignment = Alignment.Center) { Ikon(Simge.ARTI, Renk.Soluk, 18.dp) }
+    }
+    Text(stringResource(R.string.afis_slayt_ipucu), style = yazi(11.5.sp, 500, Renk.Soluk).copy(lineHeight = 15.sp))
 }
