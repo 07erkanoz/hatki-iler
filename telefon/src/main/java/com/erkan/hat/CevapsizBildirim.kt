@@ -220,6 +220,8 @@ internal object CevapsizBildirim {
         yukleme?.cancel()
         nm.cancel(Bildirim.NO_CEVAPSIZ)
         CoroutineScope(Dispatchers.IO).launch {
+            // Varsayılan telefon uygulaması bu çağrıya yetkilidir (MODIFY_PHONE_STATE gerekmez); değilse SecurityException yakalanır.
+            @Suppress("MissingPermission")
             runCatching { c.getSystemService(TelecomManager::class.java).cancelMissedCallsNotification() }
             runCatching {
                 val degerler = ContentValues().apply { put(Calls.NEW, 0); put(Calls.IS_READ, 1) }

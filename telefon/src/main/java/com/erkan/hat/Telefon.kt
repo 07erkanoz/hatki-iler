@@ -403,6 +403,8 @@ object Telefon {
             if (goruntulu) putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
         }
         runCatching {
+            // CALL_PHONE izni olmadan (varsayılan telefon uygulaması olmasa) SecurityException yakalanır.
+            @Suppress("MissingPermission")
             c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), ekler)
         }
         karar.hat?.let(Hatlar::sonKullanilanYaz)
@@ -577,6 +579,7 @@ object Telefon {
     /** Sesli mesaj (tuş takımında 1'e uzun basınca). */
     fun sesliMesaj() {
         val c = ctx ?: return
+        @Suppress("MissingPermission")
         runCatching { c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("voicemail", "", null), Bundle()) }
     }
 
@@ -676,6 +679,8 @@ object Telefon {
 
     /** Gelen aramanın zilini susturur (arama sürer). */
     fun zilSustur() {
+        // Varsayılan telefon uygulaması zil susturmaya yetkilidir; değilse SecurityException yakalanır.
+        @Suppress("MissingPermission")
         runCatching { ctx?.getSystemService(TelecomManager::class.java)?.silenceRinger() }
     }
 

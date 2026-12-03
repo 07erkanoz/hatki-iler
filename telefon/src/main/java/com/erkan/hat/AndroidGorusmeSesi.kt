@@ -66,7 +66,9 @@ internal class AndroidGorusmeSesi(private val servis: InCallService, private val
                 secenekler.add(SesCikisi(yol.toString(), tur))
             } else {
                 bluetooth.entries.forEachIndexed { i, (kimlik, aygit) ->
-                    val ad = runCatching { aygit.name }.getOrNull()?.takeIf(String::isNotBlank)
+                    val adIzni = Build.VERSION.SDK_INT < 31 ||
+                        servis.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val ad = if (!adIzni) null else runCatching { aygit.name }.getOrNull()?.takeIf(String::isNotBlank)
                         ?: servis.getString(R.string.ses_bluetooth_aygiti, i + 1)
                     secenekler.add(SesCikisi(kimlik, tur, ad))
                 }

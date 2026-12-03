@@ -462,7 +462,7 @@ private fun kartTarihi(zaman: Long): String {
     return when (z.toLocalDate()) {
         bugun -> stringResource(R.string.bugun) + " " + saat(zaman)
         bugun.minusDays(1) -> stringResource(R.string.dun) + " " + saat(zaman)
-        else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
+        else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
     }
 }
 

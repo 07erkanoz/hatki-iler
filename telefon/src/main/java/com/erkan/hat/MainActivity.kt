@@ -287,8 +287,9 @@ private fun Uygulama() {
         }
     }
 
+    val bilinmeyenAd = androidx.compose.ui.res.stringResource(R.string.bilinmeyen)
     fun adBul(n: String) = Telefon.kisiAdi(n) ?: gecmis.firstOrNull { numaraAnahtari(it.numara) == numaraAnahtari(n) && it.ad.isNotBlank() }?.ad
-        ?: n.ifBlank { ctx.getString(R.string.bilinmeyen) }
+        ?: n.ifBlank { bilinmeyenAd }
     val ara: (String) -> Unit = { Telefon.ara(it) }
 
     fun tuslariKapat() {
