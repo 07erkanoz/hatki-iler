@@ -19,6 +19,8 @@ internal data class GelenOrtami(
     val anaEkranda: Boolean = false,
     /** Hat'ın arama ekranı şu an açık (görüşme sürüyor): yeni arama onun üstünde kart olarak gösterilir. */
     val cagriEkraniAcik: Boolean = false,
+    /** Hat'ın kendi ana ekranı (Aramalar, Rehber...) önde: gelen arama her zaman tam ekran açılır. */
+    val hatOnde: Boolean = false,
 )
 
 internal enum class GelenYolu {
@@ -38,6 +40,8 @@ internal fun gelenYolu(o: GelenOrtami): GelenYolu = when {
     // Görüşme ekranı açıkken Android'in bildirimi ya da ikinci bir pencere çıkmaz.
     o.cagriEkraniAcik -> GelenYolu.EKRANDA
     // Telefon kullanılıyor. Yüzen pencere yalnız bir uygulama açıkken; ana ekrandayken tam ekran.
+    // Hat'ın kendi ekranı öndeyken izin gerekmez: ön plandaki uygulama kendi ekranını her zaman açabilir.
+    o.etkilesimli && o.hatOnde -> GelenYolu.EKRANI_AC
     o.etkilesimli && (o.tamEkranTercihi || o.anaEkranda) && (o.ustteIzni || o.tamEkranBildirimIzni) -> GelenYolu.EKRANI_AC
     o.etkilesimli && o.ustteIzni -> GelenYolu.YUZER_KART
     o.etkilesimli -> GelenYolu.SISTEM_BILDIRIMI

@@ -653,4 +653,10 @@
     <string name="son_not">Son not: %1$s</string>
     <string name="yarin">Yarın</string>
     <string name="sik_geri_getir">Kaldırılanları geri getir</string>
+    <string name="iki_arama_yan_yana">İç ekranda iki arama yan yana</string>
+    <string name="iki_arama_yan_yana_aciklama">Görüşmedeyken ikinci arama gelince iç ekran ikiye bölünür; birini öteki tarafa sürükleyince konferans olur. Kapalıyken üstte küçük kart çıkar.</string>
+    <string name="birak_konferans">Bırak · Konferans</string>
+    <string name="birak_arama_ekle">Bırak · Arama ekle</string>
+    <string name="birak_tuslara">Bırak · Tuş takımına yaz</string>
+    <string name="gelen_arama_kisa">GELEN ARAMA</string>
 </resources>

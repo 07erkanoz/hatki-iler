@@ -308,6 +308,8 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     Baslik(stringResource(R.string.ekran))
                     Grup {
                         Anahtar(stringResource(R.string.hep_dik), stringResource(R.string.hep_dik_aciklama), Gorunum.hepDik) { Gorunum.hepDik = it }
+                        Anahtar(stringResource(R.string.iki_arama_yan_yana), stringResource(R.string.iki_arama_yan_yana_aciklama),
+                            Gorunum.ikiAramaYanYana) { Gorunum.ikiAramaYanYana = it }
                     }
                 },
             )

@@ -651,4 +651,10 @@
     <string name="son_not">Last note: %1$s</string>
     <string name="yarin">Tomorrow</string>
     <string name="sik_geri_getir">Restore removed</string>
+    <string name="iki_arama_yan_yana">Two calls side by side on inner screen</string>
+    <string name="iki_arama_yan_yana_aciklama">When a second call comes in during a call, the inner screen splits in two; drag one onto the other to merge. When off, a small card appears at the top.</string>
+    <string name="birak_konferans">Drop · Merge</string>
+    <string name="birak_arama_ekle">Drop · Add call</string>
+    <string name="birak_tuslara">Drop · Put on keypad</string>
+    <string name="gelen_arama_kisa">INCOMING CALL</string>
 </resources>

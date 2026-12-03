@@ -248,6 +248,28 @@ open class KapakEkranlariTest {
         }
     }
 
+    // Ayar açıkken: iç ekranda yan yana; kapakta bugünkü düzen aynen kalmalı.
+    @Test fun gorusmeYanYanaGelen() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-yanyana-gelen") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                bekleyenGelen = com.erkan.hat.Arama(com.erkan.hat.AramaHali.CALIYOR, "05323979400", "g2"),
+                bekletVeCevapla = {}, kapatVeCevapla = {}, bekleyenReddet = {}, bekleyenMesajla = {}, ikiAramaOrnek = true)
+        }
+    }
+
+    @Test fun gorusmeYanYanaIki() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-yanyana-iki") {
+            GorusmeEkrani("AŞKIM", "05323979400", baglandi = true, baglanma = System.currentTimeMillis() - 18_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                ek = com.erkan.hat.Ek(diger = "05447428205", digerKimlik = "m1", birlesebilir = true, bekletilebilir = true,
+                    digerBaglanma = System.currentTimeMillis() - 271_000, digerBeklemede = true),
+                degistir = {}, birlestir = {}, digerKapat = {}, aramaEkle = {}, ikiAramaOrnek = true)
+        }
+    }
+
     @Test fun gorusmeKonferans() {
         gorunumuHazirla()
         kural.cek("$on-gorusme-konferans") {
@@ -355,4 +377,31 @@ open class KapakEkranlariTest {
 class IcEkranlarTest : KapakEkranlariTest() {
     override val on = "ic"
 
+}
+
+/** Bölünmüş ekranda (çoklu pencere) Hat'ın dar bölmesi. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = android.app.Application::class, sdk = [35], qualifiers = "tr-w290dp-h780dp-xhdpi")
+class DarPencereTest {
+    @get:Rule val kural = createComposeRule()
+
+    @Test fun darGorusme() {
+        gorunumuHazirla()
+        kural.cek("dar-gorusme") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 441_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, beklet = {},
+                ek = com.erkan.hat.Ek(bekletilebilir = true), darOrnek = true)
+        }
+    }
+
+    @Test fun darIkiArama() {
+        gorunumuHazirla()
+        kural.cek("dar-gorusme-iki") {
+            GorusmeEkrani("AŞKIM", "05323979400", baglandi = true, baglanma = System.currentTimeMillis() - 18_000,
+                sessiz = true, sessizDegistir = {}, tusGonder = {}, bitir = {}, beklet = {},
+                ek = com.erkan.hat.Ek(diger = "05447428205", digerKimlik = "m1", bekletilebilir = true, digerBeklemede = true),
+                degistir = {}, darOrnek = true)
+        }
+    }
 }

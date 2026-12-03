@@ -35,11 +35,14 @@ internal fun anaEkranOnde(c: Context): Boolean = runCatching {
     onde in anaEkranPaketleri(c)
 }.getOrDefault(false)
 
-/** Son 10 dakikada en son öne gelen etkinliğin paketi. */
+/**
+ * En son öne gelen etkinliğin paketi. Ana ekranda uzun süre durulduysa son olay saatler öncesinde kalır (eskiden
+ * yalnız son 10 dakikaya bakılıyordu; ana ekranda bekleyince "bir uygulama açık" sanılıp yüzen kart çıkıyordu).
+ */
 private fun ondekiPaket(c: Context): String? {
     val usm = c.getSystemService(UsageStatsManager::class.java) ?: return null
     val simdi = System.currentTimeMillis()
-    val olaylar = usm.queryEvents(simdi - 10 * 60_000L, simdi)
+    val olaylar = usm.queryEvents(simdi - 24 * 3_600_000L, simdi)
     val e = UsageEvents.Event()
     var son: String? = null
     while (olaylar.hasNextEvent()) {
