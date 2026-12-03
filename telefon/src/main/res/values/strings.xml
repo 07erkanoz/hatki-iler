@@ -629,4 +629,9 @@
     <string name="rozet_sik">SIK</string>
     <string name="gecmisten_kez">Geçmişten · %1$d kez</string>
     <string name="arti_ile_yaz">+%1$s ile yaz</string>
+    <string name="gorunum_kaydet">Görünümü kaydet</string>
+    <string name="gorunum_kaydet_kisa">Görünüm</string>
+    <string name="gorunum_sil_soru">Bu görünüm silinsin mi? Aramalar silinmez.</string>
+    <string name="son_gun">%1$d gün</string>
+    <string name="her_zaman_zaman">Her zaman</string>
 </resources>

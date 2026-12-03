@@ -627,4 +627,9 @@
     <string name="rozet_sik">FREQUENT</string>
     <string name="gecmisten_kez">From history · %1$d times</string>
     <string name="arti_ile_yaz">Write as +%1$s</string>
+    <string name="gorunum_kaydet">Save view</string>
+    <string name="gorunum_kaydet_kisa">View</string>
+    <string name="gorunum_sil_soru">Delete this view? Calls are not deleted.</string>
+    <string name="son_gun">%1$d days</string>
+    <string name="her_zaman_zaman">Any time</string>
 </resources>
