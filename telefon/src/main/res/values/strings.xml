@@ -634,4 +634,22 @@
     <string name="gorunum_sil_soru">Bu görünüm silinsin mi? Aramalar silinmez.</string>
     <string name="son_gun">%1$d gün</string>
     <string name="her_zaman_zaman">Her zaman</string>
+    <string name="gorev_bildirim_baslik">Geri ara: %1$s</string>
+    <string name="gorev_tamamlandi">Tamamlandı</string>
+    <string name="gorev_geri_ara">Geri ara</string>
+    <string name="gorev_bir_saat">1 saat sonra</string>
+    <string name="gorev_bu_aksam">Bu akşam</string>
+    <string name="gorev_yarin">Yarın 10:00</string>
+    <string name="gorev_tarih">Tarih</string>
+    <string name="gorev_eklendi">Görev eklendi · %1$s</string>
+    <string name="geri_donusler">Geri dönüşler</string>
+    <string name="geciken">Geciken</string>
+    <string name="ertele">Ertele</string>
+    <string name="zaman_cizelgesi">Zaman çizelgesi</string>
+    <string name="cizelge_gorev">Görev · %1$s</string>
+    <string name="cizelge_gorev_tamam">Görev tamamlandı · %1$s</string>
+    <string name="cizelge_not">Not · %1$s</string>
+    <string name="acik_gorev">Açık görev: %1$s</string>
+    <string name="son_not">Son not: %1$s</string>
+    <string name="yarin">Yarın</string>
 </resources>
