@@ -51,7 +51,7 @@ internal fun kisaZaman(ms: Long): String {
         bugun -> stringResource(R.string.bugun) + " " + saat
         bugun.plusDays(1) -> stringResource(R.string.yarin) + " " + saat
         bugun.minusDays(1) -> stringResource(R.string.dun) + " " + saat
-        else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault())) + " " + saat
+        else -> z.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])) + " " + saat
     }
 }
 

@@ -107,9 +107,10 @@ internal fun AramaKatmani(
         }
     }
 
+    val bilinmeyen = stringResource(R.string.bilinmeyen)
     if (katlanir.pipModu && gorunum.hal != AramaHali.BOSTA) {
         val pipAd = remember(rehber, gorunum.numara) { Telefon.kisiAdi(gorunum.numara) }
-            ?: gorunum.numara.ifBlank { ctx.getString(R.string.bilinmeyen) }
+            ?: gorunum.numara.ifBlank { bilinmeyen }
         PipCagriKarti(pipAd, gorunum, ek.beklemede)
         return
     }
@@ -119,7 +120,7 @@ internal fun AramaKatmani(
     }, contentKey = { it.kimlik to (it.hal == AramaHali.CALIYOR) }, label = "arama") { ekran ->
         val numara = ekran.numara
         val kimlik = ekran.kimlik
-        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: numara.ifBlank { ctx.getString(R.string.bilinmeyen) }
+        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: numara.ifBlank { bilinmeyen }
         when (ekran.hal) {
             AramaHali.CALIYOR -> {
                 var zilSessiz by remember { mutableStateOf(false) }

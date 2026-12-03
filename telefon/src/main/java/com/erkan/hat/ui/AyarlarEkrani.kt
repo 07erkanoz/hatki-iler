@@ -822,7 +822,7 @@ private fun ac(c: Context, i: Intent) {
 }
 
 @Composable
-private fun Baslik(t: String) = Text(t.uppercase(java.util.Locale.getDefault()),
+private fun Baslik(t: String) = Text(t.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
     style = yazi(11.5.sp, 800, Renk.Nane, 1.3.sp), modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 6.dp))
 
 @Composable

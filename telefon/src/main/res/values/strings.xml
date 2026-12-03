@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hat</string>
+    <string name="app_name" translatable="false">Hat</string>
 
     <string name="kanal_bekleme">Bağlantı</string>
     <string name="kanal_bekleme_aciklama">Samsung hattına bağlı beklerken görünen sessiz bildirim</string>

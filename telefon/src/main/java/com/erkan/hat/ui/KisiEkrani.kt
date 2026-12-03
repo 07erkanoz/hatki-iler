@@ -94,9 +94,10 @@ fun KisiEkrani(
     val wa by produceState(com.erkan.hat.WhatsApp(null, null, null), numara, kisiId) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.erkan.hat.Kisiler.whatsapp(ctx, numara, kisiId) }
     }
+    val kopyalandi = stringResource(R.string.kopyalandi)
     val kopyala = {
         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("numara", numara))
-        Toast.makeText(ctx, ctx.getString(R.string.kopyalandi), Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, kopyalandi, Toast.LENGTH_SHORT).show()
     }
     val kaydirma = rememberScrollState()
     // Fotoğraf sayfayla birlikte yukarı kayar (yarı hızda) ve solar; geçmiş satırları üstüne binmez.
@@ -624,7 +625,7 @@ internal fun AfisOnizleme(ad: String, numara: String, onizleme: androidx.compose
                 .padding(start = 6.dp, end = 7.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Renk.Kirmizi))
-                Text(stringResource(R.string.afis_video).uppercase(java.util.Locale.getDefault()), style = yazi(10.sp, 800, Color.White))
+                Text(stringResource(R.string.afis_video).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), style = yazi(10.sp, 800, Color.White))
             }
             Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center) { Ikon(Simge.SESSIZ, Color.White, 12.dp, kalinlik = 2.2f) }
