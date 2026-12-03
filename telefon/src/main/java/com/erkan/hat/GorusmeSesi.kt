@@ -75,13 +75,16 @@ internal class SesCikisiDenetimi {
 
 internal enum class TelefonDurusu { NORMAL, KAPAK, ACIK, BILINMIYOR }
 
-internal fun telefonDurusu(kucukGenislikDp: Int, menteseVar: Boolean, aci: Float?): TelefonDurusu = when {
-    kucukGenislikDp <= 0 -> TelefonDurusu.BILINMIYOR
-    kucukGenislikDp >= 600 -> TelefonDurusu.ACIK
-    !menteseVar -> TelefonDurusu.NORMAL
-    aci == null || !aci.isFinite() || aci < 0f -> TelefonDurusu.BILINMIYOR
-    aci <= 5f -> TelefonDurusu.KAPAK
-    else -> TelefonDurusu.ACIK
+/**
+ * [ekranDp]: pencerenin değil, ekranın kendisinin küçük kenarı (bölünmüş ekranda küçülmez).
+ * 600dp altı telefon boyutlu ekrandır: düz telefon, Fold kapağı ya da Flip'in iç ekranı. Bunlar kulağa götürülür.
+ * Menteşe açısı yalnız kapalı olduğunu söyleyebiliyorsa kullanılır; açı gelmiyorsa (Samsung'da sık) ekran boyutu yeter.
+ */
+internal fun telefonDurusu(ekranDp: Int, menteseVar: Boolean, aci: Float?): TelefonDurusu = when {
+    ekranDp <= 0 -> TelefonDurusu.BILINMIYOR
+    ekranDp >= 600 -> TelefonDurusu.ACIK
+    menteseVar && aci != null && aci.isFinite() && aci in 0f..5f -> TelefonDurusu.KAPAK
+    else -> TelefonDurusu.NORMAL
 }
 
 internal fun yakinlikGerekli(aktif: Boolean, cikis: SesTuru?, durus: TelefonDurusu, gorunur: Boolean): Boolean =

@@ -75,11 +75,15 @@ class GorusmeSesiTest {
     }
 
     @Test
-    fun acikMenteseVeBilinmeyenAciKapakSayilmaz() {
+    fun ekranBoyutuVeMenteseDurusu() {
         assertEquals(TelefonDurusu.KAPAK, telefonDurusu(360, menteseVar = true, aci = 0f))
-        assertEquals(TelefonDurusu.ACIK, telefonDurusu(360, menteseVar = true, aci = 90f))
+        // Flip'in açık iç ekranı ve Fold kapağı (açı gelmese de) kulağa götürülür.
+        assertEquals(TelefonDurusu.NORMAL, telefonDurusu(400, menteseVar = true, aci = 170f))
+        assertEquals(TelefonDurusu.NORMAL, telefonDurusu(360, menteseVar = true, aci = null))
+        assertEquals(TelefonDurusu.NORMAL, telefonDurusu(360, menteseVar = false, aci = null))
+        // Fold'un iç ekranı (bölünmüş olsa da ekranın kendisi büyük) kararmaz.
+        assertEquals(TelefonDurusu.ACIK, telefonDurusu(650, menteseVar = true, aci = 180f))
         assertEquals(TelefonDurusu.ACIK, telefonDurusu(650, menteseVar = false, aci = null))
-        assertEquals(TelefonDurusu.BILINMIYOR, telefonDurusu(360, menteseVar = true, aci = null))
         assertEquals(TelefonDurusu.BILINMIYOR, telefonDurusu(0, menteseVar = false, aci = null))
     }
 }

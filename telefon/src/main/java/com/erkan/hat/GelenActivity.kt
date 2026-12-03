@@ -188,7 +188,15 @@ class GelenActivity : ComponentActivity() {
     }
 
     private fun durusuGuncelle() {
-        durus.value = telefonDurusu(resources.configuration.smallestScreenWidthDp, menteseVar, menteseAcisi)
+        durus.value = telefonDurusu(ekranKisaKenarDp(), menteseVar, menteseAcisi)
+    }
+
+    /** Ekranın (pencerenin değil) kısa kenarı: bölünmüş ekran ya da küçük pencere bunu değiştirmez. */
+    private fun ekranKisaKenarDp(): Int {
+        if (android.os.Build.VERSION.SDK_INT < 30) return resources.configuration.smallestScreenWidthDp
+        val b = runCatching { windowManager.maximumWindowMetrics.bounds }.getOrNull()
+            ?: return resources.configuration.smallestScreenWidthDp
+        return (minOf(b.width(), b.height()) / resources.displayMetrics.density).toInt()
     }
 
     private fun isle(i: Intent, yeni: Boolean): Boolean {
