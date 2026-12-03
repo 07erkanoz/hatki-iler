@@ -650,4 +650,5 @@
     <string name="acik_gorev">Open task: %1$s</string>
     <string name="son_not">Last note: %1$s</string>
     <string name="yarin">Tomorrow</string>
+    <string name="sik_geri_getir">Restore removed</string>
 </resources>

@@ -652,4 +652,5 @@
     <string name="acik_gorev">Açık görev: %1$s</string>
     <string name="son_not">Son not: %1$s</string>
     <string name="yarin">Yarın</string>
+    <string name="sik_geri_getir">Kaldırılanları geri getir</string>
 </resources>

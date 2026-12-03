@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.erkan.hat.Kayit
 import com.erkan.hat.R
 import com.erkan.hat.numaraAnahtari
+import androidx.compose.runtime.collectAsState
 
 private const val UZUN_BASMA_MS = 600L
 /** Sık arananlar: son 90 gün, en çok 20 kişi. */
@@ -126,11 +127,12 @@ fun FavorilerEkrani(
     val karoAc: (String) -> Unit = { if (surukle == null) kisiAc(it) }
     LaunchedEffect(favoriler.map { it.numara }) { merkezler.keys.retainAll(favoriler.map { it.numara }.toSet()) }
     fun ust(l: List<Favori>) = Modifier.zIndex(if (l.any { it.numara == surukle }) 1f else 0f)
-    val sik = remember(gecmis, favoriler) {
-        val sinir = System.currentTimeMillis() - SIK_GUN * 24 * 3600 * 1000
-        // Favorideki kişiler zaten yukarıda; sık arananlarda yinelenmez.
-        gecmis.filter { k -> k.zaman >= sinir && favoriler.none { com.erkan.hat.ayniNumara(it.numara, k.numara) } }.groupBy { numaraAnahtari(it.numara) }
-            .map { (_, l) -> l.first() to l.size }.sortedByDescending { it.second }.take(SIK_SINIRI)
+    val gizlenen by com.erkan.hat.SikArananlar.gizlenen.collectAsState()
+    val sik = remember(gecmis, favoriler, gizlenen) {
+        // Favorideki kişiler zaten yukarıda; sık arananlarda yinelenmez. Listeden kaldırılanlar sayılmaz.
+        com.erkan.hat.sikArananlar(gecmis, gizlenen, SIK_GUN.toInt(), SIK_SINIRI) { k ->
+            favoriler.any { com.erkan.hat.ayniNumara(it.numara, k.numara) }
+        }
     }
     val kaydirma = rememberScrollState()
     val (baslikSolma, kucukBaslik) = kaydirma.baslikDurumu()
@@ -177,12 +179,20 @@ fun FavorilerEkrani(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(stringResource(R.string.sik_arananlar).uppercase(), style = BolumBasligi, modifier = Modifier.weight(1f))
+                if (gizlenen.isNotEmpty()) Text(stringResource(R.string.sik_geri_getir), style = yazi(12.sp, 700, Renk.Nane),
+                    modifier = Modifier.padding(end = 10.dp).clip(RoundedCornerShape(10.dp))
+                        .basinca(0.95f, { com.erkan.hat.SikArananlar.sifirla() }).padding(horizontal = 6.dp, vertical = 2.dp))
                 Text(stringResource(R.string.son_90_gun), style = yazi(12.sp, 600, Renk.Soluk2))
             }
             val enCok = sik.first().second.toFloat()
             sik.forEachIndexed { i, (k, adet) ->
-                SikSatir(i + 1, k.ad.ifBlank { adBul(k.numara) }.ifBlank { k.numara }, adet, adet / enCok, 500 + 60 * i,
-                    { kisiAc(k.numara) }, { ara(k.numara) })
+                // Sola kaydırınca listeden kaldırılır (arama geçmişi silinmez).
+                androidx.compose.runtime.key(numaraAnahtari(k.numara)) {
+                    KaydirSil({ com.erkan.hat.SikArananlar.kaldir(k.numara) }, zemin = Renk.Sayfa) {
+                        SikSatir(i + 1, k.ad.ifBlank { adBul(k.numara) }.ifBlank { k.numara }, adet, adet / enCok, 500 + 60 * i,
+                            { kisiAc(k.numara) }, { ara(k.numara) })
+                    }
+                }
             }
         }
         Spacer(Modifier.height(AltBosluk + 60.dp))
