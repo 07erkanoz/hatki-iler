@@ -88,6 +88,7 @@ object Gorunum {
     private val _gelenHareket = mutableStateOf(true)
     private var cevaplamalar by mutableStateOf(emptyMap<GelenArka, GelenCevaplama>())
     private val _akanYazi = mutableStateOf(false)
+    private val _hepDik = mutableStateOf(false)
     private val _isima = mutableIntStateOf(0)
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
@@ -125,6 +126,7 @@ object Gorunum {
             GelenCevaplama.entries.getOrElse(saklanan) { varsayilan }
         }
         _akanYazi.value = Tercih.sayi("akan_yazi", 0) == 1
+        _hepDik.value = Tercih.sayi("hep_dik", 0) == 1
         _isima.intValue = Tercih.sayi("isima", 0).coerceIn(0, Isima.entries.size - 1)
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
@@ -214,6 +216,10 @@ object Gorunum {
     var akanYazi: Boolean
         get() = _akanYazi.value
         set(v) { _akanYazi.value = v; Tercih.sayiYaz("akan_yazi", if (v) 1 else 0) }
+    /** Hep dik: telefon yan çevrilse de kapak ve iç ekranda uygulama dik kalır. */
+    var hepDik: Boolean
+        get() = _hepDik.value
+        set(v) { _hepDik.value = v; Tercih.sayiYaz("hep_dik", if (v) 1 else 0) }
     var isima: Isima
         get() = Isima.entries[_isima.intValue]
         set(v) { _isima.intValue = v.ordinal; Tercih.sayiYaz("isima", v.ordinal) }

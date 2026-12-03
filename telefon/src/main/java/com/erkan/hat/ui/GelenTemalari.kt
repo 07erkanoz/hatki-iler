@@ -61,6 +61,9 @@ internal fun GelenTemaZemini(
     modifier: Modifier = Modifier,
     /** Yalnız temanın çizimi (ışık, yörünge, hat çizgisi), zeminsiz: genel videonun üstünde avatarla hizalı oynar. */
     yalnizCizim: Boolean = false,
+    /** Geniş ekranda (Fold iç ekran) temanın çizileceği alan (sol sütun) ve avatarın merkezi; null: bütün ekran. */
+    odak: androidx.compose.ui.geometry.Rect? = null,
+    odakMerkez: Offset? = null,
 ) {
     val dalga = if (hareketli) {
         rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
@@ -84,13 +87,14 @@ internal fun GelenTemaZemini(
         z
     } else null
     Box((if (yalnizCizim) modifier else modifier.background(zemin)).drawWithCache {
-        val merkez = Offset(size.width * 0.5f, size.height * 0.40f)
-        val yaricap = (size.minDimension * 0.82f).coerceAtLeast(1f)
+        val alan = odak ?: androidx.compose.ui.geometry.Rect(Offset.Zero, size)
+        val merkez = odakMerkez ?: Offset(alan.left + alan.width * 0.5f, alan.top + alan.height * 0.40f)
+        val yaricap = (alan.minDimension * 0.82f).coerceAtLeast(1f)
         val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, if (Gorunum.saydam) Color.Black.copy(alpha = 0.35f) else Color(0xFF080E1B)))
         val isik = Brush.radialGradient(listOf(temaRengi.copy(alpha = 0.24f), Color.Transparent), merkez, yaricap)
         val ikinciIsik = Brush.radialGradient(listOf(Color(0xFF7993BF).copy(alpha = 0.17f), Color.Transparent), merkez, yaricap)
         val cizgi = Stroke(1.dp.toPx(), cap = StrokeCap.Round)
-        val oval = Size(size.minDimension * 0.62f, size.minDimension * 0.53f)
+        val oval = Size(alan.minDimension * 0.62f, alan.minDimension * 0.53f)
         val solUst = merkez - Offset(oval.width * 0.5f, oval.height * 0.5f)
         val yay = Brush.sweepGradient(0f to Color.Transparent, 0.35f to Color.Transparent,
             0.60f to temaRengi.copy(alpha = 0.56f), 0.82f to temaRengi.copy(alpha = 0.13f), 1f to Color.Transparent,
@@ -110,12 +114,12 @@ internal fun GelenTemaZemini(
                 }
                 GelenArka.ISIK -> {
                     // Hareket eden ışığın sınırı tamamen saydamdır; ekran boyutunda bir yüzey kaydırılmaz.
-                    translate(size.width * 0.12f * sin(evre), size.height * 0.045f * cos(evre)) {
+                    translate(alan.width * 0.12f * sin(evre), alan.height * 0.045f * cos(evre)) {
                         rotate(-22f, merkez) {
                             scale(1.65f, 0.48f, merkez) { drawCircle(isik, yaricap, merkez) }
                         }
                     }
-                    translate(-size.width * 0.18f * cos(evre), size.height * 0.12f) {
+                    translate(-alan.width * 0.18f * cos(evre), alan.height * 0.12f) {
                         rotate(24f, merkez) {
                             scale(1.42f, 0.56f, merkez) { drawCircle(ikinciIsik, yaricap, merkez) }
                         }
@@ -134,9 +138,9 @@ internal fun GelenTemaZemini(
                         val zarf = sin(PI.toFloat() * u)
                         val d = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
                         val y = merkez.y + zarf * zil * d * yukseklik / 2f * 0.62f
-                        if (i == 0) yol.moveTo(0f, y) else yol.lineTo(size.width * u, y)
+                        if (i == 0) yol.moveTo(alan.left, y) else yol.lineTo(alan.left + alan.width * u, y)
                     }
-                    drawLine(Renk.Nane.copy(alpha = 0.14f), Offset(0f, merkez.y), Offset(size.width, merkez.y), 1.dp.toPx())
+                    drawLine(Renk.Nane.copy(alpha = 0.14f), Offset(alan.left, merkez.y), Offset(alan.right, merkez.y), 1.dp.toPx())
                     drawPath(yol, Renk.Nane.copy(alpha = 0.2f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
                     drawPath(yol, Renk.Nane, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
                 }

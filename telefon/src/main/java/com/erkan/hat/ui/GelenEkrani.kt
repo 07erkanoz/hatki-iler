@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -130,6 +131,10 @@ fun GelenEkrani(
 
     val dx = remember { Animatable(0f) }
     var surukluyor by remember { mutableStateOf(false) }
+    // Geniş ekranda tema çizimi avatara hizalanır: ekranın, sol sütunun ve avatarın konumu.
+    var ekranKoord by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var odak by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var odakMerkez by remember { mutableStateOf<Offset?>(null) }
     var sonuc by remember { mutableIntStateOf(0) } // 0 sürüyor, 1 cevaplandı, -1 reddedildi
     var hizliYanitAcik by remember { mutableStateOf(false) }
     var gecen by remember { mutableLongStateOf(0L) }
@@ -181,19 +186,24 @@ fun GelenEkrani(
             com.erkan.hat.Afisler.videoDosyasi(afisKaynagi).takeIf { it.exists() } else null
     }
 
-    Box(Modifier.fillMaxSize().background(Renk.Sayfa).then(
+    // Video oynarken (ya da testte örnek kapakla) düğmeler buzlu cam olur.
+    val cam = remember(video, foto, genelOrnek, renk) {
+        if (video != null || genelOrnek != null) VideoCami(foto, lerp(Color(0xFF0B0F15), renk, 0.16f).copy(alpha = 0.62f)) else null
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalVideoCami provides cam) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { ekranKoord = it; cam?.ekran = it }.background(Renk.Sayfa).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-            foto, Modifier.fillMaxSize())
-        if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0)
-        if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true)
-        else if (video != null) AfisKarartmasi(Modifier.fillMaxSize())
+            foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez)
+        if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0, cam = cam)
+        if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true, cam = cam != null)
+        else if (video != null) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter). Genel videoda
         // avatar ortada durduğu için temanın kendi çizimi (yörünge, hat çizgisi, ışık) zeminsiz olarak, normal
         // temadaki yerinde çizilir; halka ve nabız avatarın çevresinde zaten çizilir.
         if (genelMi && foto != null) GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-            null, Modifier.fillMaxSize(), yalnizCizim = true)
+            null, Modifier.fillMaxSize(), yalnizCizim = true, odak = odak, odakMerkez = odakMerkez)
         else if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {
             val evre = flas.value
@@ -217,6 +227,8 @@ fun GelenEkrani(
         // not, hızlı yanıt ve cevaplama). Dar ekranda eskisi gibi tek sütun.
         val yapilandirma = androidx.compose.ui.platform.LocalConfiguration.current
         val genis = yapilandirma.screenWidthDp >= 600 && yapilandirma.screenHeightDp >= 460 && onizlemedenCik == null
+        // Kapak ekranına geçince tema yine bütün ekrana göre çizilir.
+        LaunchedEffect(genis) { if (!genis) { odak = null; odakMerkez = null } }
         val ustSatir: @Composable () -> Unit = {
             Row(
                 Modifier.padding(top = 12.dp, start = 20.dp, end = 20.dp).fillMaxWidth(),
@@ -254,6 +266,12 @@ fun GelenEkrani(
                         val avatarBoyut = minOf(if (sadeAvatar) 120.dp else 148.dp, gorselBoyut * 0.60f)
                         Box(
                             Modifier.size(gorselBoyut)
+                                .then(if (genis) Modifier.onGloballyPositioned { c ->
+                                    ekranKoord?.takeIf { it.isAttached }?.let { e ->
+                                        val m = e.localBoundingBoxOf(c).center
+                                        if (odakMerkez != m) odakMerkez = m
+                                    }
+                                } else Modifier)
                                 .graphicsLayer {
                                     translationX = dx.value * 0.12f
                                     val s = 1f + 0.04f * k
@@ -368,7 +386,12 @@ fun GelenEkrani(
         }
         if (genis) {
             Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { c ->
+                    ekranKoord?.takeIf { it.isAttached }?.let { e ->
+                        val r = e.localBoundingBoxOf(c)
+                        if (odak != r) odak = r
+                    }
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
                     ustSatir()
                     merkez(Modifier.weight(1f))
                     Spacer(Modifier.height(24.dp))
@@ -442,6 +465,7 @@ fun GelenEkrani(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -467,7 +491,10 @@ private fun GenisDugmeler(cevapla: () -> Unit, reddet: () -> Unit) {
             val ad = stringResource(if (cevap) R.string.cevapla else R.string.reddet)
             val zemin = if (cevap) CevapRengi else RetZemini
             val onRenk = if (cevap) CevapMetni else RetRengi
-            Box(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(22.dp)).background(zemin)
+            val cam = !cevap && LocalVideoCami.current != null
+            Box(Modifier.weight(1f).heightIn(min = 64.dp)
+                .then(if (cam) Modifier.videoCami(RoundedCornerShape(22.dp), RetZemini.copy(alpha = 0.45f))
+                    else Modifier.clip(RoundedCornerShape(22.dp)).background(zemin))
                 .then(if (cevap) Modifier else Modifier.border(1.dp, RetRengi.copy(alpha = 0.25f), RoundedCornerShape(22.dp)))
                 .basinca(0.96f, if (cevap) cevapla else reddet, ad), contentAlignment = Alignment.Center) {
                 Ikon(Simge.TELEFON, onRenk, 29.dp, dolu = true,
@@ -510,8 +537,11 @@ private fun IkiDugme(hareketli: Boolean, cevapla: () -> Unit, reddet: () -> Unit
                     alpha = 0.22f * (1f - evre)
                 }
                     .border(2.dp, zemin, CircleShape))
-                Box(Modifier.size(76.dp).shadow(22.dp, CircleShape, ambientColor = zemin, spotColor = zemin).clip(CircleShape)
-                    .background(zemin).basinca(0.92f, if (cevap) cevapla else reddet, ad), contentAlignment = Alignment.Center) {
+                val cam = !cevap && LocalVideoCami.current != null
+                Box(Modifier.size(76.dp).then(if (cam) Modifier.videoCami(CircleShape, RetZemini.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    else Modifier.shadow(22.dp, CircleShape, ambientColor = zemin, spotColor = zemin).clip(CircleShape)
+                    .background(zemin)).basinca(0.92f, if (cevap) cevapla else reddet, ad), contentAlignment = Alignment.Center) {
                     Ikon(Simge.TELEFON, if (cevap) CevapMetni else RetRengi, 30.dp, dolu = true,
                         modifier = Modifier.graphicsLayer { rotationZ = if (cevap) 0f else 135f })
                 }
@@ -570,8 +600,11 @@ private fun AkanYazi(metin: String, renk: Color, sureMs: Int, ters: Boolean, mod
 @Composable
 private fun Cip(simge: String, ad: String, renk: Color, tikla: () -> Unit) {
     Row(
-        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Renk.Yuzey.copy(alpha = 0.85f))
-            .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).basinca(0.95f, tikla).padding(horizontal = 14.dp),
+        Modifier.height(40.dp).then(if (LocalVideoCami.current != null) Modifier.videoCami(RoundedCornerShape(20.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+        else Modifier.clip(RoundedCornerShape(20.dp)).background(Renk.Yuzey.copy(alpha = 0.85f)))
+            .then(if (LocalVideoCami.current != null) Modifier else Modifier.border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)))
+            .basinca(0.95f, tikla).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Ikon(simge, renk, 16.dp)
@@ -595,8 +628,10 @@ private fun Kaydirici(
     val sekil = RoundedCornerShape(48.dp)
     val kaydirmaAciklamasi = stringResource(R.string.kaydir)
     BoxWithConstraints(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp).clip(sekil).background(Renk.Kart.copy(alpha = 0.92f))
-            .border(1.dp, cerceve, sekil)
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp)
+            .then(if (LocalVideoCami.current != null) Modifier.videoCami(sekil)
+                .border(1.dp, if (gecti) cerceve else Color.White.copy(alpha = 0.16f), sekil)
+            else Modifier.clip(sekil).background(Renk.Kart.copy(alpha = 0.92f)).border(1.dp, cerceve, sekil))
     ) {
         val yarim = constraints.maxWidth / 2f
         // Işık izi: merkezden topuza doğru koyulaşan iz ve topuzun çevresinde yumuşak, yuvarlak parıltı.

@@ -583,6 +583,7 @@ private fun AfisBolumu(ad: String, numara: String) {
             }
             val sure = videoBilgisi?.sureMs ?: 0
             if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO && sure > 0) VideoSecimleri(numara, afis, videoBilgisi!!) { yaz(it) }
+            if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO && sure > 0) VideoZilSecenegi(numara, afis) { yaz(it) }
             if (afis != null) {
                 Text(stringResource(R.string.afis_animasyon), style = yazi(12.sp, 600, Renk.Soluk),
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
@@ -797,4 +798,27 @@ internal fun VideoSecimGorunumu(sure: Long, kareler: List<androidx.compose.ui.gr
             }
         }
     }
+}
+
+/** Kişiye özel videoda: videonun sesi (seçili bölüm) kişinin zil sesi olsun. */
+@Composable
+internal fun VideoZilSecenegi(numara: String, afis: com.erkan.hat.Afis, yaz: (com.erkan.hat.Afis) -> Unit) {
+    val durum = com.erkan.hat.VideoZili.durumlar[com.erkan.hat.numaraAnahtari(numara)]
+    Text(stringResource(R.string.video_zil_bolum), style = yazi(12.sp, 600, Renk.Soluk),
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Anahtar(stringResource(R.string.video_zil), stringResource(R.string.video_zil_aciklama), afis.zilSesi) {
+        com.erkan.hat.VideoZili.durumlar.remove(com.erkan.hat.numaraAnahtari(numara))
+        yaz(afis.copy(zilSesi = it))
+    }
+    val not = when (durum) {
+        com.erkan.hat.VideoZili.Durum.HAZIRLANIYOR -> R.string.video_zil_hazirlaniyor
+        com.erkan.hat.VideoZili.Durum.SES_YOK -> R.string.video_zil_ses_yok
+        com.erkan.hat.VideoZili.Durum.IZIN_YOK -> R.string.video_zil_izin_yok
+        com.erkan.hat.VideoZili.Durum.KISI_YOK -> R.string.video_zil_kisi_yok
+        com.erkan.hat.VideoZili.Durum.HATA -> R.string.video_zil_hata
+        null -> null
+    }
+    if (not != null) Text(stringResource(not), style = yazi(12.sp, 600,
+        if (durum == com.erkan.hat.VideoZili.Durum.HAZIRLANIYOR) Renk.Soluk else Renk.Sari),
+        modifier = Modifier.padding(top = 6.dp))
 }

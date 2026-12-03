@@ -27,7 +27,9 @@ enum class AfisTuru { FOTO, RESIM, RENK, SLAYT, VIDEO }
  */
 data class Afis(val tur: AfisTuru, val palet: Int = 0, val tema: GelenArka? = null, val adet: Int = 0, val numara: String = "",
                 /** Videoda oynayan 15 sn'lik bölümün başı ve kapak karesinin zamanı (ms); videonun dosya adı. */
-                val baslangicMs: Long = 0, val kapakMs: Long = 0, val videoAdi: String = "")
+                val baslangicMs: Long = 0, val kapakMs: Long = 0, val videoAdi: String = "",
+                /** Videonun sesi (seçili bölüm) kişinin zil sesi olsun mu; yalnız kişiye özel videoda. */
+                val zilSesi: Boolean = false)
 
 /** Seçilen videonun süresi ve diskte kapladığı yer. */
 data class VideoBilgisi(val sureMs: Long, val boyut: Long)
@@ -62,7 +64,8 @@ object Afisler {
         return Afis(tur, p.getOrNull(1)?.toIntOrNull()?.coerceIn(0, AfisPaletleri.lastIndex) ?: 0,
             GelenArka.entries.firstOrNull { it.name == p.getOrNull(2) }, p.getOrNull(3)?.toIntOrNull() ?: 0,
             p.getOrNull(4)?.takeIf { it.isNotBlank() } ?: numara,
-            p.getOrNull(5)?.toLongOrNull() ?: 0, p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7).orEmpty())
+            p.getOrNull(5)?.toLongOrNull() ?: 0, p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7).orEmpty(),
+            p.getOrNull(8) == "1")
     }
 
     /** Afişi olan bütün kişiler (Ayarlar > Arama görselleri listesi için). */
@@ -81,11 +84,14 @@ object Afisler {
         sp.edit().apply {
             if (afis == null) remove(k)
             else putString(k, listOf(afis.tur.name, afis.palet.toString(), afis.tema?.name.orEmpty(), afis.adet.toString(),
-                numara, afis.baslangicMs.toString(), afis.kapakMs.toString(), afis.videoAdi.replace('|', ' ')).joinToString("|"))
+                numara, afis.baslangicMs.toString(), afis.kapakMs.toString(), afis.videoAdi.replace('|', ' '),
+                if (afis.zilSesi) "1" else "0").joinToString("|"))
         }.apply()
         // Artık kullanılmayan dosyalar silinir (tür değişince eski resim, slayt ya da video yer kaplamasın).
         if (afis == null || afis.tur != AfisTuru.RESIM) resimDosyasi(numara).delete()
         if (afis == null || afis.tur != AfisTuru.VIDEO) { videoDosyasi(numara).delete(); kapakDosyasi(numara).delete() }
+        // Video sesi zil sesiyse: kapatılınca, video ya da bölüm değişince rehberdeki zil sesi güncellenir.
+        if (numara != GENEL) VideoZili.degisti(ctx, numara, eski, afis)
         val slayt = if (afis?.tur == AfisTuru.SLAYT) afis.adet else 0
         for (i in slayt until maxOf(eski?.adet ?: 0, SLAYT_EN_COK)) slaytDosyasi(numara, i).delete()
         _surum.value++

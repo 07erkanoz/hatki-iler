@@ -298,6 +298,12 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     }
                 },
                 { ArkaPlanAyarlari() },
+                {
+                    Baslik(stringResource(R.string.ekran))
+                    Grup {
+                        Anahtar(stringResource(R.string.hep_dik), stringResource(R.string.hep_dik_aciklama), Gorunum.hepDik) { Gorunum.hepDik = it }
+                    }
+                },
             )
             AyarBolumu.LISTE -> listOf({ ListeAyarlari() })
             AyarBolumu.IZIN -> listOf(
@@ -767,7 +773,7 @@ private fun Secim(baslik: String, secenekler: List<Int>, secili: Int, aciklama: 
 
 /** Açık/kapalı ayarı: solda ad ve açıklama, sağda anahtar. Satırın tamamı dokunulabilir. */
 @Composable
-private fun Anahtar(baslik: String, aciklama: String?, acik: Boolean, degis: (Boolean) -> Unit) {
+internal fun Anahtar(baslik: String, aciklama: String?, acik: Boolean, degis: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .toggleable(acik, role = Role.Switch, onValueChange = degis).heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically) {

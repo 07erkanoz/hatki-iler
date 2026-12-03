@@ -98,8 +98,10 @@ internal fun slaytSirasi(adet: Int, calis: Boolean = true): Int {
  */
 @Composable
 internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs: Long = 0,
-                         ilerleme: androidx.compose.runtime.MutableFloatState? = null) {
+                         ilerleme: androidx.compose.runtime.MutableFloatState? = null, cam: VideoCami? = null) {
     var hazir by remember(dosya) { mutableStateOf(false) }
+    var dokuGorunumu by remember(dosya) { mutableStateOf<TextureView?>(null) }
+    VideoKaresiAl(cam, { dokuGorunumu }, hazir)
     val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(450), label = "video")
     var oynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
     val bas by androidx.compose.runtime.rememberUpdatedState(baslangicMs)
@@ -120,6 +122,7 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
     DisposableEffect(dosya) { onDispose { oynatici?.let { runCatching { it.release() } }; oynatici = null } }
     AndroidView(factory = { c ->
         TextureView(c).apply {
+            dokuGorunumu = this
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(st: SurfaceTexture, en: Int, boy: Int) {
                     val gorunum = this@apply
@@ -167,14 +170,17 @@ private fun kirp(v: TextureView, vEn: Int, vBoy: Int) {
 
 /** Gelen arama ekranında videonun üstü: yazılar okunsun diye fotoğraf temasıyla aynı karartma. */
 @Composable
-internal fun AfisKarartmasi(modifier: Modifier = Modifier, orta: Boolean = false) {
+internal fun AfisKarartmasi(modifier: Modifier = Modifier, orta: Boolean = false, cam: Boolean = false) {
+    // [cam]: düğmeler buzlu camken alt kısım tamamen kararmaz; video düğmelerin arasından görünür.
+    val alt1 = if (cam) Color(0x9008101D) else null
+    val alt2 = if (cam) Color(0xB8080E1B) else null
     // [orta]: genel videoda ortadaki fotoğraf ve isim de okunsun diye orta kısım da karartılır.
     Box(modifier.background(if (orta) Brush.verticalGradient(
         0f to Color.Black.copy(alpha = 0.58f), 0.30f to Color.Black.copy(alpha = 0.30f),
-        0.55f to Color.Black.copy(alpha = 0.30f), 0.75f to Color(0xC008101D), 1f to Color(0xFF080E1B))
+        0.55f to Color.Black.copy(alpha = 0.30f), 0.75f to (alt1 ?: Color(0xC008101D)), 1f to (alt2 ?: Color(0xFF080E1B)))
     else Brush.verticalGradient(
         0f to Color.Black.copy(alpha = 0.64f), 0.22f to Color.Black.copy(alpha = 0.10f),
-        0.43f to Color.Transparent, 0.67f to Color(0xB008101D), 1f to Color(0xFF080E1B))))
+        0.43f to Color.Transparent, 0.67f to (alt1 ?: Color(0xB008101D)), 1f to (alt2 ?: Color(0xFF080E1B)))))
 }
 
 /**
