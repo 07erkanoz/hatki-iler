@@ -856,7 +856,7 @@ private fun sesCikisiSimgesi(tur: SesTuru?): String = when (tur) {
 }
 
 @Composable
-private fun sesCikisiAdi(cikis: SesCikisi, aygitAdi: Boolean = true): String =
+internal fun sesCikisiAdi(cikis: SesCikisi, aygitAdi: Boolean = true): String =
     if (aygitAdi && cikis.ad != null) cikis.ad else stringResource(when (cikis.tur) {
         SesTuru.AHIZE -> R.string.ses_ahize
         SesTuru.HOPARLOR -> R.string.hoparlor
