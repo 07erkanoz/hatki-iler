@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -163,6 +165,7 @@ internal class YuzerCagri(
         ).apply {
             gravity = if (mod == Mod.GELEN) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
             x = if (mod == Mod.GELEN) 0 else 24
+            if (mod == Mod.GORUSME) hapKonumu()?.let { (g, kx, ky) -> gravity = g; x = kx; y = ky }
             // Gölge payı (16 dp) içeride: kart durum çubuğunun 10 dp kadar altından, biraz nefes payıyla açılır.
             y = if (mod == Mod.GELEN) durumCubuguYuksekligi() else 220
         }
@@ -209,6 +212,12 @@ internal class YuzerCagri(
                             val bosluk = (16 * ctx.resources.displayMetrics.density).roundToInt()
                             p.gravity = Gravity.TOP or (if (sol + width / 2 < ekranEn / 2) Gravity.START else Gravity.END)
                             p.x = bosluk
+                            // Güvenli alana sığdır ve bu ekran (kapak / iç) için hatırla.
+                            val ekranBoy = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.height()
+                                else ctx.resources.displayMetrics.heightPixels
+                            p.y = p.y.coerceIn(durumCubuguYuksekligi(), (ekranBoy - height - 48 * ctx.resources.displayMetrics.density).roundToInt()
+                                .coerceAtLeast(durumCubuguYuksekligi()))
+                            hapKonumunuYaz(p.gravity, p.x, p.y)
                             runCatching { wm.updateViewLayout(this, p) }
                         },
                         gizle = { kimlik ->
@@ -253,6 +262,27 @@ internal class YuzerCagri(
             HataKaydi.olay("yüzer pencere açılamadı: ${it.javaClass.simpleName}: ${it.message}")
             if (mod == Mod.GELEN) gelenGorunmedi(Telefon.arama.value.kimlik)
         }
+    }
+
+    /** Kapak ve iç ekran ayrı: o anki ekran genişliğine göre anahtar. */
+    private fun hapAnahtari(): String {
+        val enDp = ctx.resources.configuration.screenWidthDp
+        return if (enDp >= 600) "hap_ic" else "hap_kapak"
+    }
+
+    private fun hapKonumu(): Triple<Int, Int, Int>? {
+        val sp = ctx.getSharedPreferences("yuzer", Context.MODE_PRIVATE)
+        val k = hapAnahtari()
+        if (!sp.contains("${k}_y")) return null
+        val ekranBoy = ctx.resources.displayMetrics.heightPixels
+        val y = sp.getInt("${k}_y", 220).coerceIn(durumCubuguYuksekligi(), (ekranBoy * 0.85f).roundToInt())
+        return Triple(sp.getInt("${k}_g", Gravity.TOP or Gravity.START), sp.getInt("${k}_x", 24), y)
+    }
+
+    private fun hapKonumunuYaz(g: Int, x: Int, y: Int) {
+        val k = hapAnahtari()
+        ctx.getSharedPreferences("yuzer", Context.MODE_PRIVATE).edit()
+            .putInt("${k}_g", g).putInt("${k}_x", x).putInt("${k}_y", y).apply()
     }
 
     @android.annotation.SuppressLint("InternalInsetResource", "DiscouragedApi")
@@ -605,7 +635,9 @@ private fun YuzerGorusmeHapi(
     val sesCikisi by Telefon.sesCikisi.collectAsStateWithLifecycle()
     val arama = gorusme ?: return
     val kimlik = arama.kimlik ?: return
-    val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val kisiAdi = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    // Konferansta ad yerine "Konferans · N kişi".
+    val ad = if (arama.konferans && ek.katilimcilar.isNotEmpty()) stringResource(R.string.konferans_kisi, ek.katilimcilar.size) else kisiAdi
     var acik by remember { mutableStateOf(false) }
     var gecen by remember(arama.baglanma) { mutableLongStateOf(0L) }
     LaunchedEffect(arama.baglanma, arama.hal) {
@@ -660,8 +692,11 @@ private fun YuzerGorusmeHapi(
                                 maxLines = 1,
                             )
                         }
-                        Text(ad, style = yazi(11.sp, 600, Renk.Metin2), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(ad, style = yazi(11.sp, 600, Renk.Metin2), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                            com.erkan.hat.ui.HatRozeti(arama.hatKimligi, boyut = 14.dp)
+                        }
                     }
                 }
                 BekleyenSatiri(ek, Modifier.padding(start = 7.dp, end = 12.dp, bottom = 6.dp))
@@ -673,7 +708,11 @@ private fun YuzerGorusmeHapi(
                     ) {
                         Avatar(ad, 34.dp, numara = arama.numara)
                         Column(Modifier.widthIn(min = 90.dp, max = 140.dp)) {
-                            Text(ad, style = yazi(13.sp, 800, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(ad, style = yazi(13.sp, 800, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false))
+                                com.erkan.hat.ui.HatRozeti(arama.hatKimligi, boyut = 14.dp)
+                            }
                             Text(
                                 if (ek.beklemede) stringResource(R.string.beklemede) + " · " + sure(gecen)
                                 else if (arama.hal == AramaHali.GORUSMEDE) sure(gecen) else stringResource(R.string.araniyor),
@@ -692,6 +731,22 @@ private fun YuzerGorusmeHapi(
                         ) { Ikon(Simge.KAPAT, Renk.Soluk, 14.dp) }
                     }
                     BekleyenSatiri(ek, Modifier)
+                    // İki görüşme: Değiştir her zaman, Birleştir yalnız Android birleştirilebilir derse.
+                    if (ek.diger != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PanelDugmesi(stringResource(R.string.degistir), Renk.Metin, Modifier.weight(1f)) { Telefon.degistir() }
+                        if (ek.birlesebilir) PanelDugmesi(stringResource(R.string.birlestir), Renk.Nane, Modifier.weight(1f)) { Telefon.birlestir() }
+                    }
+                    // Ses çıkışı: ahize, hoparlör, kulaklık / Bluetooth aygıtı adıyla.
+                    if (sesCikisi.secenekler.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        sesCikisi.secenekler.forEach { s ->
+                            val secili = sesCikisi.etkin?.kimlik == s.kimlik
+                            Text(com.erkan.hat.ui.sesCikisiAdi(s), style = yazi(11.5.sp, 700, if (secili) Renk.Nane else Renk.Metin2),
+                                maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                                    .background(if (secili) Renk.Nane.copy(alpha = 0.16f) else Renk.KartOpak)
+                                    .basinca(0.95f, { Telefon.sesCikisiSec(s.kimlik, kimlik) }).padding(horizontal = 10.dp, vertical = 7.dp))
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MiniDugme(if (sessiz) Simge.MIKROFON_KAPALI else Simge.MIKROFON, sessiz) { Telefon.sessizDegistir() }
                         MiniDugme(Simge.HOPARLOR, hoparlorAcik) {
@@ -711,6 +766,12 @@ private fun YuzerGorusmeHapi(
             }
         }
     }
+}
+
+@Composable
+private fun PanelDugmesi(ad: String, renk: Color, modifier: Modifier, tikla: () -> Unit) {
+    Box(modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(renk.copy(alpha = 0.14f)).basinca(0.95f, tikla, ad),
+        contentAlignment = Alignment.Center) { Text(ad, style = yazi(12.sp, 800, renk), maxLines = 1) }
 }
 
 @Composable
