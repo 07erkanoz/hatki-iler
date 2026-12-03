@@ -74,7 +74,9 @@ class GelenActivity : ComponentActivity() {
                 menteseVar = mentese != null || packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
                 lifecycleScope.launch {
                     combine(Telefon.gorusme, Telefon.sesCikisi, durus, gorunur) { arama, ses, durus, gorunur ->
-                        yakinlikGerekli(arama?.aktif == true, ses.etkin?.tur, durus, gorunur)
+                        // Karşı taraf çalarken de (giden arama) kulakta olunur; yalnız gelen çalma hariç.
+                        val suruyor = arama?.hal == AramaHali.GORUSMEDE || arama?.hal == AramaHali.ARANIYOR
+                        yakinlikGerekli(suruyor, ses.etkin?.tur, durus, gorunur)
                     }.collect { tut ->
                         yakinlik?.let {
                             if (tut && !it.isHeld) it.acquire()
@@ -191,9 +193,12 @@ class GelenActivity : ComponentActivity() {
         durus.value = telefonDurusu(ekranKisaKenarDp(), menteseVar, menteseAcisi)
     }
 
-    /** Ekranın (pencerenin değil) kısa kenarı: bölünmüş ekran ya da küçük pencere bunu değiştirmez. */
+    /**
+     * Ekranın kısa kenarı. Tam ekranda pencerenin kendisi esas alınır (Fold kapağında kesin doğru);
+     * yalnız bölünmüş ekranda pencere küçüldüğü için ekranın en büyük pencere boyutuna bakılır.
+     */
     private fun ekranKisaKenarDp(): Int {
-        if (android.os.Build.VERSION.SDK_INT < 30) return resources.configuration.smallestScreenWidthDp
+        if (android.os.Build.VERSION.SDK_INT < 30 || !isInMultiWindowMode) return resources.configuration.smallestScreenWidthDp
         val b = runCatching { windowManager.maximumWindowMetrics.bounds }.getOrNull()
             ?: return resources.configuration.smallestScreenWidthDp
         return (minOf(b.width(), b.height()) / resources.displayMetrics.density).toInt()
