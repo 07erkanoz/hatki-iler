@@ -610,4 +610,9 @@
     <string name="kart_yaklasan">Yaklaşan</string>
     <string name="kart_dogum_gunu">🎂 Doğum günü %1$s (%2$d gün sonra)</string>
     <string name="kart_dogum_gunu_bugun">🎂 Bugün doğum günü</string>
+    <string name="video_kaynak_baslik">Video seç</string>
+    <string name="video_kaynak_galeri">Galeri</string>
+    <string name="video_kaynak_galeri_aciklama">Fotoğraflar ve videolar</string>
+    <string name="video_kaynak_dosyalar">Dosyalar</string>
+    <string name="video_kaynak_dosyalar_aciklama">İndirilenler ve diğer klasörler; galeride görünmeyen videolar için</string>
 </resources>

@@ -299,6 +299,15 @@ open class KapakEkranlariTest {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GUNCELLEME) { _, _, _ -> }
         }
     }
+    @Test fun videoKaynagi() {
+        gorunumuHazirla()
+        kural.cek("$on-video-kaynagi") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.KartOpak).padding(top = 24.dp)) {
+                VideoKaynaklari(galeri = {}, dosyalar = {})
+            }
+        }
+    }
+
     @Test fun videoSecimi() {
         gorunumuHazirla()
         val renkler = intArrayOf(0xFF264653.toInt(), 0xFF2A9D8F.toInt(), 0xFFE9C46A.toInt(), 0xFFF4A261.toInt(), 0xFFE76F51.toInt())
