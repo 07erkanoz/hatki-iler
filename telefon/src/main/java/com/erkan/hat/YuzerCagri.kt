@@ -335,7 +335,14 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
 
     Box(
         Modifier.padding(horizontal = 18.dp, vertical = 16.dp).graphicsLayer {
-            translationY = (1f - giris.value) * -36.dp.toPx() + surukleme.value
+            // Giriş pencerenin dışına taşmaz: kart yukarı kaydırılarak değil, üst kenarından hafifçe büyüyerek açılır.
+            // Eskiden -36 dp yukarıdan iniyordu; pencere içeriği kadar olduğundan üst kısım kesiliyordu ve giriş
+            // animasyonu ilk karede takılırsa (yüzer pencerede kare saati bazen ancak dokununca işliyor) kart
+            // sürüklenene kadar üstü kesik kalıyordu.
+            val o = 0.94f + 0.06f * giris.value
+            scaleX = o; scaleY = o
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            translationY = surukleme.value
             alpha = 1f
         }.pointerInput(kimlik) {
             val esik = 48.dp.toPx()

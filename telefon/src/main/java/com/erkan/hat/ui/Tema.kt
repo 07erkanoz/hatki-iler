@@ -193,14 +193,17 @@ object Gorunum {
         // Önce duvar kağıdının kendi renkleri (ana ekran, yoksa kilit ekranı). Bazı telefonlarda (ör. Samsung'da
         // canlı/video duvar kağıdı ya da tema) bunlar boş döner; o zaman Android 12+'nın duvar kağıdından ürettiği
         // sistem renklerine (Material You) bakılır.
-        val renkler: List<Int> = runCatching {
+        val duvarin: List<Int> = runCatching {
             val wm = android.app.WallpaperManager.getInstance(c)
             val r = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
                 ?: wm.getWallpaperColors(android.app.WallpaperManager.FLAG_LOCK)
             r?.let { listOfNotNull(it.primaryColor, it.secondaryColor, it.tertiaryColor).map { k -> k.toArgb() } }
-        }.getOrNull().orEmpty().ifEmpty { sistemRenkleri(c) }
-        if (renkler.isEmpty()) { _duvarRengi.value = null; _duvarRenkleri.value = emptyList(); return }
-        _duvarRenkleri.value = renkler.map { Color(it) }
+        }.getOrNull().orEmpty()
+        // Mica ve yüzer kart yalnız duvar kağıdının kendi renklerini kullanır; okunamazsa eskisi gibi nane/mavi
+        // yedeğe düşerler (sistem renkleri Mica'nın görünümünü değiştiriyordu). Sistem renkleri yalnız vurgu içindir.
+        _duvarRenkleri.value = duvarin.map { Color(it) }
+        val renkler = duvarin.ifEmpty { sistemRenkleri(c) }
+        if (renkler.isEmpty()) { _duvarRengi.value = null; return }
         val secilen = renkler.take(2).maxByOrNull { renkCanliligi(it) } ?: renkler.first()
         val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(secilen, it) }
         hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
