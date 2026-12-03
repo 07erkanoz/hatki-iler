@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -254,8 +255,15 @@ fun AramalarEkrani(
     // Çift hatta SIM filtresi: null hepsi, değilse o hattın kayıtları.
     val hatlar by com.erkan.hat.Hatlar.liste.collectAsState()
     var simFiltre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val gorunur by remember(gosterilen, simFiltre) { androidx.compose.runtime.derivedStateOf {
-        gosterilen.filter { !KayitSilme.gizliMi(it) && (simFiltre == null || it.hat == simFiltre) }
+    // Zaman filtresi: 0 hepsi, 1 bugün, 7 / 30 son günler.
+    var gunFiltre by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val gorunur by remember(gosterilen, simFiltre, gunFiltre) { androidx.compose.runtime.derivedStateOf {
+        val sinir = when (gunFiltre) {
+            0 -> Long.MIN_VALUE
+            1 -> LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            else -> System.currentTimeMillis() - gunFiltre * 86_400_000L
+        }
+        gosterilen.filter { !KayitSilme.gizliMi(it) && (simFiltre == null || it.hat == simFiltre) && it.zaman >= sinir }
     } }
     // Geri aranan ya da sonra konuşulan cevapsızlar kırmızı kalmaz (bütün geçmişe bakılır, günler arası da).
     val temaslar = remember(gecmis) { com.erkan.hat.sonTemaslar(gecmis) }
@@ -323,8 +331,12 @@ fun AramalarEkrani(
             }
         }
         item {
+            // Kaydedilmiş görünümler: filtre birleşimi bir dokunuşla.
+            GorunumCipleri(sadeceCevapsiz, simFiltre, gunFiltre, hatAdi = { k -> hatlar.firstOrNull { it.kimlik == k }?.ad },
+                uygula = { g -> filtreDegistir(g.cevapsiz); simFiltre = g.hat; gunFiltre = g.gun },
+                modifier = Modifier.padding(top = 18.dp, start = 22.dp, end = 22.dp))
             Row(
-                Modifier.padding(top = 24.dp, start = 22.dp, end = 22.dp, bottom = 6.dp).fillMaxWidth().yuksel(200),
+                Modifier.padding(top = 12.dp, start = 22.dp, end = 22.dp, bottom = 6.dp).fillMaxWidth().yuksel(200),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.gecmis).uppercase(), style = BolumBasligi, modifier = Modifier.weight(1f))
@@ -335,6 +347,14 @@ fun AramalarEkrani(
                     Segment(stringResource(R.string.tumu), !sadeceCevapsiz, Renk.Basili, Renk.Metin) { filtreDegistir(false) }
                     Segment(stringResource(R.string.cevapsiz) + if (cevapsizSayi > 0) " · $cevapsizSayi" else "",
                         sadeceCevapsiz, Color(0xFF3A1416), Renk.KirmiziAcik) { filtreDegistir(true) }
+                }
+            }
+            Row(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 4.dp).fillMaxWidth()
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to stringResource(R.string.her_zaman_zaman), 1 to stringResource(R.string.bugun),
+                    7 to stringResource(R.string.son_gun, 7), 30 to stringResource(R.string.son_gun, 30)).forEach { (g, ad) ->
+                    Segment(ad, gunFiltre == g, Renk.Basili, Renk.Metin) { gunFiltre = g }
                 }
             }
             if (hatlar.size >= 2) Row(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 4.dp).fillMaxWidth(),
