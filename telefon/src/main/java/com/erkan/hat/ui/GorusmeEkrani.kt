@@ -320,7 +320,7 @@ internal fun GorusmeEkrani(
                 birlestir = birlestir?.takeIf { ek.birlesebilir && baglandi },
                 modifier = Modifier.padding(bottom = 10.dp, start = if (ciftBolme) 0.dp else 14.dp, end = if (ciftBolme) 0.dp else 14.dp),
             )
-            else if (konferans && ek.katilimcilar.isNotEmpty()) KonferansBolumu(
+            else if (konferans && ek.katilimcilar.isNotEmpty() && ciftBolme) KonferansBolumu(
                 ek.katilimcilar, ayir = { id -> konferansAyir?.invoke(id) }, kapat = { id -> konferansKapat?.invoke(id) },
                 modifier = Modifier.padding(bottom = 10.dp, start = if (ciftBolme) 0.dp else 14.dp, end = if (ciftBolme) 0.dp else 14.dp),
             )
@@ -573,7 +573,8 @@ internal fun GorusmeEkrani(
                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
                     ) {
                         Ikon(Simge.TELEFON, Renk.KirmiziKoyu, 26.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
-                        Text(stringResource(R.string.bitir), style = yazi(19.sp, 700, Renk.KirmiziKoyu, 0.2.sp))
+                        Text(stringResource(if (konferans && ek.katilimcilar.isNotEmpty()) R.string.konferansi_bitir else R.string.bitir),
+                            style = yazi(19.sp, 700, Renk.KirmiziKoyu, 0.2.sp))
                     }
                 }
             }
@@ -654,6 +655,7 @@ internal fun GorusmeEkrani(
                     katilimcilar = ek.katilimcilar,
                     ayir = { id -> konferansSayfasi = false; konferansAyir?.invoke(id) },
                     kapat = { id -> konferansKapat?.invoke(id) },
+                    bitir = { konferansSayfasi = false; bitir() },
                 )
             }
         }
@@ -731,6 +733,7 @@ private fun KonferansKatilimciSayfasi(
     katilimcilar: List<KonferansKatilimcisi>,
     ayir: (String) -> Unit,
     kapat: (String) -> Unit,
+    bitir: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -749,18 +752,14 @@ private fun KonferansKatilimciSayfasi(
                         Text(numaraBicimi(k.numara), style = yazi(12.sp, 500, Renk.Soluk), maxLines = 1)
                     }
                 }
-                if (k.ayrilabilir) {
-                    Text(stringResource(R.string.konferanstan_ayir), style = yazi(12.sp, 700, Renk.Nane),
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Nane.copy(alpha = 0.14f))
-                            .basinca(0.94f, { ayir(k.kimlik) }).padding(horizontal = 10.dp, vertical = 7.dp))
-                }
-                if (k.cikarilabilir) Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.18f))
-                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.konferanstan_cikar, kad)),
-                    contentAlignment = Alignment.Center) {
-                    Ikon(Simge.TELEFON, Renk.Kirmizi, 16.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
-                }
+                KatilimciEylemleri(k, kad, ayir, kapat)
             }
         }
+        if (bitir != null) Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Renk.Kirmizi)
+                .basinca(0.97f, bitir, stringResource(R.string.konferansi_bitir)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) { Text(stringResource(R.string.konferansi_bitir), style = yazi(15.sp, 750, Renk.KirmiziKoyu)) }
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -1077,13 +1076,7 @@ private fun KonferansBolumu(katilimcilar: List<KonferansKatilimcisi>, ayir: (Str
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Avatar(kad, 34.dp, numara = k.numara)
                 Text(kad, style = yazi(14.5.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (k.ayrilabilir) Text(stringResource(R.string.konferanstan_ayir), style = yazi(12.sp, 800, Renk.Nane),
-                    modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(Renk.Kart)
-                        .basinca(0.95f, { ayir(k.kimlik) }).padding(horizontal = 11.dp, vertical = 6.dp))
-                if (k.cikarilabilir) Box(Modifier.size(30.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
-                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.konferanstan_cikar, kad)), contentAlignment = Alignment.Center) {
-                    Ikon(Simge.TELEFON, Renk.Kirmizi, 14.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
-                }
+                KatilimciEylemleri(k, kad, ayir, kapat)
             }
         }
     }
@@ -1109,4 +1102,15 @@ private fun YiginAvatar(katilimcilar: List<KonferansKatilimcisi>, boyut: Dp, mod
             Text("+$fazla", style = yazi((boyut.value * 0.3f).sp, 800, Renk.Metin))
         }
     }
+}
+
+/** Katılımcı eylemleri: hedefi adıyla duyurulur (TalkBack); operatör izin vermiyorsa o eylem görünmez. */
+@Composable
+private fun KatilimciEylemleri(k: KonferansKatilimcisi, kad: String, ayir: (String) -> Unit, kapat: (String) -> Unit) {
+    if (k.ayrilabilir) Text(stringResource(R.string.ayri_konus), style = yazi(12.sp, 800, Renk.Nane), maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Renk.Nane.copy(alpha = 0.14f))
+            .basinca(0.95f, { ayir(k.kimlik) }, stringResource(R.string.ayri_konus_hedef, kad)).padding(horizontal = 10.dp, vertical = 7.dp))
+    if (k.cikarilabilir) Text(stringResource(R.string.cikar), style = yazi(12.sp, 800, Renk.Kirmizi), maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Renk.Kirmizi.copy(alpha = 0.14f))
+            .basinca(0.95f, { kapat(k.kimlik) }, stringResource(R.string.konferanstan_cikar, kad)).padding(horizontal = 10.dp, vertical = 7.dp))
 }

@@ -617,4 +617,8 @@
     <string name="video_kaynak_dosyalar_aciklama">İndirilenler ve diğer klasörler; galeride görünmeyen videolar için</string>
     <string name="konferanstan_cikar">%1$s konferanstan çıkar</string>
     <string name="konferans_kisi">Konferans · %1$d kişi</string>
+    <string name="ayri_konus">Ayrı konuş</string>
+    <string name="ayri_konus_hedef">%1$s ile ayrı konuş</string>
+    <string name="cikar">Çıkar</string>
+    <string name="konferansi_bitir">Konferansı bitir</string>
 </resources>
