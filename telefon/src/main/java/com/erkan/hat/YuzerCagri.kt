@@ -90,7 +90,7 @@ import kotlin.math.sin
 internal class YuzerCagri(
     private val ctx: Context,
     /** Gelen arama kartı açılıp ekranda görünmezse çağrılır: hizmet sistemin üstten düşen bildirimine döner. */
-    private val gelenGorunmedi: () -> Unit = {},
+    private val gelenGorunmedi: (String?) -> Unit = {},
 ) {
     private enum class Mod { YOK, GELEN, GORUSME }
 
@@ -173,8 +173,20 @@ internal class YuzerCagri(
                 when (mod) {
                     Mod.GELEN -> YuzerGelenKarti(
                         tamEkranAc = { kimlik ->
-                            runCatching { ctx.startActivity(GelenActivity.niyet(ctx, kimlik)) }
-                            kapat()
+                            // Kart hemen kaldırılmaz: tam ekran gerçekten açılana kadar gizli bekler; açılmazsa geri gelir
+                            // (arama kartsız ve ekransız kalmasın).
+                            val v = this
+                            val acildi = runCatching { ctx.startActivity(GelenActivity.niyet(ctx, kimlik)) }.isSuccess
+                            if (!acildi) return@YuzerGelenKarti
+                            v.visibility = android.view.View.INVISIBLE
+                            v.postDelayed({
+                                if (pencere !== v) return@postDelayed
+                                if (Telefon.ekranGorunur.value || Telefon.arama.value.kimlik != kimlik) kapat()
+                                else {
+                                    HataKaydi.olay("karttan tam ekran açılmadı; kart geri getirildi")
+                                    v.visibility = android.view.View.VISIBLE
+                                }
+                            }, 1500)
                         },
                     )
                     Mod.GORUSME -> YuzerGorusmeHapi(
@@ -221,15 +233,25 @@ internal class YuzerCagri(
             HataKaydi.olay("yüzer pencere eklendi: $mod")
             // Tek pencere: kart açıldıktan sonra sistemin üstten düşen bildirimi hiç gösterilmez (iki ayrı yüzer pencere
             // çıkıyordu). Yalnız durum hata kaydına yazılır; sisteme dönüş sadece pencere hiç eklenemezse (aşağıda).
-            if (mod == Mod.GELEN) view.postDelayed({
-                if (pencere !== view) return@postDelayed
-                HataKaydi.olay("yüzer gelen kartı ${view.width}x${view.height} gösterilen=${view.isShown} " +
-                    "bağlı=${view.isAttachedToWindow} girişBitti=$gelenKartiCizildi")
-            }, 2000)
+            if (mod == Mod.GELEN) {
+                val kimlik = Telefon.arama.value.kimlik
+                view.postDelayed({
+                    if (pencere !== view) return@postDelayed
+                    HataKaydi.olay("yüzer gelen kartı ${view.width}x${view.height} gösterilen=${view.isShown} " +
+                        "bağlı=${view.isAttachedToWindow} girişBitti=$gelenKartiCizildi")
+                    // Pencere eklendi ama ekranda değil: hâlâ çalıyorsa bir kez Android bildirimine dönülür.
+                    val calan = Telefon.arama.value
+                    if ((!view.isAttachedToWindow || view.width == 0 || view.height == 0) &&
+                        calan.hal == AramaHali.CALIYOR && calan.kimlik == kimlik) {
+                        kapat()
+                        gelenGorunmedi(kimlik)
+                    }
+                }, 2000)
+            }
         }.onFailure {
             yeniSahip.bitir()
             HataKaydi.olay("yüzer pencere açılamadı: ${it.javaClass.simpleName}: ${it.message}")
-            if (mod == Mod.GELEN) gelenGorunmedi()
+            if (mod == Mod.GELEN) gelenGorunmedi(Telefon.arama.value.kimlik)
         }
     }
 
@@ -367,7 +389,8 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                 (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.9f)) using
                 androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
         }, contentAlignment = Alignment.TopCenter, label = "acilir") { hap ->
-            if (hap) GelenHap(ad, arama.numara, p, ac = { kucuk = false }, reddet = reddet, cevapla = cevapla)
+            if (hap) GelenHap(ad, arama.numara, p, ac = { kucuk = false }, reddet = reddet, cevapla = cevapla,
+                cevaplaAdi = stringResource(if (suren != null) R.string.beklet_ve_cevapla else R.string.cevapla))
             else {
                 val sekil = RoundedCornerShape(30.dp)
                 Column(
@@ -432,7 +455,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(top = 8.dp, end = 5.dp).fillMaxWidth().clip(RoundedCornerShape(21.dp))
                                 .border(1.dp, p.kenar, RoundedCornerShape(21.dp))
-                                .basinca(0.97f, { Telefon.kapatVeCevapla(kimlik) }).padding(vertical = 11.dp))
+                                .basinca(0.97f, { Telefon.kapatVeCevapla(kimlik, suren?.kimlik) }).padding(vertical = 11.dp))
                     } else Row(Modifier.padding(top = 15.dp, end = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         KartDugmesi(Modifier.weight(1f), stringResource(R.string.reddet), RetKirmizi, 135f, reddet)
                         KartDugmesi(Modifier.weight(1f), stringResource(R.string.cevapla), CevapYesil, 0f, cevapla,
@@ -548,7 +571,8 @@ private fun Kisayol(simge: String, ad: String, renk: Color, tikla: () -> Unit) {
 
 /** Küçültülmüş gelen arama: üstte hap; dokununca kart geri açılır, iki küçük düğme doğrudan reddeder / cevaplar. */
 @Composable
-private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit, reddet: () -> Unit, cevapla: () -> Unit) {
+private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit, reddet: () -> Unit, cevapla: () -> Unit,
+                     cevaplaAdi: String) {
     val sekil = RoundedCornerShape(26.dp)
     Row(
         Modifier.height(52.dp).shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black).clip(sekil)
@@ -558,8 +582,10 @@ private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit
         Avatar(ad, 38.dp, numara = numara)
         Text(ad, style = yazi(14.sp, 650, p.metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 160.dp))
+        val reddetAdi = stringResource(R.string.reddet)
         listOf(Triple(RetKirmizi, 135f, reddet), Triple(CevapYesil, 0f, cevapla)).forEach { (zemin, donus, eylem) ->
-            Box(Modifier.size(38.dp).clip(CircleShape).background(zemin).basinca(0.9f, eylem), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(zemin)
+                .basinca(0.9f, eylem, if (eylem === reddet) reddetAdi else cevaplaAdi), contentAlignment = Alignment.Center) {
                 Ikon(Simge.TELEFON, Color.White, 18.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = donus })
             }
         }

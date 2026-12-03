@@ -16,11 +16,15 @@ data class Arama(
 /** Android, giden aramada hat seçimi bekliyor ("her seferinde sor"): seçilecek hatlar. */
 data class HatSecimi(val kimlik: String, val numara: String, val secenekler: List<SimHat>)
 
-data class KonferansKatilimcisi(val kimlik: String, val numara: String, val ayrilabilir: Boolean = false)
+/** [ayrilabilir]: ayrı görüşmeye alınabilir; [cikarilabilir]: operatör konferanstan tek başına çıkarmaya izin veriyor. */
+data class KonferansKatilimcisi(val kimlik: String, val numara: String, val ayrilabilir: Boolean = false,
+    val cikarilabilir: Boolean = true)
 
 data class CagriSonu(val numara: String, val sureSn: Long = 0, val nedenKodu: Int = 0,
     /** Başarısız giden aramada otomatik tekrar: kaçıncı deneme (1…), 0 ise yok. */
-    val tekrarDenemesi: Int = 0, val tekrarSiniri: Int = 0)
+    val tekrarDenemesi: Int = 0, val tekrarSiniri: Int = 0,
+    /** Aramanın yapıldığı hat (Telecom hesap kimliği); tekrar arama aynı hattan yapılır. */
+    val hatKimligi: String = "")
 
 /**
  * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);
@@ -35,6 +39,8 @@ data class Ek(
     val digerBeklemede: Boolean = false,
     val birlesebilir: Boolean = false,
     val bekletilebilir: Boolean = false,
+    /** Telecom şu an yeni arama eklenmesine izin veriyor (InCallService.canAddCall). */
+    val eklenebilir: Boolean = true,
     val katilimcilar: List<KonferansKatilimcisi> = emptyList(),
 )
 

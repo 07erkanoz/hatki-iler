@@ -344,7 +344,7 @@ internal fun GorusmeEkrani(
                     Kontrol(Simge.BEKLET, stringResource(if (beklemede) R.string.devam else R.string.beklet), beklemede, sekil,
                         tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, modifier = Modifier.weight(1f))
                     Kontrol(Simge.ARTI, stringResource(R.string.ekle_kisa), false, sekil,
-                        tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, modifier = Modifier.weight(1f))
+                        tikla = aramaEkle?.takeIf { baglandi && ek.diger == null && ek.eklenebilir }, modifier = Modifier.weight(1f))
                     Kontrol(Simge.KALEM, stringResource(R.string.not_kisa), notAcik, sekil,
                         tikla = numara.takeIf { it.isNotBlank() }?.let { { notAcik = !notAcik; if (notAcik) tuslar = false } },
                         modifier = Modifier.weight(1f))
@@ -542,7 +542,7 @@ internal fun GorusmeEkrani(
                                 tikla = beklet?.takeIf { baglandi && (ek.bekletilebilir || beklemede) }, boyut = buyuk,
                                 modifier = Modifier.weight(1f).yuksel(340, 22.dp))
                             Kontrol(Simge.ARTI, stringResource(R.string.arama_ekle), false, sekil,
-                                tikla = aramaEkle?.takeIf { baglandi && ek.diger == null }, boyut = buyuk,
+                                tikla = aramaEkle?.takeIf { baglandi && ek.diger == null && ek.eklenebilir }, boyut = buyuk,
                                 modifier = Modifier.weight(1f).yuksel(380, 22.dp))
                             Kontrol(Simge.KISI, stringResource(R.string.gorusme_kisi), false, sekil,
                                 tikla = numara.takeIf { it.isNotBlank() }?.let { n -> {
@@ -754,8 +754,8 @@ private fun KonferansKatilimciSayfasi(
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Nane.copy(alpha = 0.14f))
                             .basinca(0.94f, { ayir(k.kimlik) }).padding(horizontal = 10.dp, vertical = 7.dp))
                 }
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.18f))
-                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.kapat)),
+                if (k.cikarilabilir) Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.18f))
+                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.konferanstan_cikar, kad)),
                     contentAlignment = Alignment.Center) {
                     Ikon(Simge.TELEFON, Renk.Kirmizi, 16.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
                 }
@@ -1080,8 +1080,8 @@ private fun KonferansBolumu(katilimcilar: List<KonferansKatilimcisi>, ayir: (Str
                 if (k.ayrilabilir) Text(stringResource(R.string.konferanstan_ayir), style = yazi(12.sp, 800, Renk.Nane),
                     modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(Renk.Kart)
                         .basinca(0.95f, { ayir(k.kimlik) }).padding(horizontal = 11.dp, vertical = 6.dp))
-                Box(Modifier.size(30.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
-                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.kapat)), contentAlignment = Alignment.Center) {
+                if (k.cikarilabilir) Box(Modifier.size(30.dp).clip(CircleShape).background(Renk.Kirmizi.copy(alpha = 0.16f))
+                    .basinca(0.92f, { kapat(k.kimlik) }, stringResource(R.string.konferanstan_cikar, kad)), contentAlignment = Alignment.Center) {
                     Ikon(Simge.TELEFON, Renk.Kirmizi, 14.dp, dolu = true, modifier = Modifier.graphicsLayer { rotationZ = 135f })
                 }
             }

@@ -396,7 +396,7 @@ object Telefon {
         val n = arananNumarayiHazirla(numara)
         if (n.isEmpty()) return
         val karar = if (hat != null) Hatlar.Karar(hat, false) else Hatlar.karar(n)
-        if (karar.sor) { _hatSorusu.value = n; return }
+        if (karar.sor) { hatSorusuGoruntulu = goruntulu; _hatSorusu.value = n; return }
         sonAranan = n
         val ekler = Bundle().apply {
             karar.hat?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it.tutamac) }
@@ -411,11 +411,22 @@ object Telefon {
     /** Hat seçim sayfasından: seçilen hattan arar; [hatirla] ise bu kişi bir daha sorulmadan bu hattan aranır. */
     fun hatlaAra(numara: String, hat: SimHat, hatirla: Boolean) {
         _hatSorusu.value = null
+        val goruntulu = hatSorusuGoruntulu
+        hatSorusuGoruntulu = false
         if (hatirla) Hatlar.kisiHattiYaz(numara, hat)
-        ara(numara, hat)
+        ara(numara, hat, goruntulu = goruntulu)
     }
 
-    fun hatSorusunuKapat() { _hatSorusu.value = null }
+    /** Hat sorusu açıkken bekleyen aramanın görüntülü olup olmadığı (seçimden sonra sesliye dönmesin). */
+    private var hatSorusuGoruntulu = false
+
+    fun hatSorusunuKapat() { _hatSorusu.value = null; hatSorusuGoruntulu = false }
+
+    /** Tekrar arama: aynı hattan (hat artık yoksa normal hat tercihiyle). */
+    fun tekrarAra(sonu: CagriSonu) {
+        val hat = Hatlar.liste.value.firstOrNull { it.kimlik == sonu.hatKimligi && sonu.hatKimligi.isNotBlank() }
+        ara(sonu.numara, hat)
+    }
 
     /** Android'in beklediği hat seçimi: seçilen hesap Telecom'a bildirilir, arama o hattan başlar. */
     fun hatSec(kimlik: String, hat: SimHat, hatirla: Boolean) {
@@ -471,18 +482,29 @@ object Telefon {
         return ok
     }
 
-    internal fun kapatVeCevapla(gelenKimlik: String?) {
-        val aktif = acik().firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE } ?: acik().firstOrNull()
-        aktif?.let { runCatching { it.disconnect() } }
+    /**
+     * Süren görüşmeyi kapatıp gelen aramayı cevaplar. Önce iki hedef de doğrulanır: gelen arama artık çalmıyorsa
+     * (arayan bu arada kapattıysa) hiçbir şey kapatılmaz. [surenKimlik] verilirse yalnız o görüşme kapatılır.
+     */
+    internal fun kapatVeCevapla(gelenKimlik: String?, surenKimlik: String? = null): Boolean = runCatching {
+        val gelen = cagri(gelenKimlik)?.takeIf { it.telecomDurumu == Call.STATE_RINGING } ?: return false
+        val surenler = acik().filter { it !== gelen }
+        val suren = surenKimlik?.let { k -> cagri(k)?.takeIf { c -> surenler.any { it === c } } }
+            ?: surenler.firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE } ?: surenler.firstOrNull()
+        // Kapatmadan hemen önce son kez: gelen hâlâ çalıyor mu.
+        if (gelen.telecomDurumu != Call.STATE_RINGING) return false
+        suren?.disconnect()
         cagriEylemi(gelenKimlik, CagriEylemi.CEVAPLA)
-    }
+    }.onFailure { android.util.Log.w("Hat", "Kapat ve cevapla başarısız", it) }.getOrDefault(false)
 
     internal fun konferanstanAyir(kimlik: String) {
         cagri(kimlik)?.let { runCatching { it.splitFromConference() } }
     }
 
     internal fun konferanstanCikar(kimlik: String) {
-        cagri(kimlik)?.let { runCatching { it.disconnect() } }
+        // İşlem anında da denetlenir: operatör tek kişiyi çıkarmaya izin vermiyorsa bütün konferans kapanmasın.
+        cagri(kimlik)?.takeIf { it.parent != null && it.details.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE) }
+            ?.let { runCatching { it.disconnect() } }
     }
 
     internal fun sonBiteniTemizle() { _sonBiten.value = null }
@@ -513,6 +535,10 @@ object Telefon {
     private val _ek = MutableStateFlow(Ek())
     val ek: StateFlow<Ek> = _ek
 
+    /** Telecom yeni arama eklemeye izin veriyor mu (HatServisi günceller). */
+    @Volatile internal var aramaEklenebilir: Boolean = true
+        set(v) { field = v; ana.post { durumYaz() } }
+
     private fun acik(): List<Call> = oturumlar.cagrilar.filter {
         val hal = aramaHali(it)
         (hal == AramaHali.GORUSMEDE || hal == AramaHali.ARANIYOR) && it.parent == null
@@ -531,9 +557,13 @@ object Telefon {
     fun birlestir() {
         val l = acik()
         val a = l.firstOrNull { it.telecomDurumu == Call.STATE_ACTIVE } ?: return
-        val b = l.firstOrNull { it !== a && (a.conferenceableCalls.contains(it)) }
+        val b = l.firstOrNull { it !== a && birlestirilebilir(a, it) }
         if (b != null) a.conference(b) else if (a.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) a.mergeConference()
     }
+
+    /** İki arama gerçekten birleştirilebilir mi: biri ötekini birleştirilebilir listesinde gösteriyor. */
+    private fun birlestirilebilir(a: Call, b: Call): Boolean =
+        a.conferenceableCalls.contains(b) || b.conferenceableCalls.contains(a)
 
     /** Görüşmedeyken yeni numara çevirmek için tuş takımını açar; Telecom süreni kendisi bekletir. */
     fun aramaEkle() {
@@ -684,17 +714,19 @@ object Telefon {
         hatSecimiDenetle()
         val giden = runCatching { c.details.callDirection == Call.Details.DIRECTION_OUTGOING }.getOrDefault(false)
         val kendimKapattim = kendimKapattim(nedenKodu)
-        val basarisiz = sureSn == 0L && !kendimKapattim
+        // Başarısız: hiç bağlanmadı (süre yuvarlaması değil; 1 sn'den kısa bağlı görüşme başarısız sayılmaz).
+        val baglandi = bitenBilgi.baglanma > 0L
+        val basarisiz = !baglandi && !kendimKapattim
         val anahtar = numaraAnahtari(bitenBilgi.numara)
         // Otomatik tekrar arama: giden arama bağlanmadıysa (meşgul, cevap yok, ulaşılamıyor) ayardaki sayı kadar.
         val sinir = com.erkan.hat.ui.Gorunum.otoTekrar
         val deneme = if (giden && basarisiz && sinir > 0 && anahtar.isNotBlank()) (tekrarSayaci[anahtar] ?: 0) + 1 else 0
         if (deneme in 1..sinir) tekrarSayaci[anahtar] = deneme else tekrarSayaci.remove(anahtar)
         val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
-        val ozetGoster = ozetGosterilsin(ozetModu, giden, sureSn, nedenKodu)
+        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu)
         if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
-                tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir)
+                tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi)
         }
         yenileyiPlanla(gecmisYenileme)
     }
@@ -773,7 +805,8 @@ object Telefon {
                     val cno = if (cocuk.details.handlePresentation == TelecomManager.PRESENTATION_ALLOWED) {
                         cocuk.details.handle?.schemeSpecificPart.orEmpty()
                     } else ""
-                    KonferansKatilimcisi(cid, cno, cocuk.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE))
+                    KonferansKatilimcisi(cid, cno, cocuk.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE),
+                        cikarilabilir = cocuk.details.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE))
                 }
             } else emptyList()
             Ek(
@@ -782,9 +815,12 @@ object Telefon {
                 digerKimlik = diger?.let { oturumlar.kimlik(it) },
                 digerBaglanma = diger?.details?.connectTimeMillis ?: 0,
                 digerBeklemede = diger?.telecomDurumu == Call.STATE_HOLDING,
-                birlesebilir = diger != null && (c.conferenceableCalls.isNotEmpty() || c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)),
+                // Birleştir: öteki arama bu aramayla birleştirilebilir (ya da süren konferansa katılabilir).
+                birlesebilir = diger != null && (birlestirilebilir(c, diger) ||
+                    (c.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) && c.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE))),
                 bekletilebilir = c.details.can(Call.Details.CAPABILITY_HOLD) || c.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
                 katilimcilar = katilimcilar,
+                eklenebilir = aramaEklenebilir,
             )
         }
         val gorusme = c?.let(::aramaBilgisi)
@@ -805,16 +841,16 @@ internal fun kendimKapattim(nedenKodu: Int): Boolean =
         nedenKodu == android.telecom.DisconnectCause.REJECTED
 
 /**
- * Görüşme sonu özeti çıksın mı. [mod]: 0 her zaman, 1 başarısızda, 2 kapalı.
+ * Görüşme sonu özeti çıksın mı. [mod]: 0 her zaman, 1 başarısızda, 2 kapalı. [baglandi]: görüşme hiç bağlandı mı.
  * Bağlanmadan kendi kapattığın ya da reddettiğin aramada hiç çıkmaz. "Başarısızda" yalnız bağlanamayan giden
  * aramalar içindir (meşgul, cevap yok, ulaşılamıyor); reddedilen ya da cevapsız gelen aramada çıkmaz.
  */
-internal fun ozetGosterilsin(mod: Int, giden: Boolean, sureSn: Long, nedenKodu: Int): Boolean {
+internal fun ozetGosterilsin(mod: Int, giden: Boolean, baglandi: Boolean, nedenKodu: Int): Boolean {
     val kendim = kendimKapattim(nedenKodu)
-    if (sureSn == 0L && kendim) return false
+    if (!baglandi && kendim) return false
     return when (mod) {
         0 -> true
-        1 -> giden && sureSn == 0L
+        1 -> giden && !baglandi
         else -> false
     }
 }

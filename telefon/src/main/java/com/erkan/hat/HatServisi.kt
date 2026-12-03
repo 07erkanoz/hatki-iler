@@ -56,17 +56,43 @@ class HatServisi : InCallService() {
             Telefon.degisti(call)
             bildir()
         }
+
+        // Konferans: katılımcı ayrılınca / eklenince, üst arama değişince ve birleştirilebilirlik değişince ekran
+        // hemen güncellensin (yalnız durum ve ayrıntı olaylarına bakınca eski kalabiliyordu).
+        override fun onChildrenChanged(call: Call, children: MutableList<Call>) {
+            Telefon.degisti(call)
+            bildir()
+        }
+
+        override fun onParentChanged(call: Call, parent: Call?) {
+            Telefon.degisti(call)
+            bildir()
+        }
+
+        override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) {
+            Telefon.degisti(call)
+            bildir()
+        }
+    }
+
+    override fun onCanAddCallChanged(canAddCall: Boolean) {
+        Telefon.aramaEklenebilir = canAddCall
     }
 
     override fun onCreate() {
         super.onCreate()
-        yuzerCagri = YuzerCagri(this) {
-            // Yüzer kart hiç açılamadı: bu arama için karar yeniden verilir (Android bildirimi, sesli).
-            yuzerBasarisizKimlik = bildirilenCalanKimlik
+        yuzerCagri = YuzerCagri(this) { kimlik ->
+            // Yüzer kart açılamadı ya da ekranda görünmedi: bu arama için karar bir kez yeniden verilir (Android
+            // bildirimi, sesli). Kimlik doğrudan karttan gelir; bildirim henüz yazılmamış olsa da doğru aramaya bağlanır.
+            val hedef = kimlik ?: bildirilenCalanKimlik ?: return@YuzerCagri
+            if (yuzerBasarisizKimlik == hedef) return@YuzerCagri
+            yuzerBasarisizKimlik = hedef
             bildirilenCalanKimlik = null
             Telefon.gelenKarari = null
-            bildir()
+            // Kartın içinden eşzamanlı çağrılabilir: yeniden deneme döngüye girmesin diye sıradaki karede.
+            ana.post { runCatching { bildir() } }
         }
+        Telefon.aramaEklenebilir = canAddCall()
         Telefon.servisBasladi(this)
         runCatching {
             val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
