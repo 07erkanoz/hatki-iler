@@ -78,6 +78,9 @@ val VurguRenkleri = listOf(
 /** Görüşme ekranındaki ışıma. */
 enum class Isima { KISI, TEMA, YOK }
 
+/** Görüşme ekranının teması. HAT bugünkü görünümdür ve varsayılandır. */
+enum class GorusmeTemasi { HAT, HALKALAR, PANO, YILDIZ, KART, TOPO, KUM }
+
 /**
  * Seçili tema ve arama ekranı seçenekleri. Compose durumu olduğundan değişince bütün ekranlar hemen yeniden çizilir;
  * her değişiklik [Tercih]'e yazılır.
@@ -90,6 +93,8 @@ object Gorunum {
     private val _akanYazi = mutableStateOf(false)
     private val _hepDik = mutableStateOf(false)
     private val _isima = mutableIntStateOf(0)
+    private val _gorusmeTemasi = mutableIntStateOf(0)
+    private val _kumDakika = mutableIntStateOf(10)
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
     private val _tamEkran = mutableStateOf(false)
@@ -128,6 +133,8 @@ object Gorunum {
         _akanYazi.value = Tercih.sayi("akan_yazi", 0) == 1
         _hepDik.value = Tercih.sayi("hep_dik", 0) == 1
         _isima.intValue = Tercih.sayi("isima", 0).coerceIn(0, Isima.entries.size - 1)
+        _gorusmeTemasi.intValue = Tercih.sayi("gorusme_temasi", 0).coerceIn(0, GorusmeTemasi.entries.size - 1)
+        _kumDakika.intValue = Tercih.sayi("kum_dakika", 10).coerceIn(1, 120)
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
         // Telefon kullanılırken gelen arama: One UI gibi varsayılan yüzen pencere. Eski "tam_ekran" tercihi varsayılanı
@@ -223,6 +230,13 @@ object Gorunum {
     var isima: Isima
         get() = Isima.entries[_isima.intValue]
         set(v) { _isima.intValue = v.ordinal; Tercih.sayiYaz("isima", v.ordinal) }
+    var gorusmeTemasi: GorusmeTemasi
+        get() = GorusmeTemasi.entries[_gorusmeTemasi.intValue]
+        set(v) { _gorusmeTemasi.intValue = v.ordinal; Tercih.sayiYaz("gorusme_temasi", v.ordinal) }
+    /** Dolan kum temasında ekranın kaç dakikada dolacağı. */
+    var kumDakika: Int
+        get() = _kumDakika.intValue
+        set(v) { _kumDakika.intValue = v.coerceIn(1, 120); Tercih.sayiYaz("kum_dakika", _kumDakika.intValue) }
     var yuvarlak: Boolean
         get() = _yuvarlak.value
         set(v) { _yuvarlak.value = v; Tercih.sayiYaz("yuvarlak", if (v) 1 else 0) }
