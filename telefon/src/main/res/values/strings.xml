@@ -574,4 +574,15 @@
     <string name="guncelleme_hata_uyumsuz">Bu telefonla uyumsuz</string>
     <string name="guncelleme_hata_engel">Kurulum engellendi</string>
     <string name="guncelleme_izin_aciklama">Hat\'ın güncellemeyi kurabilmesi için açılan sayfada \"Bu kaynaktan izin ver\"i açıp geri dönün. Güncelleme kendiliğinden devam eder.</string>
+    <string name="ekran">Ekran</string>
+    <string name="hep_dik">Hep dik</string>
+    <string name="hep_dik_aciklama">Telefon yan çevrilince ekran dönmez. Uygulama, gelen arama ve görüşme ekranı dik kalır; Fold iç ekranında da.</string>
+    <string name="video_zil_bolum">Ses</string>
+    <string name="video_zil">Videonun sesi zil sesi olsun</string>
+    <string name="video_zil_aciklama">Gelen aramada zil sesi yerine videonun sesi, seçili bölümden başlayarak çalar. Telefon sessiz ya da titreşimdeyse çalmaz.</string>
+    <string name="video_zil_hazirlaniyor">Zil sesi hazırlanıyor…</string>
+    <string name="video_zil_ses_yok">Bu videonun sesi zil sesi olarak kullanılamıyor.</string>
+    <string name="video_zil_izin_yok">Rehbere yazma izni gerekli.</string>
+    <string name="video_zil_kisi_yok">Bu numara rehberde kayıtlı değil; zil sesi yalnızca rehberdeki kişilere atanabilir.</string>
+    <string name="video_zil_hata">Zil sesi hazırlanamadı.</string>
 </resources>

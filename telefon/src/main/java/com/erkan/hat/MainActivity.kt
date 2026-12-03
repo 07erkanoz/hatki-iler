@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 listOf(Gorunum.arkaPlan, Gorunum.bulaniklik, Gorunum.bulaniklikDestekli.value, Gorunum.tema)
             }.collect { pencereArkaPlaniniUygula() }
         }
+        ekranYonunuIzle()
         if (savedInstanceState == null) isle(intent)
         setContent {
             val gecmisHazir by Telefon.gecmisHazir.collectAsStateWithLifecycle()

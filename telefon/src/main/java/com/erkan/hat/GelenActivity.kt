@@ -107,6 +107,7 @@ class GelenActivity : ComponentActivity() {
                     com.erkan.hat.ui.Gorunum.bulaniklikDestekli.value, com.erkan.hat.ui.Gorunum.tema)
             }.collect { pencereArkaPlaniniUygula() }
         }
+        ekranYonunuIzle()
         katlanirDurumuIzle(lifecycleScope) { yeni ->
             katlanir.value = katlanir.value.copy(durus = yeni)
         }
