@@ -11,27 +11,31 @@ class OzetKosuluTest {
     private val kapali = 2
 
     @Test fun reddedilenGelenAramadaOzetCikmaz() {
-        assertFalse(ozetGosterilsin(basarisizda, giden = false, sureSn = 0, nedenKodu = DisconnectCause.REJECTED))
-        assertFalse(ozetGosterilsin(herZaman, giden = false, sureSn = 0, nedenKodu = DisconnectCause.REJECTED))
+        assertFalse(ozetGosterilsin(basarisizda, giden = false, baglandi = false, nedenKodu = DisconnectCause.REJECTED))
+        assertFalse(ozetGosterilsin(herZaman, giden = false, baglandi = false, nedenKodu = DisconnectCause.REJECTED))
     }
 
     @Test fun cevapsizGelenAramadaBasarisizdaCikmaz() {
-        assertFalse(ozetGosterilsin(basarisizda, giden = false, sureSn = 0, nedenKodu = DisconnectCause.MISSED))
+        assertFalse(ozetGosterilsin(basarisizda, giden = false, baglandi = false, nedenKodu = DisconnectCause.MISSED))
     }
 
     @Test fun baglanamayanGidenAramadaBasarisizdaCikar() {
-        assertTrue(ozetGosterilsin(basarisizda, giden = true, sureSn = 0, nedenKodu = DisconnectCause.BUSY))
-        assertTrue(ozetGosterilsin(basarisizda, giden = true, sureSn = 0, nedenKodu = DisconnectCause.REMOTE))
+        assertTrue(ozetGosterilsin(basarisizda, giden = true, baglandi = false, nedenKodu = DisconnectCause.BUSY))
+        assertTrue(ozetGosterilsin(basarisizda, giden = true, baglandi = false, nedenKodu = DisconnectCause.REMOTE))
     }
 
     @Test fun vazgecilenGidenAramadaCikmaz() {
-        assertFalse(ozetGosterilsin(basarisizda, giden = true, sureSn = 0, nedenKodu = DisconnectCause.LOCAL))
-        assertFalse(ozetGosterilsin(herZaman, giden = true, sureSn = 0, nedenKodu = DisconnectCause.CANCELED))
+        assertFalse(ozetGosterilsin(basarisizda, giden = true, baglandi = false, nedenKodu = DisconnectCause.LOCAL))
+        assertFalse(ozetGosterilsin(herZaman, giden = true, baglandi = false, nedenKodu = DisconnectCause.CANCELED))
     }
 
     @Test fun gorusmeSonrasiHerZamandaCikarBasarisizdaCikmaz() {
-        assertTrue(ozetGosterilsin(herZaman, giden = false, sureSn = 42, nedenKodu = DisconnectCause.LOCAL))
-        assertFalse(ozetGosterilsin(basarisizda, giden = true, sureSn = 42, nedenKodu = DisconnectCause.REMOTE))
-        assertFalse(ozetGosterilsin(kapali, giden = true, sureSn = 0, nedenKodu = DisconnectCause.BUSY))
+        assertTrue(ozetGosterilsin(herZaman, giden = false, baglandi = true, nedenKodu = DisconnectCause.LOCAL))
+        assertFalse(ozetGosterilsin(basarisizda, giden = true, baglandi = true, nedenKodu = DisconnectCause.REMOTE))
+        assertFalse(ozetGosterilsin(kapali, giden = true, baglandi = false, nedenKodu = DisconnectCause.BUSY))
+    }
+
+    @Test fun birSaniyedenKisaBagliGorusmeBasarisizSayilmaz() {
+        assertFalse(ozetGosterilsin(basarisizda, giden = true, baglandi = true, nedenKodu = DisconnectCause.REMOTE))
     }
 }

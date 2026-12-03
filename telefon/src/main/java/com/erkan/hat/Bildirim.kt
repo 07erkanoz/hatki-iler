@@ -274,7 +274,8 @@ object Bildirim {
             .setCategory(Notification.CATEGORY_REMINDER)
             .apply {
                 if (numara.isNotBlank()) addAction(Notification.Action.Builder(null, c.getString(R.string.geri_ara),
-                    acilis(c, EYLEM_GERI_ARA, 16, numara)).build())
+                    // Her hatırlatmanın kendi istek kodu ve verisi: yeni hatırlatma öncekinin numarasını değiştirmez.
+                    acilis(c, EYLEM_GERI_ARA, hatirlatmaKodu(numara), numara, Uri.fromParts("tel", numara, null))).build())
             }
             .build()
         c.getSystemService(NotificationManager::class.java).notify(500_000 + hatirlatmaKodu(numara), n)

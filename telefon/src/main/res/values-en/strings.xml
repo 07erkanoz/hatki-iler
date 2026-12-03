@@ -613,4 +613,5 @@
     <string name="video_kaynak_galeri_aciklama">Photos and videos</string>
     <string name="video_kaynak_dosyalar">Files</string>
     <string name="video_kaynak_dosyalar_aciklama">Downloads and other folders; for videos that don\'t show in the gallery</string>
+    <string name="konferanstan_cikar">Remove %1$s from conference</string>
 </resources>

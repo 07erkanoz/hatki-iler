@@ -172,7 +172,7 @@ internal fun AramaKatmani(
                     hat = ekran.hat, konferans = ekran.konferans, hatKimligi = ekran.hatKimligi,
                     bekleyenGelen = if (aktifEkran) bekleyenGelen else null,
                     bekletVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.CEVAPLA) } },
-                    kapatVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.kapatVeCevapla(gid) } },
+                    kapatVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.kapatVeCevapla(gid, gorusme?.kimlik) } },
                     bekleyenReddet = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.REDDET) } },
                     digerKapat = ek.digerKimlik?.let { did -> { Telefon.cagriEylemi(did, CagriEylemi.KAPAT) } },
                     konferansAyir = Telefon::konferanstanAyir,
@@ -276,7 +276,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
         if (tutuldu) return@LaunchedEffect
         geri.animateTo(0f, tween(((if (tekrar) 5000 else 6000) * geri.value).toInt(), easing = androidx.compose.animation.core.LinearEasing))
         kapat()
-        if (tekrar) Telefon.ara(sonu.numara)
+        if (tekrar) Telefon.tekrarAra(sonu)
     }
     val giris = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
@@ -322,7 +322,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             }
             if (sonu.numara.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 OzetDugmesi(Simge.TELEFON, stringResource(R.string.geri_ara), Color(0xFF16A34A), Color.White, dolu = true) {
-                    kapat(); Telefon.ara(sonu.numara)
+                    kapat(); Telefon.tekrarAra(sonu)
                 }
                 OzetDugmesi(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Yuzey2, Renk.Metin) { kapat(); mesajGonder(ctx, sonu.numara) }
                 OzetDugmesi(Simge.KALEM, stringResource(R.string.not_ekle), if (notAcik) Renk.Metin else Renk.Yuzey2,
