@@ -175,6 +175,8 @@ internal fun AramaKatmani(
                     bekletVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.CEVAPLA) } },
                     kapatVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.kapatVeCevapla(gid, gorusme?.kimlik) } },
                     bekleyenReddet = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.REDDET) } },
+                    bekleyenMesajla = bekleyenGelen?.let { g -> g.kimlik?.takeIf { g.numara.isNotBlank() }?.let { gid -> { m: String -> Telefon.reddetMesajla(gid, m); Unit } } },
+                    numaraBirak = if (ek.diger == null && ek.eklenebilir && ekran.hal == AramaHali.GORUSMEDE) ({ n -> Telefon.ara(n) }) else null,
                     digerKapat = ek.digerKimlik?.let { did -> { Telefon.cagriEylemi(did, CagriEylemi.KAPAT) } },
                     konferansAyir = Telefon::konferanstanAyir,
                     konferansKapat = Telefon::konferanstanCikar,

@@ -92,6 +92,7 @@ object Gorunum {
     private var cevaplamalar by mutableStateOf(emptyMap<GelenArka, GelenCevaplama>())
     private val _akanYazi = mutableStateOf(false)
     private val _hepDik = mutableStateOf(false)
+    private val _ikiAramaYanYana = mutableStateOf(false)
     private val _isima = mutableIntStateOf(0)
     private val _gorusmeTemasi = mutableIntStateOf(0)
     private val _kumDakika = mutableIntStateOf(10)
@@ -132,6 +133,7 @@ object Gorunum {
         }
         _akanYazi.value = Tercih.sayi("akan_yazi", 0) == 1
         _hepDik.value = Tercih.sayi("hep_dik", 0) == 1
+        _ikiAramaYanYana.value = Tercih.sayi("iki_arama_yan_yana", 0) == 1
         _isima.intValue = Tercih.sayi("isima", 0).coerceIn(0, Isima.entries.size - 1)
         _gorusmeTemasi.intValue = Tercih.sayi("gorusme_temasi", 0).coerceIn(0, GorusmeTemasi.entries.size - 1)
         _kumDakika.intValue = Tercih.sayi("kum_dakika", 10).coerceIn(1, 120)
@@ -242,6 +244,10 @@ object Gorunum {
     var hepDik: Boolean
         get() = _hepDik.value
         set(v) { _hepDik.value = v; Tercih.sayiYaz("hep_dik", if (v) 1 else 0) }
+    /** Fold iç ekranında görüşmedeyken ikinci arama: ekran ikiye bölünür. Varsayılan kapalı (üstte kart). */
+    var ikiAramaYanYana: Boolean
+        get() = _ikiAramaYanYana.value
+        set(v) { _ikiAramaYanYana.value = v; Tercih.sayiYaz("iki_arama_yan_yana", if (v) 1 else 0) }
     var isima: Isima
         get() = Isima.entries[_isima.intValue]
         set(v) { _isima.intValue = v.ordinal; Tercih.sayiYaz("isima", v.ordinal) }

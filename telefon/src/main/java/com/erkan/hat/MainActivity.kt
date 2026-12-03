@@ -59,6 +59,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 import com.erkan.hat.ui.sure
+import com.erkan.hat.ui.BirakmaKatmani
+import com.erkan.hat.ui.numaraBirakmaAlani
 import com.erkan.hat.ui.yazi
 import com.erkan.hat.ui.mesajGonder
 import kotlinx.coroutines.delay
@@ -431,7 +433,10 @@ private fun Uygulama() {
     }
     // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
     CompositionLocalProvider(com.erkan.hat.ui.LocalAltEk provides if (devamEden != null && !tuslar) 66.dp else 0.dp) {
-        BoxWithConstraints(Modifier.fillMaxSize().arkaPlanZemini()) {
+        // Başka uygulamadan (bölünmüş ekranda) sürüklenen numara bırakılınca tuş takımına yazılır.
+        var birakUzerinde by remember { mutableStateOf(false) }
+        BoxWithConstraints(Modifier.fillMaxSize().arkaPlanZemini()
+            .numaraBirakmaAlani({ n -> MainActivity.cevrilecek.value = n }) { birakUzerinde = it }) {
             val genis = maxWidth >= 600.dp
             // İç ekran açılınca sağ bölme boş kalmasın: kimse seçili değilse en son aranan kişi gösterilir.
             // İç ekranda sağ bölme, kişi seçili değilken o sekmenin panosunu gösterir. Sekme değişince açık kişi kapanır,
@@ -552,6 +557,7 @@ private fun Uygulama() {
                 com.erkan.hat.ui.HatSecimSayfasi(n, hatlar, sec = { h, hatirla -> Telefon.hatlaAra(n, h, hatirla) },
                     vazgec = Telefon::hatSorusunuKapat)
             }
+            BirakmaKatmani(birakUzerinde, stringResource(R.string.birak_tuslara))
         }
     }
 }

@@ -122,6 +122,12 @@ internal fun GorusmeEkrani(
     ekranDurusu: EkranDurusu = EkranDurusu.NORMAL,
     /** Testler için: Ayarlar'daki görüşme teması yerine bu tema. */
     temaOrnek: GorusmeTemasi? = null,
+    /** Bekleyen gelen aramayı hazır mesajla reddet (iki arama yan yana düzeninde). */
+    bekleyenMesajla: ((String) -> Unit)? = null,
+    /** Başka uygulamadan sürüklenen numara bırakılınca: arama ekle. null ise bırakma kapalı. */
+    numaraBirak: ((String) -> Unit)? = null,
+    /** Testler için: Ayarlar ve çoklu pencere yerine. */
+    ikiAramaOrnek: Boolean? = null, darOrnek: Boolean? = null,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -186,6 +192,8 @@ internal fun GorusmeEkrani(
         while (true) withFrameMillis { zaman.floatValue = (it - bas) / 1000f }
     }
 
+    var birakUzerinde by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().numaraBirakmaAlani(numaraBirak) { birakUzerinde = it }) {
     Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
         // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
@@ -198,6 +206,22 @@ internal fun GorusmeEkrani(
         // duruşunda ve çok kişili konferansta her zaman Hat kullanılır.
         val tema = if (masaustu || (konferans && ek.katilimcilar.size > 1)) GorusmeTemasi.HAT else (temaOrnek ?: Gorunum.gorusmeTemasi)
         val yeniTema = tema != GorusmeTemasi.HAT
+        // Fold: iç ekranda iki arama yan yana (Ayarlar'dan, varsayılan kapalı) ve bölünmüş ekranda dar düzen.
+        // Tek aramalı iç ekran ve kapak düzeni bunlardan etkilenmez.
+        val ikiArama = ciftBolme && (ikiAramaOrnek ?: Gorunum.ikiAramaYanYana) && (bekleyenGelen != null || ek.diger != null)
+        val pencereBoyu = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val dar = !ciftBolme && (darOrnek ?: (cokluPencerede() && (pencereEni < 360 || pencereBoyu < 520)))
+        if (ikiArama) {
+            IkiAramaYanYana(ad, numara, baglandi, gecen, beklemede, sessiz, sessizDegistir, sesCikisi, sesCikisiSec,
+                tusGonder, bitir, ek, bekleyenGelen, bekletVeCevapla, kapatVeCevapla, bekleyenReddet, bekleyenMesajla,
+                digerKapat, degistir, birlestir?.takeIf { ek.birlesebilir && baglandi })
+            return@Box
+        }
+        if (dar) {
+            DarGorusme(ad, numara, baglandi, gecen, beklemede, sessiz, sessizDegistir, sesCikisi, sesCikisiSec,
+                tusGonder, bitir, beklet, ek, degistir, bekleyenGelen, bekletVeCevapla, kapatVeCevapla, bekleyenReddet)
+            return@Box
+        }
         // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
         // Saydam arka planda (duvar kâğıdı / Mica) zemin zaten görünür; bulanık kişi fotoğrafı ve ışık çizilmez.
@@ -660,10 +684,12 @@ internal fun GorusmeEkrani(
             }
         }
     }
+    BirakmaKatmani(birakUzerinde, stringResource(R.string.birak_arama_ekle))
+    }
 }
 
 @Composable
-private fun BekleyenGelenKarti(
+internal fun BekleyenGelenKarti(
     gelen: Arama,
     bekletVeCevapla: (() -> Unit)?,
     kapatVeCevapla: (() -> Unit)?,
@@ -997,7 +1023,7 @@ private fun GorusmeNotu(numara: String, kapat: () -> Unit, modifier: Modifier) {
 
 /** Süre metni: [baglanma] zamanından bu yana, saniyede bir güncellenir. */
 @Composable
-private fun gecenSure(baglanma: Long): Long {
+internal fun gecenSure(baglanma: Long): Long {
     var gecen by remember(baglanma) { mutableLongStateOf(0L) }
     LaunchedEffect(baglanma) {
         if (baglanma <= 0) return@LaunchedEffect
