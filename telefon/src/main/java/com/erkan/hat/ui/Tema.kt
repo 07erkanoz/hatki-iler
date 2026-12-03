@@ -407,6 +407,7 @@ object Simge {
     const val TELEFON_KUCUK = "M9.5 2h5A2.5 2.5 0 0 1 17 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19.5v-15A2.5 2.5 0 0 1 9.5 2z M11 18h2"
     const val UYARI = "M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
     const val TAMAM = "M20 6 9 17l-5-5"
+    const val YUKARI = "M12 19V5 M5 12l7-7 7 7"
     const val TUS_TAKIMI = "M6 5h.01 M12 5h.01 M18 5h.01 M6 11h.01 M12 11h.01 M18 11h.01 M6 17h.01 M12 17h.01 M18 17h.01 M12 22h.01"
     const val DAHA = "M5 12h.01 M12 12h.01 M19 12h.01"
     const val KAPAT = "M18 6 6 18 M6 6l12 12"

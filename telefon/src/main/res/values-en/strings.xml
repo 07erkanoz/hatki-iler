@@ -619,4 +619,7 @@
     <string name="ayri_konus_hedef">Talk privately with %1$s</string>
     <string name="cikar">Remove</string>
     <string name="konferansi_bitir">End conference</string>
+    <string name="yukari_tasi">Move up</string>
+    <string name="mesaj_ekle">Add message</string>
+    <string name="varsayilanlara_don">Restore defaults</string>
 </resources>

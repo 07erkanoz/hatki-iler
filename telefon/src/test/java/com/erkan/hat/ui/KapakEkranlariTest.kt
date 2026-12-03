@@ -299,6 +299,16 @@ open class KapakEkranlariTest {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GUNCELLEME) { _, _, _ -> }
         }
     }
+    @Test fun hizliYanitlar() {
+        gorunumuHazirla()
+        kural.cek("$on-hizli-yanitlar") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(Renk.Zemin).padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                HizliYanitDuzenleyici()
+            }
+        }
+    }
+
     @Test fun videoKaynagi() {
         gorunumuHazirla()
         kural.cek("$on-video-kaynagi") {
