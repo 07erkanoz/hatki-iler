@@ -37,6 +37,14 @@ class GelenGosterimTest {
         assertEquals(GelenYolu.SISTEM_TAM_EKRAN, gelenYolu(GelenOrtami(false, false, true, true, anaEkranda = true)))
     }
 
+    @Test fun hatOndeykenHepTamEkran() {
+        // Hat'ın kendi ekranı açıkken yüzen kart değil, tam ekran (izinlere ve tercihe bakılmaz).
+        for (t in listOf(true, false)) for (u in listOf(true, false)) for (f in listOf(true, false))
+            assertEquals(GelenYolu.EKRANI_AC, gelenYolu(GelenOrtami(true, t, u, f, hatOnde = true)))
+        // Kilitliyken karar değişmez.
+        assertEquals(GelenYolu.SISTEM_TAM_EKRAN, gelenYolu(GelenOrtami(false, false, true, true, hatOnde = true)))
+    }
+
     @Test fun gorusmeEkraniAcikkenHepEkranda() {
         // Kilit üstünde ya da ekran kulakta kararmışken de: Android'in bildirimi üstten düşmez.
         for (e in listOf(true, false)) for (t in listOf(true, false)) for (u in listOf(true, false)) for (f in listOf(true, false)) {

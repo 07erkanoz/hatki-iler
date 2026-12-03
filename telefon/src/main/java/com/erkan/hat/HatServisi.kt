@@ -313,6 +313,7 @@ class HatServisi : InCallService() {
             getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
         anaEkranda = anaEkranOnde(this),
         cagriEkraniAcik = Telefon.ekranGorunur.value,
+        hatOnde = Telefon.anaEkranGorunur.value,
     )
 
     /**
@@ -356,8 +357,16 @@ class HatServisi : InCallService() {
         }
     }
 
-    private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean =
-        runCatching { startActivity(GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)) }.isSuccess
+    /**
+     * Android 15'ten beri "üstte göster" izni tek başına arka plandan ekran açmaya yetmiyor: uygulamanın o an görünen
+     * bir üst penceresi olmalı. Hat'ın kendi ekranı önde değilse önce görünmez 1 piksellik pencere eklenir, ekran
+     * onun ardından açılır ([ArkaPlanAcici]). Açılmazsa [acilisiDenetle] ikinci yola geçer.
+     */
+    private fun ac(kimlik: String, tuslar: Boolean = false, gorusme: Boolean = false): Boolean {
+        val niyet = GelenActivity.niyet(this, kimlik, tuslar = tuslar, gorusme = gorusme)
+        if (!Telefon.anaEkranGorunur.value && ArkaPlanAcici.ac(this, niyet)) return true
+        return runCatching { startActivity(niyet) }.isSuccess
+    }
 }
 
 /** Ekran açma isteğinden sonra ekranın görünmesi için beklenen süre. */
