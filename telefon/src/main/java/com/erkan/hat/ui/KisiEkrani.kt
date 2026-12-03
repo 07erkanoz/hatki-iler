@@ -196,7 +196,8 @@ fun KisiEkrani(
                 Sayi(Modifier.weight(1f), "$cevapsiz", stringResource(R.string.cevapsiz).lowercase(), Renk.KirmiziAcik)
             }
             AramaGrafigi(kayitlar)
-            KisiNotlari(numara)
+            // Görevler, notlar ve son aramalar tek akışta (notlar burada silinir).
+            KisiZamanCizelgesi(numara, kayitlar)
             AfisBolumu(ad, numara)
             if (kayitlar.isNotEmpty()) {
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,

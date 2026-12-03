@@ -332,6 +332,8 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
                     tutuldu = true; Telefon.favoriDegistir(sonu.numara); favori = !favori
                 }
             }
+            // Geri ara görevi: hazır süreler ya da tarih; metni o an yazılmış not.
+            if (sonu.numara.isNotBlank()) GeriAraSecimi(sonu.numara, { notMetni }) { tutuldu = true; Telefon.tekrardanVazgec(sonu.numara) }
             androidx.compose.animation.AnimatedVisibility(notAcik) {
                 Column(Modifier.padding(top = 14.dp)) {
                     androidx.compose.foundation.text.BasicTextField(notMetni, { notMetni = it },

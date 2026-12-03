@@ -462,6 +462,11 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                                 .filter(String::isNotBlank).joinToString(" · ")
                             if (arama.numara.isNotBlank()) Text(alt, style = yazi(12.5.sp, 500, p.ikinci), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
+                            // Açık görev ya da son not (kart zaten yalnız kilit açıkken çıkar).
+                            com.erkan.hat.ui.gelenHatirlatma(arama.numara)?.let { satir ->
+                                Text(satir, style = yazi(11.5.sp, 650, Renk.Nane), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 3.dp))
+                            }
                         }
                         Box(
                             Modifier.size(42.dp).clip(CircleShape).basinca(0.9f, { tamEkranAc(kimlik) },

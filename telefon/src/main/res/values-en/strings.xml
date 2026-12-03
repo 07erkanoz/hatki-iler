@@ -632,4 +632,22 @@
     <string name="gorunum_sil_soru">Delete this view? Calls are not deleted.</string>
     <string name="son_gun">%1$d days</string>
     <string name="her_zaman_zaman">Any time</string>
+    <string name="gorev_bildirim_baslik">Call back: %1$s</string>
+    <string name="gorev_tamamlandi">Done</string>
+    <string name="gorev_geri_ara">Call back</string>
+    <string name="gorev_bir_saat">In 1 hour</string>
+    <string name="gorev_bu_aksam">This evening</string>
+    <string name="gorev_yarin">Tomorrow 10:00</string>
+    <string name="gorev_tarih">Date</string>
+    <string name="gorev_eklendi">Task added · %1$s</string>
+    <string name="geri_donusler">Call-backs</string>
+    <string name="geciken">Overdue</string>
+    <string name="ertele">Snooze</string>
+    <string name="zaman_cizelgesi">Timeline</string>
+    <string name="cizelge_gorev">Task · %1$s</string>
+    <string name="cizelge_gorev_tamam">Task done · %1$s</string>
+    <string name="cizelge_not">Note · %1$s</string>
+    <string name="acik_gorev">Open task: %1$s</string>
+    <string name="son_not">Last note: %1$s</string>
+    <string name="yarin">Tomorrow</string>
 </resources>

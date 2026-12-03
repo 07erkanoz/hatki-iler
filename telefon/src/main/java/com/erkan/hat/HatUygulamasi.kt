@@ -17,6 +17,7 @@ class HatUygulamasi : Application() {
         com.erkan.hat.ui.HizliYanitlar.baslat(this)
         com.erkan.hat.ui.AramaGorunumleri.baslat(this)
         Notlar.baslat(this)
+        Gorevler.baslat(this)
         Afisler.baslat(this)
         Gorunum.baslat()
         // Duvar kağıdı değişince "Duvar kağıdından" vurgu rengi de güncellenir.

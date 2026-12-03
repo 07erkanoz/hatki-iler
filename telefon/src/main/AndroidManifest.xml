@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Geri dönüş görevlerinin hatırlatmaları telefon yeniden başlayınca yeniden kurulsun. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Uygulama içi güncelleme: GitHub'daki son sürümü denetleyip indirmek ve kurmak için. -->
@@ -109,6 +111,17 @@
         <receiver
             android:name=".BildirimAlici"
             android:exported="false" />
+        <receiver
+            android:name=".GorevAlici"
+            android:exported="false" />
+        <receiver
+            android:name=".AcilisAlici"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".CevapsizAlici"

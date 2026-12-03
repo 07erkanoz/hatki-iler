@@ -331,6 +331,9 @@ fun AramalarEkrani(
             }
         }
         item {
+            // Geciken ve bugünkü geri dönüş görevleri (yoksa hiç görünmez).
+            GeriDonuslerBolumu(ara = { n -> Telefon.ara(n) }, kisiAc = kisiAc,
+                modifier = Modifier.padding(top = 18.dp, start = 18.dp, end = 18.dp))
             // Kaydedilmiş görünümler: filtre birleşimi bir dokunuşla.
             GorunumCipleri(sadeceCevapsiz, simFiltre, gunFiltre, hatAdi = { k -> hatlar.firstOrNull { it.kimlik == k }?.ad },
                 uygula = { g -> filtreDegistir(g.cevapsiz); simFiltre = g.hat; gunFiltre = g.gun },

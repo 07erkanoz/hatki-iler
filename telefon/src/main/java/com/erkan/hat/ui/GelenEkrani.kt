@@ -328,6 +328,14 @@ fun GelenEkrani(
                         .filter(String::isNotBlank).joinToString(" · "),
                         style = yazi(14.sp, 650, Color(0xFFCEDBEA)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                    // Kilit açıkken: bu kişiyle açık görev ya da son not.
+                    if (!kisa) gelenHatirlatma(numara)?.let { satir ->
+                        Text(satir, style = yazi(12.5.sp, 650, Color(0xFFD8FBF3)), textAlign = TextAlign.Center,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Renk.Nane.copy(alpha = 0.12f)).border(1.dp, Renk.Nane.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 7.dp))
+                    }
                 }
             }
 
