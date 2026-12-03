@@ -683,7 +683,7 @@ object Telefon {
         durumYaz()
         hatSecimiDenetle()
         val giden = runCatching { c.details.callDirection == Call.Details.DIRECTION_OUTGOING }.getOrDefault(false)
-        val kendimKapattim = nedenKodu == android.telecom.DisconnectCause.LOCAL || nedenKodu == android.telecom.DisconnectCause.CANCELED
+        val kendimKapattim = kendimKapattim(nedenKodu)
         val basarisiz = sureSn == 0L && !kendimKapattim
         val anahtar = numaraAnahtari(bitenBilgi.numara)
         // Otomatik tekrar arama: giden arama bağlanmadıysa (meşgul, cevap yok, ulaşılamıyor) ayardaki sayı kadar.
@@ -691,11 +691,7 @@ object Telefon {
         val deneme = if (giden && basarisiz && sinir > 0 && anahtar.isNotBlank()) (tekrarSayaci[anahtar] ?: 0) + 1 else 0
         if (deneme in 1..sinir) tekrarSayaci[anahtar] = deneme else tekrarSayaci.remove(anahtar)
         val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
-        val ozetGoster = (sureSn > 0L || !kendimKapattim) && when (ozetModu) {
-            0 -> true
-            1 -> basarisiz
-            else -> false
-        }
+        val ozetGoster = ozetGosterilsin(ozetModu, giden, sureSn, nedenKodu)
         if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
                 tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir)
@@ -800,5 +796,25 @@ object Telefon {
         _bekleyenGelen.value = if (gorusme != null) calan else null
         _arama.value = calan ?: gorusme ?: Arama(AramaHali.BOSTA)
         if (_arama.value.hal != AramaHali.BOSTA) _sonBiten.value = null
+    }
+}
+
+/** Aramayı kullanıcı kendisi bitirdi: kapattı, vazgeçti ya da gelen aramayı reddetti. */
+internal fun kendimKapattim(nedenKodu: Int): Boolean =
+    nedenKodu == android.telecom.DisconnectCause.LOCAL || nedenKodu == android.telecom.DisconnectCause.CANCELED ||
+        nedenKodu == android.telecom.DisconnectCause.REJECTED
+
+/**
+ * Görüşme sonu özeti çıksın mı. [mod]: 0 her zaman, 1 başarısızda, 2 kapalı.
+ * Bağlanmadan kendi kapattığın ya da reddettiğin aramada hiç çıkmaz. "Başarısızda" yalnız bağlanamayan giden
+ * aramalar içindir (meşgul, cevap yok, ulaşılamıyor); reddedilen ya da cevapsız gelen aramada çıkmaz.
+ */
+internal fun ozetGosterilsin(mod: Int, giden: Boolean, sureSn: Long, nedenKodu: Int): Boolean {
+    val kendim = kendimKapattim(nedenKodu)
+    if (sureSn == 0L && kendim) return false
+    return when (mod) {
+        0 -> true
+        1 -> giden && sureSn == 0L
+        else -> false
     }
 }

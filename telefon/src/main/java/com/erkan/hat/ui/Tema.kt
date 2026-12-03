@@ -183,19 +183,31 @@ object Gorunum {
      * açılır, çok soluk renkler biraz doyurulur.
      */
     fun duvarRenginiOku(c: android.content.Context) {
-        val renk = runCatching {
+        // Önce duvar kağıdının kendi renkleri (ana ekran, yoksa kilit ekranı). Bazı telefonlarda (ör. Samsung'da
+        // canlı/video duvar kağıdı ya da tema) bunlar boş döner; o zaman Android 12+'nın duvar kağıdından ürettiği
+        // sistem renklerine (Material You) bakılır.
+        val renkler: List<Int> = runCatching {
             val wm = android.app.WallpaperManager.getInstance(c)
-            val r = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM) ?: return@runCatching null
-            (r.secondaryColor?.takeIf { renkCanliligi(it.toArgb()) > renkCanliligi(r.primaryColor.toArgb()) } ?: r.primaryColor).toArgb()
-        }.getOrNull() ?: run { _duvarRengi.value = null; return }
-        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(renk, it) }
-        runCatching {
-            val r = android.app.WallpaperManager.getInstance(c).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
-            _duvarRenkleri.value = listOfNotNull(r?.primaryColor, r?.secondaryColor, r?.tertiaryColor).map { Color(it.toArgb()) }
-        }
+            val r = wm.getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)
+                ?: wm.getWallpaperColors(android.app.WallpaperManager.FLAG_LOCK)
+            r?.let { listOfNotNull(it.primaryColor, it.secondaryColor, it.tertiaryColor).map { k -> k.toArgb() } }
+        }.getOrNull().orEmpty().ifEmpty { sistemRenkleri(c) }
+        if (renkler.isEmpty()) { _duvarRengi.value = null; _duvarRenkleri.value = emptyList(); return }
+        _duvarRenkleri.value = renkler.map { Color(it) }
+        val secilen = renkler.take(2).maxByOrNull { renkCanliligi(it) } ?: renkler.first()
+        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(secilen, it) }
         hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
         hsv[2] = hsv[2].coerceAtLeast(0.86f)
         _duvarRengi.value = Color(android.graphics.Color.HSVToColor(hsv))
+    }
+
+    /** Android 12+: duvar kağıdından üretilen sistem vurgu renkleri. */
+    private fun sistemRenkleri(c: android.content.Context): List<Int> {
+        if (android.os.Build.VERSION.SDK_INT < 31) return emptyList()
+        return runCatching {
+            listOf(android.R.color.system_accent1_500, android.R.color.system_accent2_500, android.R.color.system_accent3_500)
+                .map { c.getColor(it) }
+        }.getOrDefault(emptyList())
     }
 
     private fun renkCanliligi(argb: Int): Float =
