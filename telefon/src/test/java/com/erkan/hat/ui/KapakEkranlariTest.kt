@@ -165,6 +165,60 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun gorusmeTemaHalkalar() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-halkalar") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.HALKALAR)
+        }
+    }
+
+    @Test fun gorusmeTemaPano() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-pano") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.PANO)
+        }
+    }
+
+    @Test fun gorusmeTemaYildiz() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-yildiz") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.YILDIZ)
+        }
+    }
+
+    @Test fun gorusmeTemaKart() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-kart") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.KART)
+        }
+    }
+
+    @Test fun gorusmeTemaTopo() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-topo") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.TOPO)
+        }
+    }
+
+    @Test fun gorusmeTemaKum() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-tema-kum") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = System.currentTimeMillis() - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                temaOrnek = GorusmeTemasi.KUM)
+        }
+    }
+
     @Test fun gorusmeMica() {
         gorunumuHazirla(ArkaPlan.MICA)
         kural.cek("$on-gorusme-mica") {

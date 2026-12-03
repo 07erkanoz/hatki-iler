@@ -1,5 +1,6 @@
 package com.erkan.hat.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
@@ -248,6 +249,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 {
                     Baslik(stringResource(R.string.ayar_gorunus))
                     Grup {
+                        GorusmeTemaSecimi()
                         Secim(stringResource(R.string.secim_isima), listOf(R.string.isima_kisi, R.string.isima_tema, R.string.kapali),
                             Gorunum.isima.ordinal) { Gorunum.isima = Isima.entries[it] }
                         Secim(stringResource(R.string.secim_dugme), listOf(R.string.dugme_yuvarlak, R.string.dugme_kare),
@@ -1216,4 +1218,106 @@ private fun DilSecimi() {
     }
     Text(stringResource(R.string.dil_not), style = yazi(12.5.sp, 500, Renk.Soluk).copy(lineHeight = 19.sp),
         modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp))
+}
+
+/** Ayarlar > Görüşme ekranı: tema ızgarası. Hat (bugünkü görünüm) ilk sırada ve varsayılan. */
+@Composable
+private fun GorusmeTemaSecimi() {
+    Text(stringResource(R.string.gorusme_temasi), style = yazi(14.sp, 700, Renk.Metin))
+    GorusmeTemasi.entries.chunked(4).forEach { satir ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            satir.forEach { t -> GorusmeTemaKutusu(t, Gorunum.gorusmeTemasi == t, Modifier.weight(1f)) { Gorunum.gorusmeTemasi = t } }
+            repeat(4 - satir.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    if (Gorunum.gorusmeTemasi == GorusmeTemasi.KUM) {
+        val secenekler = listOf(5, 10, 15, 30)
+        Secim(stringResource(R.string.kum_suresi), listOf(R.string.kum_5, R.string.kum_10, R.string.kum_15, R.string.kum_30),
+            secenekler.indexOf(Gorunum.kumDakika).coerceAtLeast(0), aciklama = stringResource(R.string.kum_aciklama)) {
+            Gorunum.kumDakika = secenekler[it]
+        }
+    }
+}
+
+@Composable
+private fun GorusmeTemaKutusu(tema: GorusmeTemasi, secili: Boolean, modifier: Modifier, sec: () -> Unit) {
+    val ad = stringResource(when (tema) {
+        GorusmeTemasi.HAT -> R.string.gtema_hat
+        GorusmeTemasi.HALKALAR -> R.string.gtema_halkalar
+        GorusmeTemasi.PANO -> R.string.gtema_pano
+        GorusmeTemasi.YILDIZ -> R.string.gtema_yildiz
+        GorusmeTemasi.KART -> R.string.gtema_kart
+        GorusmeTemasi.TOPO -> R.string.gtema_topo
+        GorusmeTemasi.KUM -> R.string.gtema_kum
+    })
+    val sekil = RoundedCornerShape(14.dp)
+    Column(modifier.basinca(0.95f, sec, ad), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(78.dp).clip(sekil).background(Renk.Sayfa)
+            .border(if (secili) 2.dp else 1.dp, if (secili) Renk.Nane else Renk.Cizgi, sekil)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height; val m = Offset(w / 2, h * 0.5f)
+                when (tema) {
+                    GorusmeTemasi.HAT -> {
+                        val yol = androidx.compose.ui.graphics.Path()
+                        for (i in 0..40) {
+                            val u = i / 40f
+                            val y = h * 0.5f + h * 0.2f * kotlin.math.sin(u * 14f) * kotlin.math.sin(u * 3.1f)
+                            if (i == 0) yol.moveTo(0f, y) else yol.lineTo(w * u, y)
+                        }
+                        drawPath(yol, Renk.Nane, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    }
+                    GorusmeTemasi.HALKALAR -> {
+                        drawCircle(Color(0xFFC99B85), h * 0.16f, m)
+                        for (i in 1..3) drawCircle(Renk.Nane.copy(alpha = 0.2f + 0.12f * i), h * (0.16f + 0.07f * i), m,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+                        drawArc(Renk.Nane, -90f, 110f, false, Offset(m.x - h * 0.42f, m.y - h * 0.42f),
+                            androidx.compose.ui.geometry.Size(h * 0.84f, h * 0.84f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+                    }
+                    GorusmeTemasi.PANO -> listOf(-1, 0, 1).forEach { k ->
+                        if (k != 0) {
+                            val en = h * 0.32f; val boy = h * 0.46f
+                            val x = m.x + k * en * 0.62f - en / 2 + (if (k < 0) -en * 0.1f else en * 0.1f)
+                            drawRoundRect(Color(0xFF1D2229), Offset(x, m.y - boy / 2), androidx.compose.ui.geometry.Size(en, boy),
+                                androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                            drawLine(Color.Black, Offset(x, m.y), Offset(x + en, m.y), 1.5.dp.toPx())
+                        }
+                    }
+                    GorusmeTemasi.YILDIZ -> {
+                        drawRect(Color(0xFF0B1230))
+                        val p = listOf(0.12f to 0.6f, 0.3f to 0.35f, 0.5f to 0.5f, 0.7f to 0.28f, 0.88f to 0.55f).map { Offset(w * it.first, h * it.second) }
+                        for (i in 1 until p.size) drawLine(Color(0xFFAABEFF).copy(alpha = 0.5f), p[i - 1], p[i], 1.dp.toPx())
+                        p.forEach { drawCircle(Color(0xFFE6ECFF), 2.dp.toPx(), it) }
+                    }
+                    GorusmeTemasi.KART -> listOf(0.22f, 0.5f).forEach { y ->
+                        drawRoundRect(Renk.Kart, Offset(w * 0.12f, h * y), androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.22f),
+                            androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                        drawRoundRect(Renk.Nane, Offset(w * 0.18f, h * (y + 0.07f)), androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.05f),
+                            androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                    }
+                    GorusmeTemasi.TOPO -> for (k in 0..5) {
+                        val yol = androidx.compose.ui.graphics.Path()
+                        for (i in 0..30) {
+                            val u = i / 30f
+                            val y = h * (0.08f + k * 0.17f) + h * 0.06f * kotlin.math.sin(u * 6f + k)
+                            if (i == 0) yol.moveTo(0f, y) else yol.lineTo(w * u, y)
+                        }
+                        drawPath(yol, Color(0xFFF4A261).copy(alpha = 0.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    }
+                    GorusmeTemasi.KUM -> {
+                        val yol = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(0f, h)
+                            for (i in 0..30) { val u = i / 30f; lineTo(w * u, h * 0.55f + h * 0.04f * kotlin.math.sin(u * 9f)) }
+                            lineTo(w, h); close()
+                        }
+                        drawPath(yol, Color(0xFF2A6F8F))
+                    }
+                }
+            }
+            if (tema == GorusmeTemasi.HAT) Text(stringResource(R.string.varsayilan).uppercase(java.util.Locale.forLanguageTag("tr")),
+                style = yazi(7.sp, 800, Renk.NaneKoyu, 0.3.sp), maxLines = 1, softWrap = false,
+                modifier = Modifier.padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Renk.Nane).padding(horizontal = 4.dp, vertical = 1.dp))
+        }
+        Text(ad, style = yazi(11.5.sp, 700, if (secili) Renk.Metin else Renk.Soluk), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 5.dp))
+    }
 }

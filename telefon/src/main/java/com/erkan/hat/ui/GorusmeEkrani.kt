@@ -120,6 +120,8 @@ internal fun GorusmeEkrani(
     konferansAyir: ((String) -> Unit)? = null,
     konferansKapat: ((String) -> Unit)? = null,
     ekranDurusu: EkranDurusu = EkranDurusu.NORMAL,
+    /** Testler için: Ayarlar'daki görüşme teması yerine bu tema. */
+    temaOrnek: GorusmeTemasi? = null,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -163,6 +165,8 @@ internal fun GorusmeEkrani(
     val genlik = remember { Animatable(0f) }
     val zaman = remember { mutableFloatStateOf(0f) }
     val akiyor = gorunur && !tuslar
+    // Temaların kendi hareketi: Ayarlar'da animasyon kapalıysa ya da sistemde animasyonlar kapalıysa durur.
+    val temaAkiyor = akiyor && Gorunum.gelenHareket && android.animation.ValueAnimator.areAnimatorsEnabled()
     LaunchedEffect(akiyor, baglandi, sessiz, beklemede) {
         if (!akiyor) return@LaunchedEffect
         when {
@@ -190,10 +194,15 @@ internal fun GorusmeEkrani(
         val genis = pencereEni >= 600
         val masaustu = ekranDurusu == EkranDurusu.MASAUSTU && pencereEni >= 480
         val ciftBolme = genis && !masaustu
+        // Görüşme teması: Hat (bugünkü görünüm) dışındakiler kapakta ve iç ekranın sol yarısında çizilir. Masaüstü
+        // duruşunda ve çok kişili konferansta her zaman Hat kullanılır.
+        val tema = if (masaustu || (konferans && ek.katilimcilar.size > 1)) GorusmeTemasi.HAT else (temaOrnek ?: Gorunum.gorusmeTemasi)
+        val yeniTema = tema != GorusmeTemasi.HAT
         // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
         // Saydam arka planda (duvar kâğıdı / Mica) zemin zaten görünür; bulanık kişi fotoğrafı ve ışık çizilmez.
-        if (ciftBolme || Gorunum.saydam) Unit
+        if (yeniTema && !ciftBolme) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.fillMaxSize())
+        else if (ciftBolme || Gorunum.saydam) Unit
         else if (foto != null) {
             androidx.compose.foundation.Image(foto, null,
                 Modifier.fillMaxWidth().fillMaxHeight(0.62f).blur(36.dp).graphicsLayer { alpha = 0.55f },
@@ -208,7 +217,7 @@ internal fun GorusmeEkrani(
             drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
         }
 
-        val ustBilgi: @Composable () -> Unit = {
+        val etiketSatiri: @Composable () -> Unit = {
             // Hat etiketi: nokta, operatör ve HD / Wi-Fi tek satırda.
             Row(Modifier.padding(top = 18.dp, start = 24.dp, end = 24.dp).yuksel(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,6 +244,9 @@ internal fun GorusmeEkrani(
                     }
                 }
             }
+        }
+        val ustBilgi: @Composable () -> Unit = {
+            etiketSatiri()
 
             // Kişi: büyük, sola yaslı ad; sağda fotoğraf ya da harf avatarı.
             Row(Modifier.padding(top = if (masaustu) 10.dp else 20.dp, start = 24.dp, end = 24.dp).fillMaxWidth(),
@@ -358,9 +370,24 @@ internal fun GorusmeEkrani(
             val sonsuz = rememberInfiniteTransition(label = "genis")
             val donus by sonsuz.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "donus")
             val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "nefes")
+            val genisEtiket: @Composable () -> Unit = {
+                Row(Modifier.padding(horizontal = 24.dp).yuksel(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SabitNokta(if (beklemede) Renk.Sari else if (baglandi) Renk.Nane else Renk.Soluk)
+                    HatRozeti(hatKimligi)
+                    val etiket = buildList {
+                        add(hat.ifBlank { hatEtiketi() })
+                        if (baglandi && hd) add(stringResource(R.string.gorusme_hd))
+                        if (baglandi && wifi) add(stringResource(R.string.gorusme_wifi))
+                    }.joinToString("  ·  ").uppercase(java.util.Locale.forLanguageTag("tr"))
+                    Text(etiket, style = yazi(12.sp, 700, if (beklemede) Renk.Sari else Renk.Nane, 1.8.sp), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+            }
             Row(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-                    if (Gorunum.saydam) Unit
+                    if (yeniTema) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.matchParentSize())
+                    else if (Gorunum.saydam) Unit
                     else if (foto != null) {
                         androidx.compose.foundation.Image(foto, null,
                             Modifier.matchParentSize().blur(48.dp).graphicsLayer {
@@ -384,6 +411,11 @@ internal fun GorusmeEkrani(
                     val alcak = bolmeBoyu < 560.dp
                     val avatarBoyu = (bolmeBoyu * 0.24f).coerceIn(96.dp, 188.dp)
                     val halkaBoyu = avatarBoyu * 1.42f
+                    if (yeniTema) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp)) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { genisEtiket() }
+                        GorusmeTemaIcerigi(tema, ad, numara, gecen, baglandi, beklemede, isik ?: renk, temaAkiyor,
+                            genis = true, kartBloklari = false, modifier = Modifier.weight(1f).fillMaxWidth())
+                    } else
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         // Hat etiketi ortada.
@@ -486,7 +518,9 @@ internal fun GorusmeEkrani(
                             2 -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
                                 GorusmeNotu(numara, { notAcik = false }, Modifier)
                             }
-                            else -> GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize(),
+                            else -> if (tema == GorusmeTemasi.KART) KisiKartiBloklari(ad, numara, Modifier.fillMaxSize(),
+                                notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
+                            else GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize(),
                                 notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
                         }
                     }
@@ -563,7 +597,7 @@ internal fun GorusmeEkrani(
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                ustBilgi()
+                if (yeniTema && !tuslar && !notAcik) etiketSatiri() else ustBilgi()
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     if (notAcik) {
                         Text(if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
@@ -572,6 +606,10 @@ internal fun GorusmeEkrani(
                         Spacer(Modifier.weight(1f))
                         GorusmeNotu(numara, { notAcik = false }, Modifier.padding(horizontal = 16.dp).imePadding())
                         Spacer(Modifier.height(12.dp))
+                    } else if (!tuslar && yeniTema) {
+                        GorusmeTemaIcerigi(tema, ad, numara, gecen, baglandi, beklemede, isik ?: renk, temaAkiyor,
+                            genis = false, kartBloklari = true, modifier = Modifier.weight(1f).fillMaxWidth())
+                        digerAramaKarti()
                     } else if (!tuslar) {
                         Spacer(Modifier.weight(0.8f))
                         dalgaVeSure()
@@ -912,7 +950,7 @@ private fun gorusmeTarihi(zaman: Long): String {
 }
 
 @Composable
-private fun NotEkleDugmesi(tikla: () -> Unit, modifier: Modifier = Modifier) {
+internal fun NotEkleDugmesi(tikla: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Nane.copy(alpha = 0.16f))
         .basinca(0.95f, tikla, stringResource(R.string.not_ekle)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
