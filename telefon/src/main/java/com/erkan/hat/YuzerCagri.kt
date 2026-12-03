@@ -163,8 +163,8 @@ internal class YuzerCagri(
         ).apply {
             gravity = if (mod == Mod.GELEN) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP or Gravity.START
             x = if (mod == Mod.GELEN) 0 else 24
-            // Kartın gölge payı (16 dp) kadar yukarı: kart eskisi gibi durum çubuğunun hemen altında.
-            y = if (mod == Mod.GELEN) (durumCubuguYuksekligi() - 10 * ctx.resources.displayMetrics.density).roundToInt().coerceAtLeast(0) else 220
+            // Gölge payı (16 dp) içeride: kart durum çubuğunun 10 dp kadar altından, biraz nefes payıyla açılır.
+            y = if (mod == Mod.GELEN) durumCubuguYuksekligi() else 220
         }
         val view = ComposeView(ctx).apply {
             setViewTreeLifecycleOwner(yeniSahip)
@@ -334,7 +334,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val cevapla = { Telefon.cagriEylemi(kimlik, CagriEylemi.CEVAPLA); Unit }
 
     Box(
-        Modifier.padding(horizontal = 18.dp, vertical = 16.dp).graphicsLayer {
+        Modifier.padding(horizontal = 30.dp, vertical = 16.dp).graphicsLayer {
             // Giriş pencerenin dışına taşmaz: kart yukarı kaydırılarak değil, üst kenarından hafifçe büyüyerek açılır.
             // Eskiden -36 dp yukarıdan iniyordu; pencere içeriği kadar olduğundan üst kısım kesiliyordu ve giriş
             // animasyonu ilk karede takılırsa (yüzer pencerede kare saati bazen ancak dokununca işliyor) kart
@@ -371,7 +371,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
             else {
                 val sekil = RoundedCornerShape(30.dp)
                 Column(
-                    Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                    Modifier.widthIn(max = 380.dp).fillMaxWidth()
                         .shadow(12.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(sekil).background(com.erkan.hat.ui.yuzerKartZemini(p.zemin)).border(1.dp, p.kenar, sekil)
                         .drawBehind {
