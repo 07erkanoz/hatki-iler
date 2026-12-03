@@ -415,12 +415,7 @@ fun GelenEkrani(
         if (sonuc != 0 && hareketli) CagriSonucu(sonuc == 1)
 
         if (hizliYanitAcik && sonuc == 0) {
-            val sablonlar = listOf(
-                stringResource(R.string.hizli_yanit_1),
-                stringResource(R.string.hizli_yanit_2),
-                stringResource(R.string.hizli_yanit_3),
-                stringResource(R.string.hizli_yanit_4),
-            )
+            val sablonlar = hizliYanitlar()
             ModalBottomSheet(
                 onDismissRequest = { hizliYanitAcik = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

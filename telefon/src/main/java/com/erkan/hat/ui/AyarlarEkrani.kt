@@ -210,6 +210,10 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     Grup { GelenTemaSecimi { tema, cevaplama -> onizle(1, tema, cevaplama) } }
                 },
                 {
+                    Baslik(stringResource(R.string.hizli_yanit_baslik))
+                    Grup { HizliYanitDuzenleyici() }
+                },
+                {
                     Baslik(stringResource(R.string.ayar_grup_kisiler))
                     Kart { AyarBolumSatiri(AyarBolumu.GORSELLER, ozet(AyarBolumu.GORSELLER), false) { bolum = AyarBolumu.GORSELLER } }
                 },

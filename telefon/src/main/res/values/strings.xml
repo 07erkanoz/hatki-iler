@@ -621,4 +621,7 @@
     <string name="ayri_konus_hedef">%1$s ile ayrı konuş</string>
     <string name="cikar">Çıkar</string>
     <string name="konferansi_bitir">Konferansı bitir</string>
+    <string name="yukari_tasi">Yukarı taşı</string>
+    <string name="mesaj_ekle">Mesaj ekle</string>
+    <string name="varsayilanlara_don">Varsayılanlara dön</string>
 </resources>
