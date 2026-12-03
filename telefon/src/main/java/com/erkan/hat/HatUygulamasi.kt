@@ -17,6 +17,7 @@ class HatUygulamasi : Application() {
         com.erkan.hat.ui.HizliYanitlar.baslat(this)
         com.erkan.hat.ui.AramaGorunumleri.baslat(this)
         Notlar.baslat(this)
+        SikArananlar.baslat(this)
         Gorevler.baslat(this)
         Afisler.baslat(this)
         Gorunum.baslat()

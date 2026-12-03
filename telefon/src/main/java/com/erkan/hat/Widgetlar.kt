@@ -104,9 +104,7 @@ private fun kaynakNumaralari(a: WidgetAyari): List<String> = when (a.kaynak) {
     WKaynak.FAVORI -> Telefon.favoriler()
     WKaynak.SECILEN -> a.secilenler
     WKaynak.SIK -> {
-        val sinir = System.currentTimeMillis() - 90L * 24 * 3600 * 1000
-        Telefon.gecmis.value.filter { it.zaman >= sinir && it.numara.isNotBlank() }.groupBy { numaraAnahtari(it.numara) }
-            .entries.sortedByDescending { it.value.size }.map { it.value.first().numara }
+        sikArananlar(Telefon.gecmis.value, SikArananlar.gizlenen.value, 90, Int.MAX_VALUE).map { it.first.numara }
     }
 }
 
