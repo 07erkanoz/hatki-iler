@@ -1086,15 +1086,14 @@ private fun GenelVideo() {
     val bilgi by androidx.compose.runtime.produceState<com.erkan.hat.VideoBilgisi?>(null, afis, surum) {
         value = afis?.let { com.erkan.hat.Afisler.videoBilgisi(G) }
     }
-    val sec = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) kapsam.launch {
+    val videoSec = rememberVideoSecici { uri ->
+        kapsam.launch {
             if (com.erkan.hat.Afisler.videoKaydet(G, uri)) {
                 com.erkan.hat.Afisler.yaz(G, com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, tema = afis?.tema, videoAdi = dosyaAdi(ctx, uri)))
                 duzenle = true
             } else android.widget.Toast.makeText(ctx, R.string.afis_video_hata, android.widget.Toast.LENGTH_LONG).show()
         }
     }
-    val videoSec = { sec.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
     val arayan = stringResource(R.string.afis_arayan)
 
     Baslik(stringResource(R.string.genel_video))

@@ -608,4 +608,9 @@
     <string name="kart_yaklasan">Coming up</string>
     <string name="kart_dogum_gunu">🎂 Birthday %1$s (in %2$d days)</string>
     <string name="kart_dogum_gunu_bugun">🎂 Birthday today</string>
+    <string name="video_kaynak_baslik">Choose video</string>
+    <string name="video_kaynak_galeri">Gallery</string>
+    <string name="video_kaynak_galeri_aciklama">Photos and videos</string>
+    <string name="video_kaynak_dosyalar">Files</string>
+    <string name="video_kaynak_dosyalar_aciklama">Downloads and other folders; for videos that don\'t show in the gallery</string>
 </resources>

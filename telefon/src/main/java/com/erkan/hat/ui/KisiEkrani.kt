@@ -455,9 +455,8 @@ private fun AfisBolumu(ad: String, numara: String) {
             else Toast.makeText(ctx, R.string.afis_resim_hata, Toast.LENGTH_SHORT).show()
         }
     }
-    val videoSec = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) kapsam.launch {
+    val videoSec = rememberVideoSecici { uri ->
+        kapsam.launch {
             if (com.erkan.hat.Afisler.videoKaydet(numara, uri))
                 yaz(com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, afis?.palet ?: 0, afis?.tema, videoAdi = dosyaAdi(ctx, uri)))
             else Toast.makeText(ctx, R.string.afis_video_hata, Toast.LENGTH_LONG).show()
@@ -482,10 +481,7 @@ private fun AfisBolumu(ad: String, numara: String) {
     val videoBilgisi by produceState<com.erkan.hat.VideoBilgisi?>(null, numara, afis?.tur, surum) {
         value = if (afis?.tur == com.erkan.hat.AfisTuru.VIDEO) com.erkan.hat.Afisler.videoBilgisi(numara) else null
     }
-    val videoSecAc = {
-        videoSec.launch(androidx.activity.result.PickVisualMediaRequest(
-            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
-    }
+    val videoSecAc = videoSec
     val temaAdi = afis?.tema?.let { stringResource(it.ad) }
     val turAdi = when (afis?.tur) {
         null -> stringResource(R.string.varsayilan)
@@ -821,4 +817,61 @@ internal fun VideoZilSecenegi(numara: String, afis: com.erkan.hat.Afis, yaz: (co
     if (not != null) Text(stringResource(not), style = yazi(12.sp, 600,
         if (durum == com.erkan.hat.VideoZili.Durum.HAZIRLANIYOR) Renk.Soluk else Renk.Sari),
         modifier = Modifier.padding(top = 6.dp))
+}
+
+/**
+ * Video seçimi: önce nereden seçileceğini soran küçük pencere. Galeri, Android'in fotoğraf seçicisidir ve yalnız medya
+ * kitaplığındaki videoları gösterir; Dosyalar, İndirilenler dahil her klasörü açar (galeride görünmeyen videolar için).
+ * Dönen işlev pencereyi açar.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberVideoSecici(sonuc: (android.net.Uri) -> Unit): () -> Unit {
+    var acik by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val guncelSonuc by androidx.compose.runtime.rememberUpdatedState(sonuc)
+    val galeri = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) guncelSonuc(uri) }
+    val dosyalar = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) guncelSonuc(uri) }
+    if (acik) androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = { acik = false },
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Renk.KartOpak, contentColor = Renk.Metin,
+    ) {
+        VideoKaynaklari(galeri = {
+            acik = false
+            galeri.launch(androidx.activity.result.PickVisualMediaRequest(
+                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+        }, dosyalar = {
+            acik = false
+            runCatching { dosyalar.launch(arrayOf("video/*")) }
+        })
+    }
+    return { acik = true }
+}
+
+/** Video kaynağı seçenekleri: Galeri ve Dosyalar. */
+@Composable
+internal fun VideoKaynaklari(galeri: () -> Unit, dosyalar: () -> Unit) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+        Text(stringResource(R.string.video_kaynak_baslik), style = yazi(18.sp, 800, Renk.Metin))
+        Spacer(Modifier.height(12.dp))
+        listOf(
+            Triple("M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", R.string.video_kaynak_galeri, R.string.video_kaynak_galeri_aciklama) to galeri,
+            Triple("M3 6h7l2 2h9v11H3z", R.string.video_kaynak_dosyalar, R.string.video_kaynak_dosyalar_aciklama) to dosyalar,
+        ).forEach { (bilgi, tikla) ->
+            val (simge, ad, aciklama) = bilgi
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(Renk.Yuzey2)
+                .basinca(0.97f, tikla, stringResource(ad)).padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Renk.Nane.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center) { Ikon(simge, Renk.Nane, 20.dp) }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(ad), style = yazi(15.sp, 700, Renk.Metin))
+                    Text(stringResource(aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 16.sp),
+                        modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+        }
+    }
 }
