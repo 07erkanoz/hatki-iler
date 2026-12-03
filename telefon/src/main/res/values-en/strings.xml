@@ -622,4 +622,9 @@
     <string name="yukari_tasi">Move up</string>
     <string name="mesaj_ekle">Add message</string>
     <string name="varsayilanlara_don">Restore defaults</string>
+    <string name="rozet_favori">★ FAVORITE</string>
+    <string name="rozet_kayitsiz">NOT SAVED</string>
+    <string name="rozet_sik">FREQUENT</string>
+    <string name="gecmisten_kez">From history · %1$d times</string>
+    <string name="arti_ile_yaz">Write as +%1$s</string>
 </resources>

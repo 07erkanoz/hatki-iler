@@ -46,7 +46,9 @@ data class Ek(
 
 /** Rehberdeki bir numara. [kisiId] rehberdeki kişi numarası, [foto] kişinin fotoğrafı var mı. */
 /** [yildiz] rehberde yıldızlı (favori). */
-data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val foto: Boolean = false, val yildiz: Boolean = false)
+data class Kisi(val ad: String, val numara: String, val kisiId: Long = 0, val foto: Boolean = false, val yildiz: Boolean = false,
+    /** Numaranın rehberdeki türü (ContactsContract Phone.TYPE: cep, iş, ev…); 0 bilinmiyor. */
+    val tur: Int = 0)
 
 /** [ENGELLI]: engelli listesindeki numara aradı; sistem çaldırmadan reddetti. */
 enum class KayitTuru { GELEN, GIDEN, CEVAPSIZ, REDDEDILEN, ENGELLI }
@@ -111,12 +113,13 @@ object Tercih {
 
     private fun dosya(ad: String) = File(ctx.filesDir, ad)
 
-    fun rehberYaz(l: List<Kisi>) = dosya("rehber.tsv").writeText(l.joinToString("\n") { "${it.ad}\t${it.numara}\t${it.kisiId}\t${if (it.foto) 1 else 0}\t${if (it.yildiz) 1 else 0}" })
+    fun rehberYaz(l: List<Kisi>) = dosya("rehber.tsv").writeText(l.joinToString("\n") { "${it.ad}\t${it.numara}\t${it.kisiId}\t${if (it.foto) 1 else 0}\t${if (it.yildiz) 1 else 0}\t${it.tur}" })
 
     fun rehberOku(): List<Kisi> = runCatching {
         dosya("rehber.tsv").readLines().mapNotNull { s ->
             val p = s.split('\t')
-            if (p.size < 2) null else Kisi(p[0], p[1], p.getOrNull(2)?.toLongOrNull() ?: 0, p.getOrNull(3) == "1", p.getOrNull(4) == "1")
+            if (p.size < 2) null else Kisi(p[0], p[1], p.getOrNull(2)?.toLongOrNull() ?: 0, p.getOrNull(3) == "1", p.getOrNull(4) == "1",
+                p.getOrNull(5)?.toIntOrNull() ?: 0)
         }
     }.getOrDefault(emptyList())
 
@@ -150,5 +153,10 @@ fun sade(s: String): String {
 fun ayniNumara(a: String, b: String): Boolean {
     val ka = numaraAnahtari(a)
     val kb = numaraAnahtari(b)
-    return if (ka.isNotEmpty() || kb.isNotEmpty()) ka == kb else a.trim().equals(b.trim(), ignoreCase = true)
+    if (ka.isEmpty() && kb.isEmpty()) return a.trim().equals(b.trim(), ignoreCase = true)
+    if (ka != kb) return false
+    // Son 10 hane aynı ama ülke kodları açıkça farklıysa (ör. +44… ile 0…) aynı kişi değil.
+    val ua = UlkeKodu.karsilastirmaKodu(a)
+    val ub = UlkeKodu.karsilastirmaKodu(b)
+    return ua == null || ub == null || ua == ub
 }
