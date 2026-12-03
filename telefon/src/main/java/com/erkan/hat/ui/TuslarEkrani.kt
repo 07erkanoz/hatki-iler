@@ -112,14 +112,9 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
     val dokunma = LocalHapticFeedback.current
     // Tuş karşılıkları rehber değişince bir kez hesaplanır; her tuşta yeniden değil.
     val t9ler = remember(rehber) { rehber.associateWith { t9(it.ad) } }
-    val eslesenler = remember(numara, rehber) {
-        val q = numara.filter { it.isDigit() }
-        // Numarada geçen rakamlar ya da adın tuş harfleri (T9: 5-4-6 → "Ali").
-        if (q.length < 2) emptyList() else rehber.asSequence().filter {
-            (q.length >= 3 && it.numara.filter { c -> c.isDigit() }.contains(q)) || t9ler[it].orEmpty().any { k -> k.startsWith(q) }
-        }
-            .distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(3).toList()
-    }
+    // Rehber ve arama geçmişi tek listede (kayıtsız son numaralar da); favori, sık ve son görüşülen önde.
+    val gecmis by com.erkan.hat.Telefon.gecmis.collectAsState()
+    val eslesenler = remember(numara, rehber, gecmis) { com.erkan.hat.birlesikAra(numara, rehber, t9ler, gecmis) }
     val yogunluk = LocalDensity.current
     val kapsam = rememberCoroutineScope()
     val asagi = remember { Animatable(0f) }
@@ -157,15 +152,47 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                             .basinca(0.98f, { kisiAc(k.numara) }, k.ad).padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Avatar(k.ad, 36.dp, yaziBoyutu = 13.sp, kalinlik = 800, numara = k.numara)
+                        Avatar(if (k.kayitsiz) "#" else k.ad, 36.dp, yaziBoyutu = 13.sp, kalinlik = 800, numara = k.numara)
                         Column(Modifier.weight(1f)) {
-                            Text(k.ad, style = yazi(15.sp, 700), maxLines = 1)
-                            Text(numaraBicimi(k.numara), style = yazi(12.sp, 600, Renk.Soluk), maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (k.kayitsiz) numaraBicimi(k.numara) else k.ad, style = yazi(15.sp, 700), maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                val rozet = when {
+                                    k.favori -> stringResource(R.string.rozet_favori)
+                                    k.kayitsiz -> stringResource(R.string.rozet_kayitsiz)
+                                    k.sik -> stringResource(R.string.rozet_sik)
+                                    else -> null
+                                }
+                                if (rozet != null) Text(rozet, style = yazi(9.sp, 800, Renk.Soluk, 0.5.sp), maxLines = 1,
+                                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Renk.Yuzey2).padding(horizontal = 5.dp, vertical = 1.dp))
+                            }
+                            val etiket = k.kisi?.tur?.takeIf { it != 0 }?.let {
+                                android.provider.ContactsContract.CommonDataKinds.Phone.getTypeLabel(
+                                    androidx.compose.ui.platform.LocalContext.current.resources, it, "").toString()
+                            }
+                            Text(when {
+                                k.kayitsiz -> stringResource(R.string.gecmisten_kez, k.sayi)
+                                etiket != null && etiket.isNotBlank() -> etiket + " · " + numaraBicimi(k.numara)
+                                else -> numaraBicimi(k.numara)
+                            }, style = yazi(12.sp, 600, Renk.Soluk), maxLines = 1)
                         }
                         Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Yuzey2)
                             .basinca(0.9f, { ara(k.numara) }, stringResource(R.string.ara)), contentAlignment = Alignment.Center) {
                             Ikon(Simge.TELEFON, Renk.Nane, 16.dp, dolu = true)
                         }
+                    }
+                }
+                // Yabancı numara: aramadan önce ülkesi görünür; 00 ile yazıldıysa tek dokunuşla + biçimine çevrilir.
+                val ulke = remember(numara) { com.erkan.hat.UlkeKodu.bul(numara)?.takeIf { it.kod != "90" } }
+                if (ulke != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(ulke.bayrak + " " + ulke.ad() + " · +" + ulke.kod, style = yazi(12.sp, 750, Renk.Nane), maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Nane.copy(alpha = 0.12f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp))
+                    com.erkan.hat.UlkeKodu.artiyla(numara)?.let { arti ->
+                        Text(stringResource(R.string.arti_ile_yaz, ulke.kod), style = yazi(12.sp, 750, Renk.Metin), maxLines = 1,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Yuzey2)
+                                .basinca(0.95f, { numara = arti }).padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
                 Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp).fillMaxWidth().heightIn(min = 52.dp),

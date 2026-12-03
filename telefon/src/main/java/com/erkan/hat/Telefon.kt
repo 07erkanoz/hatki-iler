@@ -175,13 +175,13 @@ object Telefon {
             c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER,
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
-                    ContactsContract.CommonDataKinds.Phone.STARRED),
+                    ContactsContract.CommonDataKinds.Phone.STARRED, ContactsContract.CommonDataKinds.Phone.TYPE),
                 null, null, null)?.use { k ->
                 while (k.moveToNext()) {
                     val ad = k.getString(0)?.trim().orEmpty()
                     val no = k.getString(1)?.trim().orEmpty()
                     if (no.isEmpty()) continue
-                    l += Kisi(ad.ifEmpty { no }, no, k.getLong(2), !k.isNull(3), k.getInt(4) == 1)
+                    l += Kisi(ad.ifEmpty { no }, no, k.getLong(2), !k.isNull(3), k.getInt(4) == 1, k.getInt(5))
                 }
             }
         }

@@ -624,4 +624,9 @@
     <string name="yukari_tasi">Yukarı taşı</string>
     <string name="mesaj_ekle">Mesaj ekle</string>
     <string name="varsayilanlara_don">Varsayılanlara dön</string>
+    <string name="rozet_favori">★ FAVORİ</string>
+    <string name="rozet_kayitsiz">KAYITSIZ</string>
+    <string name="rozet_sik">SIK</string>
+    <string name="gecmisten_kez">Geçmişten · %1$d kez</string>
+    <string name="arti_ile_yaz">+%1$s ile yaz</string>
 </resources>
