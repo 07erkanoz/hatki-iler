@@ -615,4 +615,8 @@
     <string name="video_kaynak_dosyalar_aciklama">Downloads and other folders; for videos that don\'t show in the gallery</string>
     <string name="konferanstan_cikar">Remove %1$s from conference</string>
     <string name="konferans_kisi">Conference · %1$d people</string>
+    <string name="ayri_konus">Talk privately</string>
+    <string name="ayri_konus_hedef">Talk privately with %1$s</string>
+    <string name="cikar">Remove</string>
+    <string name="konferansi_bitir">End conference</string>
 </resources>
