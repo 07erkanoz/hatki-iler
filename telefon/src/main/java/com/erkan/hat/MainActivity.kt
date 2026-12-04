@@ -306,6 +306,7 @@ private fun Uygulama() {
     }
     val duzenlendi: (String?) -> Unit = { n -> duzenleId = 0L; duzenleCikis = false; kisi = bekleyenKisi ?: n ?: kisi; bekleyenKisi = null }
     val duzenlemeIptal: () -> Unit = { duzenleCikis = false; bekleyenKisi = null }
+    val kisiSilindi: () -> Unit = { duzenleId = 0L; duzenleCikis = false; bekleyenKisi = null; kisi = null }
     // Fold'da kaydet ekranı açıkken soldan başka bir kişiye dokunulursa ekran kapanır, o kişi açılır. Düzenleme açıksa
     // seçim bekletilir: değişiklik varsa önce sorulur.
     var oncekiKisi by remember { mutableStateOf(kisi) }
@@ -455,7 +456,7 @@ private fun Uygulama() {
             val id = duzenleId.takeIf { it != 0L } ?: return@AnimatedVisibility
             androidx.compose.runtime.key(id) {
                 com.erkan.hat.ui.KisiKaydetEkrani(n, genis = false, kapat = duzenlemeKapat, kaydedildi = duzenlendi, kisiId = id,
-                    cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal)
+                    cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal, silindi = kisiSilindi)
             }
         }
 
@@ -579,7 +580,7 @@ private fun Uygulama() {
                         } else if (secili != null && duzenleId != 0L) {
                             androidx.compose.runtime.key(duzenleId) {
                                 com.erkan.hat.ui.KisiKaydetEkrani(secili, genis = true, kapat = duzenlemeKapat, kaydedildi = duzenlendi,
-                                    kisiId = duzenleId, cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal)
+                                    kisiId = duzenleId, cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal, silindi = kisiSilindi)
                             }
                         } else if (secili != null) {
                             @Suppress("UNUSED_EXPRESSION") favoriSurum
