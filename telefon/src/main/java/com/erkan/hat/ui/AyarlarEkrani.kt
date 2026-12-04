@@ -173,8 +173,14 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
     val gelenTema = Gorunum.gelenArka
     val afisSurum by com.erkan.hat.Afisler.surum.collectAsState()
     val afisler = remember(afisSurum) { com.erkan.hat.Afisler.hepsi() }
+    val rehberHesaplari = rehberHesaplari()
+    var kayitYeri by remember { mutableStateOf(com.erkan.hat.KisiKaydi.varsayilan) }
+    var kayitSonra by remember { mutableIntStateOf(com.erkan.hat.KisiKaydi.sonra) }
+    var kartvizit by remember { mutableStateOf(com.erkan.hat.KisiKaydi.kartvizit) }
     val ozet: @Composable (AyarBolumu) -> String? = { b ->
         when (b) {
+            AyarBolumu.KAYIT -> if (kayitYeri == com.erkan.hat.KisiKaydi.SOR) stringResource(R.string.kayit_sor)
+                else rehberHesaplari?.let { com.erkan.hat.KisiKaydi.secili(it, kayitYeri) }?.let { stringResource(R.string.ayar_kayit_ozet, it.etiket) }
             AyarBolumu.GELEN -> stringResource(gelenTema.ad) + " · " + stringResource(Gorunum.gelenCevaplama(gelenTema).ad)
             AyarBolumu.GORUSME -> stringResource(if (Gorunum.otoHoparlor) R.string.ayar_hoparlor_acik else R.string.ayar_hoparlor_kapali)
             AyarBolumu.SONRASI -> stringResource(R.string.ayar_sonrasi_ozet)
@@ -221,6 +227,34 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 {
                     Baslik(stringResource(R.string.ayar_grup_kisiler))
                     Kart { AyarBolumSatiri(AyarBolumu.GORSELLER, ozet(AyarBolumu.GORSELLER), false) { bolum = AyarBolumu.GORSELLER } }
+                },
+            )
+            AyarBolumu.KAYIT -> listOf(
+                {
+                    Baslik(stringResource(R.string.kayit_varsayilan_yer))
+                    Kart {
+                        Column {
+                            Text(stringResource(R.string.kayit_varsayilan_yer_aciklama), style = yazi(12.sp, 500, Renk.Soluk),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
+                            val l = rehberHesaplari.orEmpty()
+                            val secili = if (kayitYeri == com.erkan.hat.KisiKaydi.SOR) null else com.erkan.hat.KisiKaydi.secili(l, kayitYeri)
+                            l.forEach { h -> HesapSatiri(h, h == secili, sayiIle = true) { kayitYeri = h.anahtar; com.erkan.hat.KisiKaydi.varsayilan = h.anahtar } }
+                            HesapSatiri(null, kayitYeri == com.erkan.hat.KisiKaydi.SOR, sayiIle = false) {
+                                kayitYeri = com.erkan.hat.KisiKaydi.SOR; com.erkan.hat.KisiKaydi.varsayilan = com.erkan.hat.KisiKaydi.SOR
+                            }
+                        }
+                    }
+                },
+                {
+                    Baslik(stringResource(R.string.kaydet))
+                    Grup {
+                        Secim(stringResource(R.string.kayit_sonra), listOf(R.string.kayit_sonra_kisi, R.string.kayit_sonra_liste), kayitSonra) {
+                            kayitSonra = it; com.erkan.hat.KisiKaydi.sonra = it
+                        }
+                        Anahtar(stringResource(R.string.kayit_kartvizit_ayar), stringResource(R.string.kayit_kartvizit_ayar_aciklama), kartvizit) {
+                            kartvizit = it; com.erkan.hat.KisiKaydi.kartvizit = it
+                        }
+                    }
                 },
             )
             AyarBolumu.GORSELLER -> listOf(
@@ -484,6 +518,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     SONRASI(R.string.ayar_arama_sonrasi, Simge.SAAT, AyarGrubu.ARAMALAR),
     HATLAR(R.string.hatlar, "M7 3h7l5 5v13H7z M10 12h6 M10 16h6", AyarGrubu.ARAMALAR),
     ENGEL(R.string.engel_filtre, Simge.ENGEL, AyarGrubu.ARAMALAR),
+    KAYIT(R.string.ayar_kisi_kaydetme, Simge.KISI_EKLE, AyarGrubu.KISILER),
     GORSELLER(R.string.ayar_gorseller, "M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", AyarGrubu.KISILER),
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),

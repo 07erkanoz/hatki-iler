@@ -66,5 +66,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.window:window:1.4.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    // Kartvizit okuma: kamera ekranı ve yazı tanıma Google Play hizmetlerinden gelir (uygulamaya ~0,5 MB ekler, telefonda çalışır).
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     "benchmarkImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
 }

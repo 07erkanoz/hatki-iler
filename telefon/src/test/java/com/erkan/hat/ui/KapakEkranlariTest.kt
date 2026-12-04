@@ -6,6 +6,7 @@ import com.erkan.hat.EkranDurusu
 import org.junit.Rule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import org.junit.Test
@@ -30,6 +31,17 @@ open class KapakEkranlariTest {
     }
 
     @Test fun rehber() { gorunumuHazirla(); kural.cek("$on-rehber") { RehberEkrani(Ornek.rehber, {}, {}) } }
+
+    /** Kaydet ekranı: kapakta tam sayfa; iç ekranda sağ bölme genişliğinde (52%). */
+    @Test fun kisiKaydetMica() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        kural.cek("$on-kisi-kaydet-mica") {
+            if (on == "ic") androidx.compose.foundation.layout.Row {
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.fillMaxWidth(0.48f))
+                KisiKaydetEkrani("05324182218", genis = true, kapat = {}, kaydedildi = {})
+            } else KisiKaydetEkrani("05324182218", genis = false, kapat = {}, kaydedildi = {})
+        }
+    }
 
     @Test fun kisi() {
         gorunumuHazirla()

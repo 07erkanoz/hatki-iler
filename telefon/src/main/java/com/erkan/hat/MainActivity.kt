@@ -209,6 +209,8 @@ class MainActivity : ComponentActivity() {
         /** Widget'tan: bu numaranın kişi sayfasını aç. */
         internal const val EYLEM_KISI_AC = "com.erkan.hat.KISI_AC"
         internal val acilacakKisi = mutableStateOf<String?>(null)
+        /** Hat'ın kendi kaydet ekranı istendi (numara, boş olabilir); [com.erkan.hat.Kisiler.yeni]. */
+        internal val kaydedilecek = mutableStateOf<String?>(null)
         /** Fold duruşu: yarı katlı masa duruşunda tuş takımı menteşenin iki yanına bölünür. */
         internal val durus = mutableStateOf(EkranDurusu.NORMAL)
         internal val aramaEkleIstegi = mutableStateOf(false)
@@ -238,6 +240,8 @@ private fun Uygulama() {
     }
     var tuslar by rememberSaveable { mutableStateOf(false) }
     var kisi by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Açık kaydet ekranının numarası (boş: numarasız yeni kişi); null kapalı. */
+    var yeniKisi by rememberSaveable { mutableStateOf<String?>(null) }
     var favoriSurum by remember { mutableIntStateOf(0) }
     var eksik by remember { mutableStateOf(false) }
     var hazir by remember { mutableStateOf(true) }
@@ -277,6 +281,17 @@ private fun Uygulama() {
             MainActivity.aramaEkleIstegi.value = false
         }
     }
+    val kaydetIstegi = MainActivity.kaydedilecek.value
+    LaunchedEffect(kaydetIstegi) {
+        if (kaydetIstegi != null) {
+            ayarlar = false; tuslar = false; ilkNumara = ""; aramaEkle = false
+            yeniKisi = kaydetIstegi; MainActivity.kaydedilecek.value = null
+        }
+    }
+    val kaydedildi: (String?) -> Unit = { n -> yeniKisi = null; if (n != null && com.erkan.hat.KisiKaydi.sonra == 0) kisi = n }
+    // Fold'da kaydet ekranı açıkken soldan başka bir kişiye dokunulursa ekran kapanır, o kişi açılır.
+    var oncekiKisi by remember { mutableStateOf(kisi) }
+    LaunchedEffect(kisi) { if (kisi != oncekiKisi) { if (kisi != null && yeniKisi != null) yeniKisi = null; oncekiKisi = kisi } }
     val kisiIstegi = MainActivity.acilacakKisi.value
     LaunchedEffect(kisiIstegi) {
         if (kisiIstegi != null) { ayarlar = false; tuslar = false; kisi = kisiIstegi; MainActivity.acilacakKisi.value = null }
@@ -306,8 +321,9 @@ private fun Uygulama() {
         aramaEkle = false
     }
 
-    BackHandler(onizleme != 0 || kisi != null || tuslar || ayarlar) {
+    BackHandler(onizleme != 0 || kisi != null || tuslar || ayarlar || yeniKisi != null) {
         when {
+            yeniKisi != null -> yeniKisi = null
             aramaEkle -> tuslariKapat()
             onizleme != 0 -> onizleme = 0; kisi != null -> kisi = null; tuslar -> tuslariKapat()
             else -> ayarlar = false
@@ -321,7 +337,7 @@ private fun Uygulama() {
         // Dar ekranda kişi sayfası ve Ayarlar'daki arama ekranı önizlemesi listenin üstünde açılır; saydam arka planda
         // alttaki liste, Ayarlar ve alt çubuk görünmesin diye bunlar açıkken gizlenir.
         val altGorunurluk by androidx.compose.animation.core.animateFloatAsState(
-            if ((kisi != null && !aramaEkle) || onizleme != 0 || MainActivity.istatistikAcik.value) 0f else 1f, tween(220), label = "alt")
+            if ((kisi != null && !aramaEkle) || onizleme != 0 || MainActivity.istatistikAcik.value || yeniKisi != null) 0f else 1f, tween(220), label = "alt")
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
           HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk * altGorunurluk }.then(
@@ -395,6 +411,13 @@ private fun Uygulama() {
                 geri = { kisi = null }, ara = { ara(n) }, mesaj = { mesajGonder(ctx, n) },
                 favoriDegistir = { Telefon.favoriDegistir(n); favoriSurum++ })
             }
+        }
+
+        // Hat'ın kaydet ekranı (dar ekranda tam sayfa; alttaki sayfalar gizlenir).
+        AnimatedVisibility(yeniKisi != null, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
+            val n = yeniKisi ?: return@AnimatedVisibility
+            com.erkan.hat.ui.KisiKaydetEkrani(n, genis = false, kapat = { yeniKisi = null }, kaydedildi = kaydedildi)
         }
 
         // Görüşme sürerken altta "Görüşmeye dön" kartı (ekranın üstü dokunmaya kapalı olabilir). Alt çubuk olan
@@ -476,8 +499,8 @@ private fun Uygulama() {
                                     }
                                     Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
                                         sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
-                                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi)
-                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara, seciliNumara = kisi)
+                                        ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi ?: yeniKisi?.takeIf { it.isNotBlank() })
+                                    Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara, seciliNumara = kisi ?: yeniKisi?.takeIf { it.isNotBlank() })
                                     else -> {}
                                 }
                             }
@@ -511,7 +534,10 @@ private fun Uygulama() {
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                     Box(Modifier.weight(0.52f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val secili = kisi
-                        if (secili != null) {
+                        val kaydedilen = yeniKisi
+                        if (kaydedilen != null) {
+                            com.erkan.hat.ui.KisiKaydetEkrani(kaydedilen, genis = true, kapat = { yeniKisi = null }, kaydedildi = kaydedildi)
+                        } else if (secili != null) {
                             @Suppress("UNUSED_EXPRESSION") favoriSurum
                             CompositionLocalProvider(LocalAcilis provides remember(secili) { SystemClock.uptimeMillis() }) {
                                 KisiEkrani(adBul(secili), secili,
