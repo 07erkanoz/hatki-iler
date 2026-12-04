@@ -175,14 +175,19 @@ object Telefon {
             c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER,
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
-                    ContactsContract.CommonDataKinds.Phone.STARRED, ContactsContract.CommonDataKinds.Phone.TYPE),
+                    ContactsContract.CommonDataKinds.Phone.STARRED, ContactsContract.CommonDataKinds.Phone.TYPE,
+                    ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
                 null, null, null)?.use { k ->
+                val satirlar = ArrayList<Triple<Kisi, String?, String?>>()
                 while (k.moveToNext()) {
                     val ad = k.getString(0)?.trim().orEmpty()
                     val no = k.getString(1)?.trim().orEmpty()
                     if (no.isEmpty()) continue
-                    l += Kisi(ad.ifEmpty { no }, no, k.getLong(2), !k.isNull(3), k.getInt(4) == 1, k.getInt(5))
+                    satirlar += Triple(Kisi(ad.ifEmpty { no }, no, k.getLong(2), !k.isNull(3), k.getInt(4) == 1, k.getInt(5)),
+                        k.getString(6), k.getString(7))
                 }
+                // Hat'ta kapatılan hesapların kişileri atılır (Ayarlar › Rehber hesapları).
+                RehberHesaplari.suz(satirlar, RehberHesaplari.gizli, { it.first.kisiId }, { it.second }, { it.third }).forEach { l += it.first }
             }
         }
         val s = l.distinctBy { it.ad + "|" + numaraAnahtari(it.numara) }
@@ -202,7 +207,12 @@ object Telefon {
             else -> KayitTuru.REDDEDILEN
         }
         val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED
-        return Kayit(if (gorunur) getString(0).orEmpty() else "", if (gorunur) getString(1).orEmpty() else "",
+        val numara = if (gorunur) getString(0).orEmpty() else ""
+        // Sistemin kaydettiği ad, kişi Hat'ta kapatılmış bir hesaptaysa kullanılmaz (yalnız numara görünür).
+        val ad = if (!gorunur) "" else getString(1).orEmpty().let { a ->
+            if (a.isEmpty() || RehberHesaplari.gizli.isEmpty() || kisiBul(numara) != null) a else ""
+        }
+        return Kayit(numara, ad,
             tur, getLong(3), getInt(4), getLong(5), runCatching { getString(7) }.getOrNull()?.ifBlank { null },
             if (tur == KayitTuru.ENGELLI) runCatching { getString(8) }.getOrNull()?.ifBlank { null } else null)
     }

@@ -174,11 +174,17 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
     val afisSurum by com.erkan.hat.Afisler.surum.collectAsState()
     val afisler = remember(afisSurum) { com.erkan.hat.Afisler.hepsi() }
     val rehberHesaplari = rehberHesaplari()
+    val tumHesaplar = rehberHesaplari(gizlilerDahil = true)
+    val gizliHesaplar by com.erkan.hat.RehberHesaplari.akis.collectAsState()
     var kayitYeri by remember { mutableStateOf(com.erkan.hat.KisiKaydi.varsayilan) }
     var kayitSonra by remember { mutableIntStateOf(com.erkan.hat.KisiKaydi.sonra) }
     var kartvizit by remember { mutableStateOf(com.erkan.hat.KisiKaydi.kartvizit) }
     val ozet: @Composable (AyarBolumu) -> String? = { b ->
         when (b) {
+            AyarBolumu.HESAPLAR -> tumHesaplar?.let { l ->
+                val g = gizliHesaplar.orEmpty()
+                stringResource(R.string.ayar_hesaplar_ozet, l.size, l.count { it.anahtar !in g })
+            }
             AyarBolumu.KAYIT -> if (kayitYeri == com.erkan.hat.KisiKaydi.SOR) stringResource(R.string.kayit_sor)
                 else rehberHesaplari?.let { com.erkan.hat.KisiKaydi.secili(it, kayitYeri) }?.let { stringResource(R.string.ayar_kayit_ozet, it.etiket) }
             AyarBolumu.GELEN -> stringResource(gelenTema.ad) + " · " + stringResource(Gorunum.gelenCevaplama(gelenTema).ad)
@@ -227,6 +233,28 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 {
                     Baslik(stringResource(R.string.ayar_grup_kisiler))
                     Kart { AyarBolumSatiri(AyarBolumu.GORSELLER, ozet(AyarBolumu.GORSELLER), false) { bolum = AyarBolumu.GORSELLER } }
+                },
+            )
+            AyarBolumu.HESAPLAR -> listOf(
+                {
+                    Baslik(stringResource(R.string.hesaplar_gorunen))
+                    Kart {
+                        Column {
+                            val g = gizliHesaplar.orEmpty()
+                            tumHesaplar.orEmpty().forEach { h ->
+                                HesapAnahtarSatiri(h, h.anahtar !in g) { com.erkan.hat.RehberHesaplari.degistir(h.anahtar, it) }
+                            }
+                            Text(stringResource(R.string.hesaplar_birlesik), style = yazi(11.5.sp, 500, Renk.Soluk),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp))
+                        }
+                    }
+                },
+                {
+                    Baslik(stringResource(R.string.hesaplar_kapali_baslik))
+                    Kart {
+                        Text(stringResource(R.string.hesaplar_kapali_aciklama), style = yazi(12.5.sp, 500, Renk.Metin2).copy(lineHeight = 20.sp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                    }
                 },
             )
             AyarBolumu.KAYIT -> listOf(
@@ -518,6 +546,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     SONRASI(R.string.ayar_arama_sonrasi, Simge.SAAT, AyarGrubu.ARAMALAR),
     HATLAR(R.string.hatlar, "M7 3h7l5 5v13H7z M10 12h6 M10 16h6", AyarGrubu.ARAMALAR),
     ENGEL(R.string.engel_filtre, Simge.ENGEL, AyarGrubu.ARAMALAR),
+    HESAPLAR(R.string.ayar_rehber_hesaplari, "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M6.5 18a6 6 0 0 1 11 0", AyarGrubu.KISILER),
     KAYIT(R.string.ayar_kisi_kaydetme, Simge.KISI_EKLE, AyarGrubu.KISILER),
     GORSELLER(R.string.ayar_gorseller, "M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", AyarGrubu.KISILER),
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
@@ -989,7 +1018,7 @@ internal fun Anahtar(baslik: String, aciklama: String?, acik: Boolean, degis: (B
 }
 
 @Composable
-private fun AnahtarGorseli(acik: Boolean) {
+internal fun AnahtarGorseli(acik: Boolean) {
     val zemin by animateColorAsState(if (acik) Renk.Nane else Renk.Yuzey2, label = "anahtar")
     val kayma by androidx.compose.animation.core.animateDpAsState(if (acik) 20.dp else 0.dp, label = "kayma")
     Box(Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(zemin).padding(3.dp)) {

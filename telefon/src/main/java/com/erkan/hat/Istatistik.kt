@@ -26,7 +26,10 @@ object Istatistik {
                         CallLog.Calls.BLOCKED_TYPE -> KayitTuru.ENGELLI
                         else -> KayitTuru.REDDEDILEN
                     }
-                    l += Satir(k.getString(0).orEmpty(), k.getString(1).orEmpty(), tur, k.getLong(3), k.getInt(4), k.getString(5))
+                    val no = k.getString(0).orEmpty()
+                    // Kişi Hat'ta kapatılmış bir hesaptaysa sistemin kaydettiği ad kullanılmaz.
+                    val ad = k.getString(1).orEmpty().takeIf { RehberHesaplari.gizli.isEmpty() || Telefon.kisiBul(no) != null }.orEmpty()
+                    l += Satir(no, ad, tur, k.getLong(3), k.getInt(4), k.getString(5))
                 }
             }
         }

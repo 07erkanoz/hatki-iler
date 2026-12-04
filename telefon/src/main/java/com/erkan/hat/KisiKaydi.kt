@@ -56,6 +56,9 @@ object KisiKaydi {
     private val YAZILAMAZ = listOf("com.whatsapp", "com.whatsapp.w4b", "org.telegram", "org.thoughtcrime.securesms", "com.viber",
         "com.skype", "com.facebook", "com.linkedin", "com.microsoft", "com.samsung.android.coreapps", "com.android.exchange")
 
+    /** Mesajlaşma uygulamasının eşitleme hesabı mı (kayıt yeri ve görünürlük ayarında sunulmaz). */
+    internal fun mesajlasma(tur: String) = YAZILAMAZ.any { tur.startsWith(it) }
+
     internal fun hesapTuru(tur: String): HesapTuru = when {
         tur.isEmpty() || tur == SAMSUNG_TELEFON || tur == "com.android.localphone" || tur.endsWith(".local") -> HesapTuru.TELEFON
         tur.startsWith("vnd.sec.contact.sim") || tur.contains(".sim") -> HesapTuru.SIM
@@ -69,8 +72,11 @@ object KisiKaydi {
         when (it.turu) { HesapTuru.TELEFON -> 0; HesapTuru.SAMSUNG -> 1; HesapTuru.GOOGLE -> 2; HesapTuru.DIGER -> 3; HesapTuru.SIM -> 4 }
     }, { it.ad }))
 
-    /** Rehberi olan hesaplar: kişisi olanlar (sayılarıyla) ve kişi eşitlemesi yazılabilen hesaplar. Arka planda çağrılmalı. */
-    fun hesaplar(c: Context): List<Hesap> {
+    /**
+     * Rehberi olan hesaplar: kişisi olanlar (sayılarıyla) ve kişi eşitlemesi yazılabilen hesaplar. Hat'ta kapatılan hesaplar
+     * ([RehberHesaplari]) yalnız [gizlilerDahil] ise listelenir. Arka planda çağrılmalı.
+     */
+    fun hesaplar(c: Context, gizlilerDahil: Boolean = false): List<Hesap> {
         val sayilar = LinkedHashMap<Pair<String, String>, Int>()
         runCatching {
             c.contentResolver.query(ContactsContract.RawContacts.CONTENT_URI,
@@ -95,7 +101,7 @@ object KisiKaydi {
         // Samsung'da cihaz hesabı hep var; kişisi olmasa da kayıt yeri olarak sunulur. Başka cihazda hesapsız kayıt.
         val telefonVar = l.any { it.turu == HesapTuru.TELEFON }
         val ek = if (telefonVar) emptyList() else listOf(Hesap("", "", c.getString(R.string.kayit_telefon), 0, false))
-        return sirala(l + ek)
+        return sirala((l + ek).filter { gizlilerDahil || RehberHesaplari.gorunurMu(it.anahtar) })
     }
 
     private fun etiket(c: Context, tur: String, ad: String): String = when (hesapTuru(tur)) {
@@ -230,7 +236,8 @@ object KisiKaydi {
                 arrayOf(kisiId.toString()), null)?.use { k ->
                 while (k.moveToNext()) {
                     val tur = k.getString(1).orEmpty()
-                    if (YAZILAMAZ.none { tur.startsWith(it) }) hamlar += Triple(k.getLong(0), tur, k.getString(2).orEmpty())
+                    val ad = k.getString(2).orEmpty()
+                    if (!mesajlasma(tur) && RehberHesaplari.gorunurMu("$tur|$ad")) hamlar += Triple(k.getLong(0), tur, ad)
                 }
             }
         }

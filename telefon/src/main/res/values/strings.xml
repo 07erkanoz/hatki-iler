@@ -912,4 +912,10 @@
     <string name="kirp_hata">Fotoğraf açılamadı</string>
     <string name="kirp_yukleniyor">Açılıyor…</string>
     <string name="kamera_yok">Kamera uygulaması bulunamadı</string>
+    <string name="ayar_rehber_hesaplari">Rehber hesapları</string>
+    <string name="ayar_hesaplar_ozet">%1$d hesaptan %2$d tanesi görünüyor</string>
+    <string name="hesaplar_gorunen">Hat\'ta görünen hesaplar</string>
+    <string name="hesaplar_birlesik">Birden çok hesapta kayıtlı kişi, açık hesaplardan birinde varsa görünür; kapalı hesaptaki numaraları gösterilmez.</string>
+    <string name="hesaplar_kapali_baslik">Kapalı hesaptaki kişiler</string>
+    <string name="hesaplar_kapali_aciklama">✕ Rehber, Favoriler ve aramada görünmez\n✕ Aradığında yalnız numara görünür (ad, fotoğraf yok)\n✕ Aramalar listesinde numarayla yazar\n✕ Kayıt yeri ve düzenlemede sunulmaz\n✓ Telefonun rehberinden silinmez; açınca hemen geri gelir</string>
 </resources>
