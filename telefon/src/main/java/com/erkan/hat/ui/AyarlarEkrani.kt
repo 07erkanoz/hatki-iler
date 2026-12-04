@@ -1138,7 +1138,7 @@ private fun HataKaydiKarti() {
     val metin = remember(surum) { com.erkan.hat.HataKaydi.metin() }
     if (metin.isBlank()) return
     Baslik(stringResource(R.string.hata_kaydi))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Renk.KartOpak)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Renk.Kart)
         .border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(metin.takeLast(1800), style = yazi(11.sp, 500, Renk.Soluk).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
             maxLines = 18, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

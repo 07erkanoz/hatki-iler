@@ -117,7 +117,7 @@ fun AramaKutusu(deger: String, degis: (String) -> Unit, modifier: Modifier = Mod
         }
     }
     Row(
-        modifier.fillMaxWidth().height(48.dp).clip(Yuvarlak16).background(Renk.Yuzey)
+        modifier.fillMaxWidth().height(48.dp).clip(Yuvarlak16).background(Renk.YuzeyCam)
             .border(1.dp, Renk.Cizgi2, Yuvarlak16)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (etkin) runCatching { odak.requestFocus() } else etkin = true
@@ -352,7 +352,7 @@ fun AramalarEkrani(
             ) {
                 Text(stringResource(R.string.gecmis).uppercase(), style = BolumBasligi, modifier = Modifier.weight(1f))
                 Row(
-                    Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.Yuzey)
+                    Modifier.clip(RoundedCornerShape(12.dp)).background(Renk.YuzeyCam)
                         .border(1.dp, Renk.Cizgi2, RoundedCornerShape(12.dp)).padding(3.dp)
                 ) {
                     Segment(stringResource(R.string.tumu), !sadeceCevapsiz, Renk.Basili, Renk.Metin) { filtreDegistir(false) }

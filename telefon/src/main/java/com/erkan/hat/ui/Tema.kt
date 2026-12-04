@@ -319,12 +319,14 @@ object Renk {
     val Yuzey2 get() = t.yuzey2
     /** Saydam arka planda kartlar yarı saydam cam olur; arama ekranlarında ve düz arka planda opak. */
     val Kart get() = if (Gorunum.saydam) t.kart.copy(alpha = if (Gorunum.arkaPlan == ArkaPlan.DUVAR) 0.72f else 0.55f) else t.kart
+    /** Sayfanın üstünde doğrudan duran küçük yüzeyler (arama kutusu, süzgeç çubuğu): saydam arka planda cam. */
+    val YuzeyCam get() = if (Gorunum.saydam) t.yuzey.copy(alpha = 0.55f) else t.yuzey
     /** Alttan açılan sayfalar ve iletişim kutuları: her zaman opak. */
     val KartOpak get() = t.kart
     /** Sayfaların zemini: saydam arka planda boş (arkadaki duvar kâğıdı / Mica görünür). */
     val Sayfa get() = if (Gorunum.saydam) Color.Transparent else t.zemin
     /** Üste yapışan çubuklar (küçük başlık, harf başlığı) için zemin. */
-    val Cubuk get() = if (Gorunum.saydam) Color(0xFF0B0C0F).copy(alpha = 0.62f) else t.zemin.copy(alpha = 0.985f)
+    val Cubuk get() = if (Gorunum.saydam) t.zemin.copy(alpha = 0.62f) else t.zemin.copy(alpha = 0.985f)
     val Cizgi get() = t.cizgi
     val Cizgi2 get() = t.cizgi2
     val Cizgi3 get() = t.cizgi3
