@@ -164,6 +164,13 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun ayarlarYedek() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-yedek") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.YEDEK) { _, _, _ -> }
+        }
+    }
+
     @Test fun ayarlarEngel() {
         gorunumuHazirla()
         kural.cek("$on-ayarlar-engel") {

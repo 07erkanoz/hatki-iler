@@ -189,7 +189,9 @@ class MainActivity : ComponentActivity() {
             }
             EYLEM_ARAMA_EKLE -> aramaEkleIstegi.value = true
             EYLEM_KISI_AC -> i.getStringExtra(Bildirim.EK_NUMARA)?.takeIf { it.isNotBlank() }?.let { acilacakKisi.value = it }
-            Intent.ACTION_DIAL, Intent.ACTION_VIEW -> cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
+            Intent.ACTION_VIEW -> if (i.data?.scheme == "content") geriYuklenecek.value = i.data
+                else cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
+            Intent.ACTION_DIAL -> cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
             Intent.ACTION_CALL -> i.data?.schemeSpecificPart?.let { if (it.isNotBlank()) Telefon.ara(it) }
         }
     }
@@ -197,6 +199,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Tuş takımında açılacak numara (DIAL isteği); null: istek yok. */
         val cevrilecek = mutableStateOf<String?>(null)
+        /** Dokunulan Hat yedeği (.hat): geri yükleme sayfası açılır. */
+        val geriYuklenecek = mutableStateOf<android.net.Uri?>(null)
         /** Cevapsız arama bildiriminden: Aramalar sayfası. */
         val acilacakAramalar = mutableStateOf(false)
         internal const val EYLEM_ARAMA_EKLE = "com.erkan.hat.ARAMA_EKLE"
@@ -557,6 +561,7 @@ private fun Uygulama() {
                 com.erkan.hat.ui.HatSecimSayfasi(n, hatlar, sec = { h, hatirla -> Telefon.hatlaAra(n, h, hatirla) },
                     vazgec = Telefon::hatSorusunuKapat)
             }
+            MainActivity.geriYuklenecek.value?.let { u -> com.erkan.hat.ui.GeriYuklemeSayfasi(u, { MainActivity.geriYuklenecek.value = null }) }
             BirakmaKatmani(birakUzerinde, stringResource(R.string.birak_tuslara))
         }
     }

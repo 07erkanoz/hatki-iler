@@ -83,6 +83,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tel" />
             </intent-filter>
+            <!-- Hat yedeği (.hat): Dosyalar, Drive ya da WhatsApp'tan dokununca geri yükleme açılır. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/vnd.hat.yedek" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -129,6 +135,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".YedekIsi"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name=".GuncellemeAlici"
