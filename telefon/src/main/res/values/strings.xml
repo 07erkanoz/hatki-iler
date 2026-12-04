@@ -816,5 +816,6 @@
     <string name="kira_gorusmeye_don">Görüşmeye dön</string>
     <string name="kira_kiraci">Kiracı</string>
     <string name="kira_menu_not">Kira Takip\'e not ekle</string>
-    <string name="kira_yaziyor">Yazdıklarınız Kira\'ya taslak olarak gider; Kira\'da onaylanınca kaydolur.</string>
+    <string name="kira_yaziyor">Görüşme bitince Kira\'ya kaydedilir; özet kartında Atla ile vazgeçebilirsiniz.</string>
+    <string name="kira_kaydedilecek">Görüşmede yazdığınız not Kira\'ya kaydedilecek · Atla ile vazgeçin</string>
 </resources>

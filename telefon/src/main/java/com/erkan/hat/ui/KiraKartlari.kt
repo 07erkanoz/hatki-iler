@@ -197,7 +197,8 @@ internal fun KiraOzetBolumu(sonu: com.erkan.hat.KiraSonu, tutuldu: () -> Unit, b
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.kira_not_ekle), style = yazi(14.5.sp, 800, Renk.Nane))
-                if (!acik) Text(stringResource(R.string.kira_istege_bagli), style = yazi(11.5.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
+                if (!acik) Text(stringResource(if (s.not.dokunuldu) R.string.kira_kaydedilecek else R.string.kira_istege_bagli),
+                    style = yazi(11.5.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 2.dp))
             }
             Text(if (acik) "⌃" else "›", style = yazi(18.sp, 700, Renk.Nane))
         }
@@ -211,7 +212,7 @@ internal fun KiraOzetBolumu(sonu: com.erkan.hat.KiraSonu, tutuldu: () -> Unit, b
                         Text(stringResource(R.string.kira_kaydet), style = yazi(14.5.sp, 800, Renk.NaneKoyu))
                     }
                     Box(Modifier.width(88.dp).clip(RoundedCornerShape(22.dp)).background(Renk.Yuzey2)
-                        .basinca(0.96f, { bitti() }).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        .basinca(0.96f, { com.erkan.hat.KiraTakip.taslakSil(ctx, s); bitti() }).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.kira_atla), style = yazi(14.sp, 700, Renk.Metin))
                     }
                 }

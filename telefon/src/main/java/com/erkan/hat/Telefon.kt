@@ -513,7 +513,11 @@ object Telefon {
             ?.let { runCatching { it.disconnect() } }
     }
 
-    internal fun sonBiteniTemizle() { _sonBiten.value = null }
+    internal fun sonBiteniTemizle() {
+        // Kira taslağı varsa ve Kaydet / Atla ile işlenmediyse tamamlandı bildirilir (Kira kaydeder).
+        _sonBiten.value?.kira?.let { k -> ctx?.let { KiraTakip.ozetKapandi(it, k) } }
+        _sonBiten.value = null
+    }
 
     /** Çalan aramanın gösterim kararı (arama kimliği → yol); HatServisi verir, yüzer kart ve bildirim okur. */
     @Volatile internal var gelenKarari: Pair<String, GelenYolu>? = null

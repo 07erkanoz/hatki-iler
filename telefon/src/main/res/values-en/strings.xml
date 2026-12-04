@@ -814,5 +814,6 @@
     <string name="kira_gorusmeye_don">Back to call</string>
     <string name="kira_kiraci">Tenant</string>
     <string name="kira_menu_not">Add note to Kira Takip</string>
-    <string name="kira_yaziyor">What you write goes to Kira as a draft; it is saved once you confirm in Kira.</string>
+    <string name="kira_yaziyor">Saved to Kira when the call ends; tap Skip on the summary to discard.</string>
+    <string name="kira_kaydedilecek">The note you wrote during the call will be saved to Kira · tap Skip to discard</string>
 </resources>
