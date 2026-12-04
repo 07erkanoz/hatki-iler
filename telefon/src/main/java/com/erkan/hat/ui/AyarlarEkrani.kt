@@ -176,6 +176,8 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
     val rehberHesaplari = rehberHesaplari()
     val tumHesaplar = rehberHesaplari(gizlilerDahil = true)
     val gizliHesaplar by com.erkan.hat.RehberHesaplari.akis.collectAsState()
+    val rehberListesi by com.erkan.hat.Telefon.rehber.collectAsState()
+    val gorunenKisi = remember(rehberListesi) { rehberListesi.mapNotNullTo(HashSet()) { it.kisiId.takeIf { k -> k > 0 } }.size }
     var kayitYeri by remember { mutableStateOf(com.erkan.hat.KisiKaydi.varsayilan) }
     var kayitSonra by remember { mutableIntStateOf(com.erkan.hat.KisiKaydi.sonra) }
     var kartvizit by remember { mutableStateOf(com.erkan.hat.KisiKaydi.kartvizit) }
@@ -183,7 +185,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
         when (b) {
             AyarBolumu.HESAPLAR -> tumHesaplar?.let { l ->
                 val g = gizliHesaplar.orEmpty()
-                stringResource(R.string.ayar_hesaplar_ozet, l.size, l.count { it.anahtar !in g })
+                stringResource(R.string.ayar_hesaplar_ozet, l.size, l.count { it.anahtar !in g }, gorunenKisi)
             }
             AyarBolumu.KAYIT -> if (kayitYeri == com.erkan.hat.KisiKaydi.SOR) stringResource(R.string.kayit_sor)
                 else rehberHesaplari?.let { com.erkan.hat.KisiKaydi.secili(it, kayitYeri) }?.let { stringResource(R.string.ayar_kayit_ozet, it.etiket) }
@@ -241,8 +243,9 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     Kart {
                         Column {
                             val g = gizliHesaplar.orEmpty()
+                            val enCok = tumHesaplar.orEmpty().maxOfOrNull { it.sayi }?.coerceAtLeast(1) ?: 1
                             tumHesaplar.orEmpty().forEach { h ->
-                                HesapAnahtarSatiri(h, h.anahtar !in g) { com.erkan.hat.RehberHesaplari.degistir(h.anahtar, it) }
+                                HesapAnahtarSatiri(h, h.anahtar !in g, enCok) { com.erkan.hat.RehberHesaplari.degistir(h.anahtar, it) }
                             }
                             Text(stringResource(R.string.hesaplar_birlesik), style = yazi(11.5.sp, 500, Renk.Soluk),
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp))

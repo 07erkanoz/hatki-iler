@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +61,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun FotoKirpma(uri: android.net.Uri, sinir: Int, modifier: Modifier, geri: () -> Unit, yenidenCek: () -> Unit,
-                        galeri: () -> Unit, tamam: (ByteArray) -> Unit) {
+                        galeri: () -> Unit, ad: String = "", tamam: (ByteArray) -> Unit) {
     val ctx = LocalContext.current
     val kapsam = rememberCoroutineScope()
     var donus by remember(uri) { mutableStateOf(0) }
@@ -80,6 +81,8 @@ internal fun FotoKirpma(uri: android.net.Uri, sinir: Int, modifier: Modifier, ge
     var isleniyor by remember { mutableStateOf(false) }
     // Son çizimdeki ölçüler (çerçeve solu, üstü, kenarı, ölçek, resim solu, üstü): Tamam'da kırpılacak alan için.
     val olcu = remember { FloatArray(6) }
+    // Önizlemeler için resimde kırpılan kare (döndürülmüş resmin pikselleriyle); her harekette güncellenir.
+    var alan by remember(bmp) { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
 
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(bottom = 24.dp)) {
@@ -123,6 +126,16 @@ internal fun FotoKirpma(uri: android.net.Uri, sinir: Int, modifier: Modifier, ge
                         val my = ((resim.height * s - kenar) / 2f).coerceAtLeast(0f)
                         return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
                     }
+                    run {
+                        val sk = taban * yakin
+                        val solX = kare.center.x + kayma.x - resim.width * sk / 2f
+                        val ustY = kare.center.y + kayma.y - resim.height * sk / 2f
+                        val k = (kenar / sk).toInt().coerceIn(1, minOf(resim.width, resim.height))
+                        val x = ((kare.left - solX) / sk).toInt().coerceIn(0, resim.width - k)
+                        val y = ((kare.top - ustY) / sk).toInt().coerceIn(0, resim.height - k)
+                        val yeni = androidx.compose.ui.unit.IntRect(x, y, x + k, y + k)
+                        androidx.compose.runtime.SideEffect { if (alan != yeni) alan = yeni }
+                    }
                     Canvas(Modifier.fillMaxWidth().height(boyDp).pointerInput(resim, kenar) {
                         detectTransformGestures { _, kay, z, _ ->
                             val yeni = (yakin * z).coerceIn(1f, 8f)
@@ -161,15 +174,23 @@ internal fun FotoKirpma(uri: android.net.Uri, sinir: Int, modifier: Modifier, ge
                     }
                 }
             }
-            Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KirpDugmesi("⟲ " + stringResource(R.string.kirp_dondur)) { donus = (donus + 270) % 360 }
-                KirpDugmesi("⤢ " + stringResource(R.string.kirp_sigdir)) { yakin = 1f; kayma = Offset.Zero }
-                Spacer(Modifier.weight(1f))
-                KirpDugmesi("📷 " + stringResource(R.string.kirp_yeniden), yenidenCek)
-                KirpDugmesi("🖼 " + stringResource(R.string.kirp_galeri), galeri)
+            // Dar ekranda (kapak) dört düğme tek satıra sığmaz: alta kayarlar.
+            BoxWithConstraints(Modifier.padding(top = 12.dp).fillMaxWidth()) {
+                val dondur: @Composable () -> Unit = { KirpDugmesi("⟲ " + stringResource(R.string.kirp_dondur)) { donus = (donus + 270) % 360 } }
+                val sigdir: @Composable () -> Unit = { KirpDugmesi("⤢ " + stringResource(R.string.kirp_sigdir)) { yakin = 1f; kayma = Offset.Zero } }
+                val cek: @Composable () -> Unit = { KirpDugmesi("📷 " + stringResource(R.string.kirp_yeniden), yenidenCek) }
+                val sec: @Composable () -> Unit = { KirpDugmesi("🖼 " + stringResource(R.string.kirp_galeri), galeri) }
+                if (maxWidth < 420.dp) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dondur(); sigdir(); cek(); sec()
+                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dondur(); sigdir(); Spacer(Modifier.weight(1f)); cek(); sec()
+                }
             }
             androidx.compose.material3.Text(stringResource(R.string.kirp_aciklama), style = yazi(11.5.sp, 500, Renk.Soluk),
                 modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+            val r = resim; val a = alan
+            if (r != null && a != null) KirpOnizlemeleri(r, a, ad.ifBlank { stringResource(R.string.ornek_kisi) })
         }
     }
 }
@@ -182,6 +203,58 @@ private fun Text2(metin: String, modifier: Modifier) =
 private fun KirpDugmesi(ad: String, tikla: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Renk.YuzeyCam).border(1.dp, Renk.Cizgi2, RoundedCornerShape(10.dp))
         .basinca(0.95f, tikla).padding(horizontal = 11.dp, vertical = 8.dp)) {
-        androidx.compose.material3.Text(ad, style = yazi(12.sp, 800, Renk.Metin))
+        androidx.compose.material3.Text(ad, style = yazi(12.sp, 800, Renk.Metin), maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * Kırpma önizlemesi (57): kare, listede, kişi sayfasında ve gelen aramada nasıl görüneceği. Parmak hareketiyle anında
+ * değişir. Gelen arama önizlemesi seçili temaya göredir: "Tam ekran portre"de dikey, öbürlerinde yuvarlak.
+ */
+@Composable
+private fun KirpOnizlemeleri(resim: androidx.compose.ui.graphics.ImageBitmap, alan: androidx.compose.ui.unit.IntRect, ad: String) {
+    val portre = com.erkan.hat.ui.Gorunum.gelenArka == GelenArka.FOTO
+    androidx.compose.material3.Text(stringResource(R.string.kirp_onizleme).uppercase(), style = yazi(11.sp, 800, Renk.Nane, 1.6.sp),
+        modifier = Modifier.padding(top = 18.dp, start = 4.dp, bottom = 8.dp))
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnizlemeKutusu(stringResource(R.string.kirp_listede), Modifier.weight(1.25f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KirpGorseli(resim, alan, CircleShape, Modifier.size(44.dp))
+                androidx.compose.material3.Text(ad, style = yazi(13.sp, 700, Renk.Metin), maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        OnizlemeKutusu(stringResource(R.string.kirp_kisi_sayfasi), Modifier.weight(1f)) {
+            KirpGorseli(resim, alan, CircleShape, Modifier.size(84.dp).align(Alignment.CenterHorizontally))
+        }
+        OnizlemeKutusu(stringResource(R.string.kirp_gelen_aramada), Modifier.weight(0.95f)) {
+            if (portre) KirpGorseli(resim, alan, RoundedCornerShape(10.dp), Modifier.size(54.dp, 96.dp).align(Alignment.CenterHorizontally))
+            else KirpGorseli(resim, alan, CircleShape, Modifier.size(64.dp).align(Alignment.CenterHorizontally))
+        }
+    }
+}
+
+@Composable
+private fun OnizlemeKutusu(baslik: String, modifier: Modifier, icerik: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Renk.YuzeyCam).border(1.dp, Renk.Cizgi2, RoundedCornerShape(16.dp))
+        .padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.material3.Text(baslik, style = yazi(11.sp, 700, Renk.Soluk), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) { icerik() }
+    }
+}
+
+/** Resmin kırpılan karesi, verilen şekli dolduracak biçimde (dikeyde karenin ortası) çizilir. */
+@Composable
+private fun KirpGorseli(resim: androidx.compose.ui.graphics.ImageBitmap, alan: androidx.compose.ui.unit.IntRect,
+                        sekil: androidx.compose.ui.graphics.Shape, modifier: Modifier) {
+    Canvas(modifier.clip(sekil)) {
+        val oran = size.width / size.height
+        var sw = alan.width.toFloat(); var sh = alan.height.toFloat()
+        if (oran < 1f) sw = sh * oran else sh = sw / oran
+        val sx = alan.left + (alan.width - sw) / 2f
+        val sy = alan.top + (alan.height - sh) / 2f
+        drawImage(resim, IntOffset(sx.toInt(), sy.toInt()), IntSize(sw.toInt().coerceAtLeast(1), sh.toInt().coerceAtLeast(1)),
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
     }
 }

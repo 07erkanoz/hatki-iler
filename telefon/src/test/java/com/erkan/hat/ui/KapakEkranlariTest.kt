@@ -7,9 +7,12 @@ import org.junit.Rule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import org.junit.Test
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -206,6 +209,35 @@ open class KapakEkranlariTest {
         kural.cek("$on-ayarlar-hesaplar") {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.HESAPLAR) { _, _, _ -> }
         }
+    }
+
+    @Test fun fotoKirpma() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        val d = java.io.File.createTempFile("portre", ".png")
+        javaClass.getResourceAsStream("/portre-ornek.png")!!.use { g -> d.outputStream().use { g.copyTo(it) } }
+        // Resim arka planda açılır: gerçek zamanda biraz beklenir.
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().arkaPlanZemini()) {
+                FotoKirpma(android.net.Uri.fromFile(d), 720, androidx.compose.ui.Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    {}, {}, {}, "Örnek Kişi") {}
+            }
+        }
+        repeat(30) { Thread.sleep(100); kural.mainClock.advanceTimeBy(100) }
+        kural.onRoot().captureRoboImage("build/ekranlar/$on-foto-kirpma.png")
+    }
+
+    @Test fun rehberGeriAl() {
+        gorunumuHazirla()
+        KisiSilme.ornek(KisiSilme.Bekleyen(9, "Zafer Şenli", "Telefon · kisisel@gmail.com", android.os.SystemClock.uptimeMillis()))
+        try {
+            kural.cek("$on-rehber-geri-al") {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    RehberEkrani(Ornek.rehber, {}, {})
+                    GeriAlCubugu(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 20.dp))
+                }
+            }
+        } finally { KisiSilme.ornek(null) }
     }
 
     @Test fun ayarlarYedek() {
