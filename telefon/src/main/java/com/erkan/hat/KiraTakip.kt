@@ -238,6 +238,28 @@ object KiraTakip {
         return sonu.copy(not = n)
     }
 
+    /** Özet kartında Kaydet ya da Atla ile işlenen taslaklar (kart kapanınca ayrıca bitirilmez). */
+    private val islenenTaslaklar = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Atla: görüşme sırasında yazılmış taslak silinir, Kira'ya hiçbir şey kaydedilmez. */
+    fun taslakSil(c: Context, sonu: KiraSonu) {
+        val u = sonu.taslak ?: return
+        islenenTaslaklar += u
+        val app = c.applicationContext
+        isci.execute { runCatching { app.contentResolver.delete(Uri.parse(u), null, null) } }
+    }
+
+    /**
+     * Özet kartı kapandı (dokunulmadan ya da ✕ ile): görüşme sırasında yazılmış taslak tamamlandı sayılır, Kira
+     * BITTI=1 görünce kaydeder. Kaydet ya da Atla ile işlenmişse bir şey yapılmaz. Önceki güncellemelerden sonra gider.
+     */
+    fun ozetKapandi(c: Context, sonu: KiraSonu) {
+        val u = sonu.taslak ?: return
+        if (!islenenTaslaklar.add(u)) return
+        val app = c.applicationContext
+        isci.execute { runCatching { app.contentResolver.update(Uri.parse(u), ContentValues().apply { put("BITTI", 1) }, null, null) } }
+    }
+
     /** "Kira Takip'e kaydet": Kira açılır, kiracının Görüşme ekle penceresi bu değerlerle dolu gelir; onay orada. */
     fun kaydet(c: Context, sonu: KiraSonu): Boolean {
         val n = sonu.not
@@ -250,7 +272,7 @@ object KiraTakip {
             .putExtra(ONEK + "CEVAPLANDI", m.cevaplandi).putExtra(ONEK + "YON", m.yon).putExtra(ONEK + "HAT", m.hat)
             .putExtra(ONEK + "BITIS", m.bitis).putExtra(ONEK + "DENEME", m.deneme)
         if (n.beklenenMs > 0) i.putExtra(ONEK + "BEKLENEN_MS", n.beklenenMs)
-        sonu.taslak?.let { i.putExtra(ONEK + "TASLAK_URI", it) }
+        sonu.taslak?.let { i.putExtra(ONEK + "TASLAK_URI", it); islenenTaslaklar += it }
         return yuklu(c) && runCatching { c.startActivity(i) }.isSuccess
     }
 

@@ -524,6 +524,15 @@ open class KiraEkranlariTest {
         kural.cek("$on-ozet") { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Sayfa)) { OzetKarti(sonu, {}) } }
     }
 
+    @Test fun notTakvim() {
+        gorunumuHazirla()
+        kural.cek("$on-not-takvim") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Yuzey2).padding(16.dp)) {
+                KiraNotFormu(not, {}, takvimOrnek = 2)
+            }
+        }
+    }
+
     @Test fun notFormu() {
         gorunumuHazirla()
         kural.cek("$on-not") {
