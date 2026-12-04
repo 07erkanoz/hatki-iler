@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -129,6 +130,8 @@ private fun SayiKutusu(m: Modifier, deger: String, ad: String, renk: Color = Ren
 /** Aramalar panosu: bugünün özeti, geri aranmayı bekleyenler, bu hafta en çok konuşulanlar. */
 @Composable
 fun AramalarPanosu(gecmis: List<Kayit>, kisiAc: (String) -> Unit, ara: (String) -> Unit) {
+    // Adlar rehberden okunur; rehber değişince (yeni kayıt) pano da yenilensin.
+    @Suppress("UNUSED_VARIABLE") val rehber = Telefon.rehber.collectAsState().value
     val bugun = LocalDate.now()
     val ozet = remember(gecmis) {
         val b = gecmis.filter { gunu(it.zaman) == bugun }
@@ -266,8 +269,9 @@ fun RehberPanosu(rehber: List<Kisi>, gecmis: List<Kayit>, kisiAc: (String) -> Un
 /** Favoriler panosu: hızlı arama tuşları (2–9) ve favorilere eklenebilecek sık aranan kişiler. */
 @Composable
 fun FavorilerPanosu(gecmis: List<Kayit>, surum: Int, kisiAc: (String) -> Unit, favorile: (String) -> Unit) {
-    val favoriler = remember(surum, gecmis) { Telefon.favoriler() }
-    val oneriler = remember(gecmis, favoriler) {
+    val rehber = Telefon.rehber.collectAsState().value
+    val favoriler = remember(surum, gecmis, rehber) { Telefon.favoriler() }
+    val oneriler = remember(gecmis, favoriler, rehber) {
         val sinir = System.currentTimeMillis() - 30 * GUN_MS
         gecmis.filter { k -> k.zaman >= sinir && k.numara.isNotBlank() && Telefon.kisiBul(k.numara) != null &&
             favoriler.none { com.erkan.hat.ayniNumara(it, k.numara) } }

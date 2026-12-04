@@ -447,13 +447,16 @@ private fun AramaSatiri(
     val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
     val kiraAdlari by com.erkan.hat.KiraTakip.adlar.collectAsStateWithLifecycle()
     val kiraKarti = if (k.ad.isBlank() && k.numara.isNotBlank()) kiraAdlari[com.erkan.hat.numaraAnahtari(k.numara)] else null
-    val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: kiraKarti?.ad?.takeIf { it.isNotBlank() }
+    // Rehber değişince (ör. numara yeni kaydedildi) satır da yenilensin: ad rehber akışına bağlı okunur.
+    val rehber by com.erkan.hat.Telefon.rehber.collectAsStateWithLifecycle()
+    val kayitliAd = remember(rehber, k.numara) { if (k.numara.isBlank()) null else com.erkan.hat.Telefon.kisiAdi(k.numara) }
+    val ad = k.ad.ifBlank { kayitliAd ?: kiraKarti?.ad?.takeIf { it.isNotBlank() }
         ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
     val cevapsizVar = uyeler.any { com.erkan.hat.donulmemisCevapsiz(it, temaslar) }
     val tekTur = uyeler.all { it.tur == k.tur }
     val toplamSure = uyeler.sumOf { it.sure }
     // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
-    val kayitsiz = k.ad.isBlank() && k.numara.isNotBlank() && com.erkan.hat.Telefon.kisiAdi(k.numara) == null
+    val kayitsiz = k.ad.isBlank() && k.numara.isNotBlank() && kayitliAd == null
     val onEtiket = listOfNotNull(kayitEtiketi(k),
         if (kiraKarti != null) stringResource(R.string.kira_kiraci) else if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
     val tumMeta = when {
