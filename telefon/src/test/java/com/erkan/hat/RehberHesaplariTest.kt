@@ -22,4 +22,9 @@ class RehberHesaplariTest {
     @Test fun kapaliHesapAtilir() = assertEquals(listOf("a-samsung", "c-kisisel", "c-wa", "d-cihaz"), suz(l, setOf("com.google|is@g")))
 
     @Test fun cihazHesabiKapatilabilir() = assertEquals(listOf("a-samsung", "a-is", "b-is", "b-wa", "c-kisisel", "c-wa"), suz(l, setOf("|")))
+
+    @Test fun meetKaydiMesajlasmaSayilir() {
+        assertEquals(true, KisiKaydi.mesajlasma("com.google.android.apps.tachyon"))
+        assertEquals(false, KisiKaydi.mesajlasma("com.google"))
+    }
 }
