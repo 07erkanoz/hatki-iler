@@ -777,4 +777,7 @@
     <string name="sessiz_kimse">Nobody</string>
     <string name="sessiz_aciklama">Important: favourites and "ring even when silent" contacts. Others are not rejected, they come through silently; a repeat call within 2 minutes rings.</string>
     <string name="gecti_sessiz_saat">Quiet hours</string>
+    <string name="kisayol_son_aranan">%1$s · last called</string>
+    <string name="kisayol_cevapsiza_don">Call back missed</string>
+    <string name="kisayol_cevapsiz_yok">No missed calls</string>
 </resources>

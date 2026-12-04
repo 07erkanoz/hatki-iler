@@ -136,6 +136,25 @@
             </intent-filter>
         </service>
 
+        <!-- Hızlı ayarlar düğmeleri. -->
+        <service
+            android:name=".CevapsizKutucugu"
+            android:exported="true"
+            android:icon="@drawable/ic_kutucuk_cevapsiz"
+            android:label="@string/kisayol_cevapsiza_don"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".SessizSaatKutucugu"
+            android:exported="true"
+            android:icon="@drawable/ic_kutucuk_sessiz"
+            android:label="@string/sessiz_saatler"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+
         <service
             android:name=".YedekIsi"
             android:exported="false"

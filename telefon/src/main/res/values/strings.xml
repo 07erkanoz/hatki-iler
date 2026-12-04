@@ -779,4 +779,7 @@
     <string name="sessiz_kimse">Kimse</string>
     <string name="sessiz_aciklama">Önemliler: favoriler ve "sessizdeyken de çalsın" kişileri. Diğerleri reddedilmez, sessiz geçer; 2 dakika içinde tekrar arayan çalar.</string>
     <string name="gecti_sessiz_saat">Sessiz saat</string>
+    <string name="kisayol_son_aranan">%1$s · son aranan</string>
+    <string name="kisayol_cevapsiza_don">Cevapsıza dön</string>
+    <string name="kisayol_cevapsiz_yok">Cevapsız yok</string>
 </resources>

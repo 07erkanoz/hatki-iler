@@ -244,6 +244,7 @@ object Telefon {
             val kayitlar = runCatching { gecmisDilimOku(c, 600) }.getOrNull() ?: return
             if (kayitlar != _gecmis.value) {
                 _gecmis.value = kayitlar
+                runCatching { Kisayollar.guncelle(c, kayitlar) }
                 runCatching { Tercih.gecmisYaz(kayitlar) }
             }
         } finally {
