@@ -28,25 +28,36 @@ fun Modifier.arkaPlanZemini(): Modifier = drawBehind {
     val koyu = Gorunum.koyuluk / 100f
     when {
         !Gorunum.saydam -> drawRect(Renk.Zemin)
-        mod == ArkaPlan.MICA -> {
-            val r = Gorunum.duvarRenkleri.ifEmpty { listOf(Renk.Nane, Renk.Bebek) }
-                .map { lerp(it, Color.Black, 0.35f) }
-            drawRect(Renk.Zemin)
-            // Renkler ekranın köşelerinden yayılan büyük, yumuşak lekeler; desen değil yalnız renk havası.
-            val boyut = size.maxDimension
-            val merkezler = listOf(Offset(size.width * 0.15f, size.height * 0.1f), Offset(size.width * 0.95f, size.height * 0.45f),
-                Offset(size.width * 0.3f, size.height * 0.95f))
-            r.take(3).forEachIndexed { i, renk ->
-                val c = merkezler[i]
-                drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.95f), renk.copy(alpha = 0f)), c, boyut * 0.75f), boyut * 0.75f, c)
-            }
-            drawRect(Color.Black.copy(alpha = (koyu * 0.9f).coerceIn(0f, 0.92f)))
-        }
+        mod == ArkaPlan.MICA -> micaCiz(koyu)
         else -> {
             val ek = if (mod == ArkaPlan.BULANIK && !Gorunum.bulaniklikDestekli.value) 0.15f else 0f
             drawRect(Color.Black.copy(alpha = (koyu + ek).coerceIn(0f, 0.95f)))
         }
     }
+}
+
+/** Mica: temanın zemini üstünde duvar kâğıdı renklerinden yumuşak lekeler ve koyuluk katmanı. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.micaCiz(koyu: Float) {
+    val r = Gorunum.duvarRenkleri.ifEmpty { listOf(Renk.Nane, Renk.Bebek) }
+        .map { lerp(it, Color.Black, 0.35f) }
+    drawRect(Renk.Zemin)
+    // Renkler ekranın köşelerinden yayılan büyük, yumuşak lekeler; desen değil yalnız renk havası.
+    val boyut = size.maxDimension
+    val merkezler = listOf(Offset(size.width * 0.15f, size.height * 0.1f), Offset(size.width * 0.95f, size.height * 0.45f),
+        Offset(size.width * 0.3f, size.height * 0.95f))
+    r.take(3).forEachIndexed { i, renk ->
+        val c = merkezler[i]
+        drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.95f), renk.copy(alpha = 0f)), c, boyut * 0.75f), boyut * 0.75f, c)
+    }
+    drawRect(Color.Black.copy(alpha = (koyu * 0.9f).coerceIn(0f, 0.92f)))
+}
+
+/**
+ * Başka içeriğin üstünü tamamen örten sayfalar için (ör. masa duruşunda tuş takımı): her zaman opak. Mica seçiliyse
+ * Mica çizilir; duvar kâğıdı / bulanıkta alttaki içerik görünmesin diye temanın düz zemini kalır.
+ */
+fun Modifier.opakTemaZemini(): Modifier = drawBehind {
+    if (Gorunum.saydam && Gorunum.arkaPlan == ArkaPlan.MICA) micaCiz(Gorunum.koyuluk / 100f) else drawRect(Renk.Zemin)
 }
 
 /** Pencereyi seçili arka plana göre ayarlar: duvar kâğıdı gösterimi ve sistem bulanıklığı. */
