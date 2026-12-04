@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +92,9 @@ internal fun IstatistikEkrani(kapat: () -> Unit, ornek: List<Istatistik.Satir>? 
             android.widget.Toast.makeText(ctx, if (tamam) R.string.ist_csv_tamam else R.string.yedek_hata, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+    // Saydam temada zemin uygulamanın tema arka planıdır (alttaki sayfalar gizlenir); dokunuşlar alta geçmesin.
+    Box(Modifier.fillMaxSize().background(Renk.Sayfa)
+        .clickable(interactionSource = null, indication = null, onClick = {})) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
