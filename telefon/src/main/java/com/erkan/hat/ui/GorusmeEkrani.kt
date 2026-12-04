@@ -129,6 +129,10 @@ internal fun GorusmeEkrani(
     /** Testler için: Ayarlar ve çoklu pencere yerine. */
     ikiAramaOrnek: Boolean? = null, darOrnek: Boolean? = null,
     sagPanelOrnek: SagPanelOrnegi? = null,
+    /** Kira Takip kiracısıysa kart ve görüşme notu (yalnız o zaman çizilir; yoksa ekran aynen kalır). */
+    kira: com.erkan.hat.KiraKarti? = null,
+    kiraNot: com.erkan.hat.KiraNotu? = null,
+    kiraNotDegis: ((com.erkan.hat.KiraNotu) -> Unit)? = null,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -147,6 +151,7 @@ internal fun GorusmeEkrani(
     BackHandler(notAcik) { notAcik = false }
     var basilan by rememberSaveable { mutableStateOf("") }
     var konferansSayfasi by remember { mutableStateOf(false) }
+    var kiraNotAcik by remember { mutableStateOf(false) }
     LaunchedEffect(tusIstegi) {
         if (tusIstegi != 0) {
             tuslar = true
@@ -337,6 +342,14 @@ internal fun GorusmeEkrani(
             }
         }
 
+        // Kira Takip kartı: yalnız kiracı aramasında; "Görüşme notu" formu görüşmeden çıkmadan açar.
+        val kiraKilitli = kilitliMi()
+        val kiraNotuAcilir = kira != null && kiraNot != null && kiraNotDegis != null
+        val kiraKarti: @Composable (Modifier) -> Unit = { m ->
+            if (kira != null) KiraKartiGorunumu(kira, m, kiraKilitli, adGoster = kira.ad.isNotBlank() && kira.ad != ad,
+                notAc = if (kiraNotuAcilir) ({ kiraNotAcik = true; tuslar = false; notAcik = false }) else null)
+        }
+
         // İki arama varken: konuşulan ve bekleyen birlikte, altlarında Değiştir / Birleştir. Konferansta kişiler listesi.
         val digerAramaKarti: @Composable () -> Unit = {
             if (ek.diger != null) IkiAramaBolumu(
@@ -434,12 +447,13 @@ internal fun GorusmeEkrani(
                     }
                     val bolmeBoyu = maxHeight
                     val alcak = bolmeBoyu < 560.dp
-                    val avatarBoyu = (bolmeBoyu * 0.24f).coerceIn(96.dp, 188.dp)
+                    val avatarBoyu = (bolmeBoyu * if (kira != null) 0.15f else 0.24f).coerceIn(if (kira != null) 72.dp else 96.dp, 188.dp)
                     val halkaBoyu = avatarBoyu * 1.42f
                     if (yeniTema) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp)) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { genisEtiket() }
                         GorusmeTemaIcerigi(tema, ad, numara, gecen, baglandi, beklemede, isik ?: renk, temaAkiyor,
                             genis = true, kartBloklari = false, modifier = Modifier.weight(1f).fillMaxWidth())
+                        kiraKarti(Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
                     } else
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -497,7 +511,7 @@ internal fun GorusmeEkrani(
                             modifier = Modifier.padding(top = 4.dp, start = 28.dp, end = 28.dp).yuksel(160, 18.dp, 550))
                         if (numaraBicimi(numara) != ad) Text(numaraBicimi(numara), style = yazi(15.sp, 500, Renk.Metin2, 0.3.sp),
                             modifier = Modifier.padding(top = 6.dp).yuksel(210))
-                        Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
+                        if (kira == null) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
                             val orta = size.height / 2
                             val g = genlik.value
                             val t = zaman.floatValue
@@ -520,10 +534,11 @@ internal fun GorusmeEkrani(
                         androidx.compose.animation.AnimatedContent(baglandi, label = "sure",
                             transitionSpec = { (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(420), 0.92f)) togetherWith fadeOut(tween(160)) }) { b ->
                             Text(if (b) sure(gecen) else stringResource(R.string.araniyor),
-                                style = yazi(if (b) (if (alcak) 54.sp else 72.sp) else 30.sp, 300,
+                                style = yazi(if (b) (if (kira != null) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
                                     if (beklemede) Renk.Sari else if (b) Renk.Metin else Renk.Soluk, (-2).sp)
                                     .copy(fontFeatureSettings = "tnum"), maxLines = 1)
                         }
+                        kiraKarti(Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp))
                     }
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
@@ -533,13 +548,15 @@ internal fun GorusmeEkrani(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     digerAramaKarti()
-                    androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
+                    androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else if (kiraNotAcik && kiraNotuAcilir) 3 else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
                         transitionSpec = {
                             (fadeIn(tween(260, 60)) + androidx.compose.animation.scaleIn(tween(360), 0.94f)) togetherWith
                                 (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), 0.97f))
                         }) { t ->
                         when (t) {
                             1 -> tusTakimiPaneli(Modifier.fillMaxSize())
+                            3 -> if (kiraNot != null && kiraNotDegis != null) KiraNotSayfasi(kiraNot, kiraNotDegis,
+                                if (baglandi) sure(gecen) else stringResource(R.string.araniyor), { kiraNotAcik = false }, Modifier.fillMaxSize())
                             2 -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
                                 GorusmeNotu(numara, { notAcik = false }, Modifier)
                             }
@@ -609,7 +626,7 @@ internal fun GorusmeEkrani(
             // Galaxy Z Fold Flex Mode (yarı katlı masaüstü): üst yarıda kişi/dalga, alt yarıda dokunmatik kontroller.
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceBetween) {
-                    Column { ustBilgi() }
+                    Column { ustBilgi(); kiraKarti(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                     Column(Modifier.padding(bottom = 12.dp)) { dalgaVeSure() }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
@@ -637,11 +654,13 @@ internal fun GorusmeEkrani(
                     } else if (!tuslar && yeniTema) {
                         GorusmeTemaIcerigi(tema, ad, numara, gecen, baglandi, beklemede, isik ?: renk, temaAkiyor,
                             genis = false, kartBloklari = true, modifier = Modifier.weight(1f).fillMaxWidth())
+                        kiraKarti(Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                         digerAramaKarti()
                     } else if (!tuslar) {
                         Spacer(Modifier.weight(0.8f))
                         dalgaVeSure()
                         Spacer(Modifier.weight(1f))
+                        kiraKarti(Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                         digerAramaKarti()
                     } else {
                         Text(if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
@@ -668,6 +687,18 @@ internal fun GorusmeEkrani(
                     kapatVeCevapla = kapatVeCevapla,
                     reddet = bekleyenReddet,
                 )
+            }
+        }
+
+        if (kiraNotAcik && kiraNotuAcilir && !ciftBolme && kiraNot != null && kiraNotDegis != null) {
+            ModalBottomSheet(
+                onDismissRequest = { kiraNotAcik = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Renk.Yuzey2,
+                contentColor = Renk.Metin,
+            ) {
+                KiraNotSayfasi(kiraNot, kiraNotDegis, if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
+                    { kiraNotAcik = false }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
             }
         }
 

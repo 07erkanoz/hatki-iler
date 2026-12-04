@@ -58,6 +58,22 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 | 49 | İç ekranda gelen aramada "Hatırlat" düğmesi ikiye bölünüyordu (ekran testinde bulundu) | Yapıldı |
 | 50 | Gelen aramanın gösterim kararı tek yerde (tam ekran / yüzer kart / Android'in tam ekranı / Android bildirimi) | Yapıldı (GelenGosterim.kt; 16 birleşim birim testli) |
 
+| 51 | Gelen arama Hat açıkken ve ana ekranda tam ekran (#50) | Yapıldı, denenmedi |
+| 52 | Fold: iki arama yan yana (ayar, kapalı gelir), bölünmüş ekranda dar görüşme, numara sürükle bırak (#50) | Yapıldı, denenmedi |
+| 53 | Yakınlık karartması Fold kapağında ve karşı taraf çalarken (#51, #52) | Yapıldı, denenmedi |
+| 54 | İç ekran görüşme sağ paneli: Geçmiş · Kişi · Mesajlar (SMS, WhatsApp bildirimleri) (#53) | Yapıldı, denenmedi |
+| 55 | Engelleme kuralları ve spam, bilinmeyen numara bilgisi (operatör, il, ülke), ters çevirince sus, kişiye özel zil (#54) | Yapıldı, denenmedi |
+| 56 | Kira Takip: kart (Kira'dan başlatılan ve numaradan tanınan kiracı), konuşurken ve sonra isteğe bağlı görüşme notu, arama günlüğü, Aramalar'da kiracı adı | Yapıldı, denenmedi |
+
+## Sıradaki işler (karar verildi)
+
+1. Yedekleme ve geri yükleme: tek .hat dosyası, tek dokunuş; arama geçmişi, görseller, zil sesleri, notlar, kurallar, ayarlar (mockup 50)
+2. İstatistik ve hat dakikaları, CSV
+3. Sessiz saatler
+4. Kısayollar (simge menüsü, hızlı ayarlar)
+5. Takvimle hızlı yanıt
+6. Sonra: servis kodları (USSD, *#06#, 112), performans ölçümü, tuş menüsü kısayolları, LifeOS Phone bağlantısı
+
 ## Yapıldı (kodda var, telefonda denenmedi işaretli olanlar dahil)
 
 - Cevapsız bildirimi yeni görünüm, Aramalar açılınca temizlenir
@@ -79,7 +95,7 @@ Bu liste kapanmadan yeni özelliğe geçilmez.
 
 ## Önerilip seçilmeyenler (yapılmayacak)
 
-Kenar paneli, ters çevirince sessize alma, Modlar ve Rutinler, spam filtresi.
+Kenar paneli, Modlar ve Rutinler. (Ters çevirince sessize alma ve spam filtresi sonradan istendi ve yapıldı: madde 55.)
 
 ## Ekran görüntüsü testleri
 
