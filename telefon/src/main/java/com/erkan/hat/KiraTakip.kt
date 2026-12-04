@@ -124,14 +124,20 @@ object KiraTakip {
     /** Arama eklenince: Kira'dan başlatıldıysa ekstralardan, değilse (Kira yüklüyse) numaradan sorarak kart. */
     internal fun aramaEklendi(c: Context, kimlik: String, call: Call) {
         val d = call.details
-        if (!yuklu(c)) return
+        if (!yuklu(c)) { HataKaydi.olay("kira: Kira Takip yok ya da imza farklı"); return }
         val baslangic = d.creationTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
-        ekstralardan(runCatching { d.intentExtras }.getOrNull())?.let { kartKoy(kimlik, it, baslangic); return }
+        ekstralardan(runCatching { d.intentExtras }.getOrNull())?.let {
+            HataKaydi.olay("kira: kart aramanın ekstralarından")
+            kartKoy(kimlik, it, baslangic); return
+        }
         if (d.handlePresentation != TelecomManager.PRESENTATION_ALLOWED) return
         val numara = d.handle?.schemeSpecificPart.orEmpty()
         if (numaraAnahtari(numara).length < 7) return
         isci.execute {
-            val k = sorgula(c, listOf(numara))[numara] ?: return@execute
+            val k = sorgula(c, listOf(numara))[numara]
+            // Kişisel veri yazılmaz: yalnız sonuç.
+            HataKaydi.olay("kira: numara sorgusu " + if (k != null) "kiracı bulundu" else "kiracı yok (Kira'da ayar kapalı ya da özet boş)")
+            if (k == null) return@execute
             ana.post { if (Telefon.cagri(kimlik) != null) kartKoy(kimlik, k, baslangic) }
         }
     }
@@ -258,7 +264,9 @@ object KiraTakip {
             val uri = Uri.parse("content://$AUTHORITY/kiraci").buildUpon()
                 .appendQueryParameter("numara", parca.joinToString(",") { it.filter { ch -> ch.isDigit() || ch == '+' } }).build()
             runCatching {
-                c.contentResolver.query(uri, null, null, null, null)?.use { k ->
+                val imlec = c.contentResolver.query(uri, null, null, null, null)
+                if (imlec == null) HataKaydi.olay("kira: sağlayıcı cevap vermedi")
+                imlec?.use { k ->
                     fun s(ad: String) = k.getColumnIndex(ad).takeIf { it >= 0 }?.let { k.getString(it) }.orEmpty()
                     fun n(ad: String) = k.getColumnIndex(ad).takeIf { it >= 0 }?.let { k.getLong(it) } ?: 0L
                     while (k.moveToNext()) {
@@ -270,7 +278,7 @@ object KiraTakip {
                             ?.let { sonuc[it] = kart }
                     }
                 }
-            }
+            }.onFailure { HataKaydi.olay("kira: sorgu hatası " + it.javaClass.simpleName) }
         }
         return sonuc
     }
