@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,8 +105,8 @@ private fun tarihYazisi(ms: Long, saatli: Boolean): String {
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun KiraNotFormu(not: KiraNotu, degis: (KiraNotu) -> Unit, modifier: Modifier = Modifier) {
-    var takvim by remember { mutableStateOf(0) } // 0 kapalı, 1 görüşme tarihi, 2 beklenen geliş
+internal fun KiraNotFormu(not: KiraNotu, degis: (KiraNotu) -> Unit, modifier: Modifier = Modifier, takvimOrnek: Int = 0) {
+    var takvim by remember { mutableStateOf(takvimOrnek) } // 0 kapalı, 1 görüşme tarihi, 2 beklenen geliş
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TarihAlani(stringResource(R.string.kira_gorusme_tarihi), tarihYazisi(not.gorusmeMs, true), Modifier.weight(1f)) { takvim = if (takvim == 1) 0 else 1 }
@@ -117,6 +118,7 @@ internal fun KiraNotFormu(not: KiraNotu, degis: (KiraNotu) -> Unit, modifier: Mo
             val durum = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = ilk)
             Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)) {
                 androidx.compose.material3.DatePicker(durum, title = null, headline = null, showModeToggle = false,
+                    modifier = Modifier.olcekli(0.75f),
                     colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Renk.Yuzey2,
                         selectedDayContainerColor = Renk.Nane, selectedDayContentColor = Renk.NaneKoyu, todayDateBorderColor = Renk.Nane,
                         todayContentColor = Renk.Nane, dayContentColor = Renk.Metin, weekdayContentColor = Renk.Soluk,
@@ -234,6 +236,17 @@ internal fun KiraNotSayfasi(not: KiraNotu, degis: (KiraNotu) -> Unit, sureYazisi
             .border(1.dp, Renk.Cizgi, RoundedCornerShape(22.dp)).basinca(0.97f, kapat).padding(vertical = 12.dp),
             contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.kira_gorusmeye_don), style = yazi(14.5.sp, 750, Renk.Metin))
+        }
+    }
+}
+
+/** İçeriği oranla küçültür ve kapladığı yeri de küçültür (takvim formda daha az yer tutsun). */
+private fun Modifier.olcekli(oran: Float): Modifier = this.layout { olculebilir, kisit ->
+    val tam = olculebilir.measure(kisit.copy(minWidth = 0, minHeight = 0))
+    layout((tam.width * oran).toInt(), (tam.height * oran).toInt()) {
+        tam.placeWithLayer(0, 0) {
+            scaleX = oran; scaleY = oran
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
         }
     }
 }
