@@ -918,4 +918,9 @@
     <string name="hesaplar_birlesik">Birden çok hesapta kayıtlı kişi, açık hesaplardan birinde varsa görünür; kapalı hesaptaki numaraları gösterilmez.</string>
     <string name="hesaplar_kapali_baslik">Kapalı hesaptaki kişiler</string>
     <string name="hesaplar_kapali_aciklama">✕ Rehber, Favoriler ve aramada görünmez\n✕ Aradığında yalnız numara görünür (ad, fotoğraf yok)\n✕ Aramalar listesinde numarayla yazar\n✕ Kayıt yeri ve düzenlemede sunulmaz\n✓ Telefonun rehberinden silinmez; açınca hemen geri gelir</string>
+    <string name="kisi_sil">Kişiyi sil</string>
+    <string name="kisi_sil_soru">%s silinsin mi?</string>
+    <string name="kisi_sil_hesaplar">Şu hesaplardan silinir:</string>
+    <string name="kisi_sil_aciklama">Hesaplar eşitlenince öbür cihazlardan da silinir. Hat\'ta kapattığın hesaplardaki kayıtlara dokunulmaz. Hat\'tan geri alınamaz.</string>
+    <string name="kisi_silindi">Kişi silindi</string>
 </resources>

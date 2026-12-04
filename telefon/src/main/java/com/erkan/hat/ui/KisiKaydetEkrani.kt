@@ -158,7 +158,8 @@ private val TURLER = listOf(Phone.TYPE_MOBILE, Phone.TYPE_WORK, Phone.TYPE_HOME,
  */
 @Composable
 fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedildi: (String?) -> Unit, kisiId: Long = 0,
-                     cikisIstegi: Boolean = false, cikisIptal: () -> Unit = {}, ornekHamlar: List<KisiKaydi.HamKayit>? = null) {
+                     cikisIstegi: Boolean = false, cikisIptal: () -> Unit = {}, ornekHamlar: List<KisiKaydi.HamKayit>? = null,
+                     silindi: () -> Unit = {}) {
     val ctx = LocalContext.current
     val kapsam = rememberCoroutineScope()
     val duzenleme = kisiId > 0
@@ -191,6 +192,8 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
     var varOlana by remember { mutableStateOf(false) }
     var kirpilacak by remember { mutableStateOf<android.net.Uri?>(null) }
     var cikisSor by remember { mutableStateOf(false) }
+    var silSor by remember { mutableStateOf(false) }
+    var siliniyor by remember { mutableStateOf(false) }
     val sim = if (duzenleme) ham?.hesap?.simMi == true else hesap?.simMi == true
     val ilk = ham?.form
     val kirli = duzenleme && ilk != null && form != ilk
@@ -430,7 +433,14 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
                             Text(stringResource(R.string.duzenle_diger), style = yazi(13.sp, 700, Renk.Metin))
                             Text(stringResource(R.string.duzenle_diger_aciklama) + " ›", style = yazi(11.sp, 500, Renk.Soluk))
                         }
-                    } else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    }
+                    // Kişiyi sil (56): formun en altında, onayla.
+                    if (duzenleme) Box(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 46.dp).clip(Yuvarlak14)
+                        .background(Renk.Kirmizi.copy(alpha = 0.08f)).border(1.dp, Renk.Kirmizi.copy(alpha = 0.45f), Yuvarlak14)
+                        .basinca(0.98f, { silSor = true }).padding(11.dp), contentAlignment = Alignment.Center) {
+                        Text("🗑  " + stringResource(R.string.kisi_sil), style = yazi(13.5.sp, 800, Renk.KirmiziAcik))
+                    }
+                    if (!duzenleme) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IkincilDugme(stringResource(R.string.kayit_var_olana), Modifier.weight(1f)) {
                             if (form.numaralar.any { it.numara.isNotBlank() }) varOlana = true else uyari(R.string.kayit_numara)
                         }
@@ -443,6 +453,18 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
         }
         if (secimAcik && duzenleme) hamlar?.let { l ->
             HamSecimi(l, ham, genis, kapat = { secimAcik = false }) { h -> if (h != ham) hamSec(h); secimAcik = false }
+        }
+        if (silSor) SilmeSorusu(listOf(ilk?.ad, ilk?.soyad).filter { !it.isNullOrBlank() }.joinToString(" ").ifBlank { numara },
+            hamlar.orEmpty(), siliniyor, vazgec = { silSor = false }) {
+            siliniyor = true
+            kapsam.launch {
+                val tamam = withContext(Dispatchers.IO) { KisiKaydi.kisiSil(ctx, kisiId) }
+                siliniyor = false; silSor = false
+                if (!tamam) { uyari(R.string.kayit_hata); return@launch }
+                uyari(R.string.kisi_silindi)
+                Telefon.yenile()
+                silindi()
+            }
         }
         if (cikisSor) KaydedilmediSorusu(kaydet = { cikisSor = false; kaydet() }, at = { cikisSor = false; kapat() },
             don = { cikisSor = false; cikisIptal() })
@@ -567,6 +589,39 @@ private fun SecimKabi(genis: Boolean, kapat: () -> Unit, icerik: @Composable () 
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Renk.KartOpak, contentColor = Renk.Metin) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { icerik() }
+    }
+}
+
+/** Kişiyi silme onayı (56 · 7): silineceği hesaplar gösterilir. */
+@Composable
+private fun SilmeSorusu(ad: String, hamlar: List<KisiKaydi.HamKayit>, siliniyor: Boolean, vazgec: () -> Unit, sil: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = vazgec), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(24.dp).widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Renk.KartOpak)
+            .border(1.dp, Renk.Cizgi, RoundedCornerShape(22.dp))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}).padding(18.dp)) {
+            Text(stringResource(R.string.kisi_sil_soru, ad), style = yazi(17.sp, 800, Renk.Metin))
+            if (hamlar.isNotEmpty()) {
+                Text(stringResource(R.string.kisi_sil_hesaplar), style = yazi(12.5.sp, 500, Renk.Metin2), modifier = Modifier.padding(top = 8.dp))
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    hamlar.forEach { h ->
+                        Text(h.hesap.simge().third + " · " + (if (h.hesap.turu == KisiKaydi.HesapTuru.GOOGLE && h.hesap.ad.isNotBlank()) h.hesap.ad else h.hesap.etiket),
+                            style = yazi(11.sp, 800, Renk.Metin2), maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                                .background(Renk.YuzeyCam).border(1.dp, Renk.Cizgi2, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+            }
+            Text(stringResource(R.string.kisi_sil_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 18.sp), modifier = Modifier.padding(top = 10.dp))
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(Yuvarlak14).border(1.dp, Renk.Cizgi2, Yuvarlak14).basinca(0.97f, vazgec)
+                    .padding(8.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.vazgec), style = yazi(13.5.sp, 700, Renk.Metin)) }
+                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(Yuvarlak14).background(if (siliniyor) Renk.Yuzey2 else Renk.Kirmizi)
+                    .basinca(0.97f, { if (!siliniyor) sil() }).padding(8.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.sil), style = yazi(13.5.sp, 800, if (siliniyor) Renk.Soluk else Color.White))
+                }
+            }
+        }
     }
 }
 

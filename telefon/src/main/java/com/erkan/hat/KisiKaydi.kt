@@ -286,6 +286,30 @@ object KisiKaydi {
             eposta.isNotBlank(), foto != null)
     }
 
+    /**
+     * Kişiyi siler: Hat'ta açık hesaplardaki (ve mesajlaşma uygulamalarının) kayıtları; Hat'ta kapatılmış hesaplardaki
+     * kayıtlara dokunulmaz. Başarıda true. Arka planda çağrılmalı.
+     */
+    fun kisiSil(c: Context, kisiId: Long): Boolean {
+        val silinecek = ArrayList<Long>()
+        runCatching {
+            c.contentResolver.query(ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
+                ContactsContract.RawContacts.CONTACT_ID + "=? AND " + ContactsContract.RawContacts.DELETED + "=0",
+                arrayOf(kisiId.toString()), null)?.use { k ->
+                while (k.moveToNext()) {
+                    if (RehberHesaplari.gorunurMu(RehberHesaplari.anahtar(k.getString(1), k.getString(2)))) silinecek += k.getLong(0)
+                }
+            }
+        }.onFailure { HataKaydi.olay("kisi silme: ${it.javaClass.simpleName}"); return false }
+        if (silinecek.isEmpty()) return false
+        val ops = silinecek.mapTo(ArrayList()) {
+            ContentProviderOperation.newDelete(android.content.ContentUris.withAppendedId(ContactsContract.RawContacts.CONTENT_URI, it)).build()
+        }
+        return runCatching { c.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops); Foto.unut(); true }
+            .onFailure { HataKaydi.olay("kisi silme: ${it.javaClass.simpleName}") }.getOrDefault(false)
+    }
+
     /** Düzenlemede seçili gelecek kayıt: ayardaki hesaptaki, yoksa en dolu olanı. */
     internal fun varsayilanHam(l: List<HamKayit>, ayar: String = varsayilan): HamKayit? =
         l.firstOrNull { it.hesap.anahtar == ayar } ?: l.maxByOrNull { it.veriSayisi }
