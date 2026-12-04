@@ -7,6 +7,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -211,6 +213,12 @@ fun AramalarEkrani(
 ) {
     val liste = rememberLazyListState()
     val gorunum = Gorunum.liste(ListeTuru.ARAMALAR)
+    // Kira Takip yüklüyse listedeki numaraların kiracı adı topluca sorulur (yalnız bellekte; Kira'da ayar kapalıysa boş).
+    val kiraCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(gecmis) {
+        val numaralar = gecmis.asSequence().take(300).map { it.numara }.filter { it.isNotBlank() }.toList()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.erkan.hat.KiraTakip.adlariSor(kiraCtx, numaralar) }
+    }
     val cevapsizSayi = remember(gecmis) {
         val bugun = LocalDate.now()
         gecmis.count { it.tur == KayitTuru.CEVAPSIZ &&
@@ -403,8 +411,13 @@ fun AramalarEkrani(
                     AramaSatiri(k, uyeler, temaslar, gorunum, (250 + 50 * sira).coerceAtMost(900),
                         secili = seciliNumara != null && k.numara.isNotBlank() && com.erkan.hat.ayniNumara(k.numara, seciliNumara),
                         uzunBas = { menu = true }) { kisiAc(k.numara) }
+                    var kiraFormu by remember { mutableStateOf<com.erkan.hat.KiraSonu?>(null) }
+                    val kiraAdlari by com.erkan.hat.KiraTakip.adlar.collectAsStateWithLifecycle()
+                    val kiraKarti = k.numara.takeIf { it.isNotBlank() }?.let { kiraAdlari[com.erkan.hat.numaraAnahtari(it)] }
                     SatirMenusu(menu, { menu = false }, k.numara.takeIf { it.isNotBlank() }, uyeler.size,
-                        kisiAc = { kisiAc(k.numara) }, sil = { KayitSilme.sil(uyeler.toList()) })
+                        kisiAc = { kisiAc(k.numara) }, sil = { KayitSilme.sil(uyeler.toList()) },
+                        kiraNotAc = kiraKarti?.let { kart -> { kiraFormu = kiraSonuKayittan(kart, k) } })
+                    kiraFormu?.let { f -> KiraNotPenceresi(f) { kiraFormu = null } }
                 }
             }
         }
@@ -437,13 +450,17 @@ private fun AramaSatiri(
     uzunBas: () -> Unit, tikla: () -> Unit,
 ) {
     val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
+    val kiraAdlari by com.erkan.hat.KiraTakip.adlar.collectAsStateWithLifecycle()
+    val kiraKarti = if (k.ad.isBlank() && k.numara.isNotBlank()) kiraAdlari[com.erkan.hat.numaraAnahtari(k.numara)] else null
+    val ad = k.ad.ifBlank { com.erkan.hat.Telefon.kisiAdi(k.numara) ?: kiraKarti?.ad?.takeIf { it.isNotBlank() }
+        ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
     val cevapsizVar = uyeler.any { com.erkan.hat.donulmemisCevapsiz(it, temaslar) }
     val tekTur = uyeler.all { it.tur == k.tur }
     val toplamSure = uyeler.sumOf { it.sure }
     // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
     val kayitsiz = k.ad.isBlank() && k.numara.isNotBlank() && com.erkan.hat.Telefon.kisiAdi(k.numara) == null
-    val onEtiket = listOfNotNull(kayitEtiketi(k), if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
+    val onEtiket = listOfNotNull(kayitEtiketi(k),
+        if (kiraKarti != null) stringResource(R.string.kira_kiraci) else if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
     val tumMeta = when {
         uyeler.size == 1 -> turAdi(k.tur) + (if (k.tur != KayitTuru.CEVAPSIZ && k.sure > 0) " · " + sureMetni(k.sure) else "")
         tekTur -> turAdi(k.tur) + " · " + stringResource(R.string.kez, uyeler.size) +
@@ -480,7 +497,8 @@ private fun AramaSatiri(
 
 /** Aramalar satırına uzun basınca: ara, kişiyi aç ve (kırmızı, en altta) kaydı sil. */
 @Composable
-private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet: Int, kisiAc: () -> Unit, sil: () -> Unit) {
+private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet: Int, kisiAc: () -> Unit, sil: () -> Unit,
+    kiraNotAc: (() -> Unit)? = null) {
     androidx.compose.material3.DropdownMenu(acik, kapat, containerColor = Renk.Yuzey2,
         offset = androidx.compose.ui.unit.DpOffset(72.dp, 0.dp)) {
         if (numara != null) androidx.compose.material3.DropdownMenuItem(
@@ -509,6 +527,10 @@ private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet:
                     onClick = { kapat(); com.erkan.hat.AramaKurallari.spamDegistir(numara) })
             }
         }
+        if (kiraNotAc != null) androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.kira_menu_not), style = yazi(15.sp, 600)) },
+            leadingIcon = { Ikon(Simge.KALEM, Renk.Nane, 18.dp, kalinlik = 2.2f) },
+            onClick = { kapat(); kiraNotAc() })
         Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().height(1.dp).background(Renk.Cizgi))
         androidx.compose.material3.DropdownMenuItem(
             text = { Text(if (adet > 1) androidx.compose.ui.res.pluralStringResource(R.plurals.kayitlari_sil, adet, adet)
@@ -540,4 +562,41 @@ internal fun NumaraMenuOgeleri(numara: String, kapat: () -> Unit) {
         text = { Text(stringResource(R.string.paylas), style = yazi(15.sp, 600)) },
         leadingIcon = { Ikon(Simge.PAYLAS, Renk.Metin, 18.dp, kalinlik = 2.2f) },
         onClick = { kapat(); com.erkan.hat.Kisiler.numaraPaylas(ctx, com.erkan.hat.Telefon.kisiAdi(numara), numara) })
+}
+
+/** Geçmişteki bir aramadan Kira görüşme notu (Aramalar'da uzun basınca "Kira Takip'e not ekle"). */
+private fun kiraSonuKayittan(kart: com.erkan.hat.KiraKarti, k: Kayit): com.erkan.hat.KiraSonu {
+    val cevaplandi = k.sure > 0
+    val yon = if (k.tur == KayitTuru.GIDEN) "giden" else "gelen"
+    val bitis = when (k.tur) {
+        KayitTuru.CEVAPSIZ -> "cevapsiz"
+        KayitTuru.REDDEDILEN, KayitTuru.ENGELLI -> "reddedildi"
+        else -> if (cevaplandi) "normal" else "cevapsiz"
+    }
+    return com.erkan.hat.KiraSonu(kart, com.erkan.hat.KiraNotu(k.zaman),
+        com.erkan.hat.KiraMeta(k.sure.toLong(), k.zaman, cevaplandi, yon, "", bitis, 0), null, "kayit-${k.kimlik ?: k.zaman}")
+}
+
+/** Kira görüşme notu penceresi (Aramalar'dan): Kaydet Kira'yı açar, Vazgeç hiçbir şey göndermez. */
+@Composable
+private fun KiraNotPenceresi(ilk: com.erkan.hat.KiraSonu, kapat: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var s by remember { mutableStateOf(ilk) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = kapat) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Renk.KartOpak).border(1.dp, Renk.Cizgi, RoundedCornerShape(26.dp))
+            .verticalScroll(rememberScrollState()).padding(18.dp)) {
+            Text(s.kart.ad.ifBlank { stringResource(R.string.kira_kiraci) }, style = yazi(18.sp, 800, Renk.Metin))
+            if (s.kart.mulk.isNotBlank()) Text(s.kart.mulk, style = yazi(12.5.sp, 500, Renk.Soluk), modifier = Modifier.padding(bottom = 12.dp))
+            KiraNotFormu(s.not, { s = s.copy(not = it.copy(dokunuldu = true)) })
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(Renk.Nane)
+                    .basinca(0.96f, { com.erkan.hat.KiraTakip.kaydet(ctx, s); kapat() }).padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center) { Text(stringResource(R.string.kira_kaydet), style = yazi(14.5.sp, 800, Renk.NaneKoyu)) }
+                Box(Modifier.clip(RoundedCornerShape(22.dp)).background(Renk.Yuzey2).basinca(0.96f, kapat)
+                    .padding(horizontal = 22.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.vazgec), style = yazi(14.sp, 700, Renk.Metin))
+                }
+            }
+        }
+    }
 }

@@ -120,6 +120,8 @@ fun GelenEkrani(
     mesajlaReddet: ((String) -> Unit)? = null,
     /** Operatörün numara doğrulaması: 1 doğrulandı, 2 doğrulanamadı (yalnız rehberde olmayanlarda gösterilir). */
     dogrulama: Int = 0,
+    /** Kira Takip kiracısıysa kart (kilitliyken tutarlar gizli). */
+    kira: com.erkan.hat.KiraKarti? = null,
     /** Yalnız ekran görüntüsü testleri: genel videonun kapağı yerine bu resimle çizilir. */
     genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
@@ -334,7 +336,9 @@ fun GelenEkrani(
                         .filter(String::isNotBlank).joinToString(" · "),
                         style = yazi(14.sp, 650, Color(0xFFCEDBEA)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                    if (kayitsiz) KayitsizBilgisi(numara, dogrulama, kisa)
+                    if (kayitsiz && kira == null) KayitsizBilgisi(numara, dogrulama, kisa)
+                    if (kira != null) KiraKartiGorunumu(kira, Modifier.padding(top = 12.dp).widthIn(max = 420.dp), kilitliMi(),
+                        adGoster = kira.ad.isNotBlank() && kira.ad != ad)
                     // Kilit açıkken: bu kişiyle açık görev ya da son not.
                     if (!kisa) gelenHatirlatma(numara)?.let { satir ->
                         Text(satir, style = yazi(12.5.sp, 650, Color(0xFFD8FBF3)), textAlign = TextAlign.Center,

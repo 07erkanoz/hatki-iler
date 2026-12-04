@@ -472,3 +472,68 @@ class SagPanelTest {
     @Test fun izinYok() = cek("izin-yok", SagPanelOrnegi(2, smsIzni = false, waIzni = false))
     @Test fun mesajYok() = cek("mesaj-yok", SagPanelOrnegi(2))
 }
+
+/** Kira Takip kiracısıyla görüşme: kart, gelen arama, özetteki satır ve not formu (kapak boyutu). */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = android.app.Application::class, sdk = [35], qualifiers = "tr-w384dp-h820dp-xhdpi")
+open class KiraEkranlariTest {
+    @get:Rule val kural = createComposeRule()
+    open val on = "kira-kapak"
+    private val simdi = System.currentTimeMillis()
+    private val kart = com.erkan.hat.KiraKarti(12, 3, "Tunay Pala", "ILICA 279/1-7 · Fatma Özen", "₺42.000", "₺14.000",
+        "1 vade gecikmiş", "₺14.000 · 01.01.2027", "Ay sonu ödeyeceğini söyledi, ödemedi.", simdi)
+    private val not = com.erkan.hat.KiraNotu(simdi - 200_000, not = "15 Aralık'ta ₺20.000 yatıracak.")
+
+    @Test fun gorusme() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme") {
+            GorusmeEkrani("Tunay Pala", "05324182218", baglandi = true, baglanma = simdi - 192_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                kira = kart, kiraNot = not, kiraNotDegis = {})
+        }
+    }
+
+    @Test fun gorusmeMica() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        kural.cek("$on-gorusme-mica") {
+            GorusmeEkrani("Tunay Pala", "05324182218", baglandi = true, baglanma = simdi - 192_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                kira = kart, kiraNot = not, kiraNotDegis = {})
+        }
+    }
+
+    @Test fun masaustu() {
+        gorunumuHazirla()
+        kural.cek("$on-masa") {
+            GorusmeEkrani("Tunay Pala", "05324182218", baglandi = true, baglanma = simdi - 192_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.MASAUSTU,
+                kira = kart, kiraNot = not, kiraNotDegis = {})
+        }
+    }
+
+    @Test fun gelen() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen") { GelenEkrani("Tunay Pala", "05324182218", 1, false, {}, {}, {}, {}, {}, {}, {}, kira = kart) }
+    }
+
+    @Test fun ozet() {
+        gorunumuHazirla()
+        val sonu = com.erkan.hat.CagriSonu("05324182218", 252, kira = com.erkan.hat.KiraSonu(kart, not,
+            com.erkan.hat.KiraMeta(252, simdi - 252_000, true, "giden", "Turkcell", "normal", 0), null, "x"))
+        kural.cek("$on-ozet") { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Sayfa)) { OzetKarti(sonu, {}) } }
+    }
+
+    @Test fun notFormu() {
+        gorunumuHazirla()
+        kural.cek("$on-not") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Yuzey2).padding(16.dp)) {
+                KiraNotSayfasi(not, {}, "03:12", {})
+            }
+        }
+    }
+}
+
+/** Aynı ekranlar Fold iç ekranda. */
+@Config(application = android.app.Application::class, sdk = [35], qualifiers = "tr-w880dp-h980dp-xhdpi")
+class KiraIcEkranTest : KiraEkranlariTest() { override val on = "kira-ic" }

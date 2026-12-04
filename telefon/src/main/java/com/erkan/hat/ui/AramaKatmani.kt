@@ -120,7 +120,11 @@ internal fun AramaKatmani(
     }, contentKey = { it.kimlik to (it.hal == AramaHali.CALIYOR) }, label = "arama") { ekran ->
         val numara = ekran.numara
         val kimlik = ekran.kimlik
-        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: numara.ifBlank { bilinmeyen }
+        val kiraKartlari by com.erkan.hat.KiraTakip.kartlar.collectAsStateWithLifecycle()
+        val kiraNotlari by com.erkan.hat.KiraTakip.notlar.collectAsStateWithLifecycle()
+        val kira = kimlik?.let { kiraKartlari[it] }
+        // Rehberde yoksa kiracının adı Kira Takip'ten gelir.
+        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: kira?.ad?.takeIf { it.isNotBlank() } ?: numara.ifBlank { bilinmeyen }
         when (ekran.hal) {
             AramaHali.CALIYOR -> {
                 var zilSessiz by remember { mutableStateOf(false) }
@@ -145,6 +149,7 @@ internal fun AramaKatmani(
                     },
                     mesaj = if (numara.isBlank()) null else ({ mesajGonder(ctx, numara) }),
                     dogrulama = ekran.dogrulama,
+                    kira = kira,
                     mesajlaReddet = if (numara.isBlank()) null else ({ metin ->
                         if (Telefon.reddetMesajla(kimlik, metin)) {
                             sonGelen = ekran
@@ -177,6 +182,8 @@ internal fun AramaKatmani(
                     kapatVeCevapla = bekleyenGelen?.kimlik?.let { gid -> { Telefon.kapatVeCevapla(gid, gorusme?.kimlik) } },
                     bekleyenReddet = bekleyenGelen?.kimlik?.let { gid -> { Telefon.cagriEylemi(gid, CagriEylemi.REDDET) } },
                     bekleyenMesajla = bekleyenGelen?.let { g -> g.kimlik?.takeIf { g.numara.isNotBlank() }?.let { gid -> { m: String -> Telefon.reddetMesajla(gid, m); Unit } } },
+                    kira = kira, kiraNot = kimlik?.let { kiraNotlari[it] },
+                    kiraNotDegis = kimlik?.let { k -> { n: com.erkan.hat.KiraNotu -> com.erkan.hat.KiraTakip.notDegisti(ctx, k, n) } },
                     numaraBirak = if (ek.diger == null && ek.eklenebilir && ekran.hal == AramaHali.GORUSMEDE) ({ n -> Telefon.ara(n) }) else null,
                     digerKapat = ek.digerKimlik?.let { did -> { Telefon.cagriEylemi(did, CagriEylemi.KAPAT) } },
                     konferansAyir = Telefon::konferanstanAyir,
@@ -252,7 +259,8 @@ private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
 @Composable
 internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.kira?.kart?.ad?.takeIf { it.isNotBlank() }
+        ?: sonu.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val basarisiz = sonu.sureSn == 0L && sonu.nedenKodu in setOf(DisconnectCause.BUSY, DisconnectCause.MISSED,
         DisconnectCause.REJECTED, DisconnectCause.ERROR, DisconnectCause.RESTRICTED)
     val altMetin = when {
@@ -338,6 +346,8 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             }
             // Geri ara görevi: hazır süreler ya da tarih; metni o an yazılmış not.
             if (sonu.numara.isNotBlank()) GeriAraSecimi(sonu.numara, { notMetni }) { tutuldu = true; Telefon.tekrardanVazgec(sonu.numara) }
+            // Kira Takip: isteğe bağlı tek satır; dokunulmazsa kart bugünkü gibi kendiliğinden kapanır.
+            sonu.kira?.let { k -> KiraOzetBolumu(k, tutuldu = { tutuldu = true }, bitti = kapat) }
             androidx.compose.animation.AnimatedVisibility(notAcik) {
                 Column(Modifier.padding(top = 14.dp)) {
                     androidx.compose.foundation.text.BasicTextField(notMetni, { notMetni = it },
