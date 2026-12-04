@@ -746,4 +746,23 @@
     <string name="geri_not">Nothing on this phone is deleted; it is merged with the backup and no call is added twice. Hat restarts when done.</string>
     <string name="geri_yukleniyor">Restoring…</string>
     <string name="geri_okunamadi">This file is not a Hat backup</string>
+    <string name="ist_baslik">Statistics</string>
+    <string name="ist_hafta">Week</string>
+    <string name="ist_bu_ay">This month</string>
+    <string name="ist_uc_ay">3 months</string>
+    <string name="ist_sa_dk">%1$d h %2$d min</string>
+    <string name="ist_dk">%1$d min</string>
+    <string name="ist_dk_paket">%1$d / %2$d min</string>
+    <string name="ist_toplam_konusma">total talk time</string>
+    <string name="ist_arama_cevapsiz">calls · %1$d missed</string>
+    <string name="ist_hat_dakikalari">Line minutes · this period (outgoing)</string>
+    <string name="ist_paket_yok">No plan set · tap to set</string>
+    <string name="ist_paket">Plan minutes</string>
+    <string name="ist_donem_gunu">Period starts</string>
+    <string name="ist_ayin_gunu">Day %1$d</string>
+    <string name="ist_en_cok">Most talked to</string>
+    <string name="ist_csv">Save as CSV</string>
+    <string name="ist_csv_tamam">CSV saved</string>
+    <string name="paket_uyari_baslik">%1$s: 80%% of plan used</string>
+    <string name="paket_uyari_metin">%1$d / %2$d min used this period (approximate)</string>
 </resources>

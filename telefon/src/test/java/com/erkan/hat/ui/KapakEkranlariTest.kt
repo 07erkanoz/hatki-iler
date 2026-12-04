@@ -164,6 +164,15 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun istatistik() {
+        gorunumuHazirla()
+        val simdi = System.currentTimeMillis()
+        val ornek = Ornek.gecmis.mapIndexed { i, k ->
+            com.erkan.hat.Istatistik.Satir(k.numara, k.ad, k.tur, simdi - i * 3_600_000L, if (k.sure > 0) k.sure * 7 else 0, k.hat)
+        }
+        kural.cek("$on-istatistik") { IstatistikEkrani({}, ornek) }
+    }
+
     @Test fun ayarlarYedek() {
         gorunumuHazirla()
         kural.cek("$on-ayarlar-yedek") {

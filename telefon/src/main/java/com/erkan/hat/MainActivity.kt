@@ -201,6 +201,8 @@ class MainActivity : ComponentActivity() {
         val cevrilecek = mutableStateOf<String?>(null)
         /** Dokunulan Hat yedeği (.hat): geri yükleme sayfası açılır. */
         val geriYuklenecek = mutableStateOf<android.net.Uri?>(null)
+        /** İstatistik sayfası açık mı (Aramalar başlığındaki düğme). */
+        val istatistikAcik = mutableStateOf(false)
         /** Cevapsız arama bildiriminden: Aramalar sayfası. */
         val acilacakAramalar = mutableStateOf(false)
         internal const val EYLEM_ARAMA_EKLE = "com.erkan.hat.ARAMA_EKLE"
@@ -561,6 +563,7 @@ private fun Uygulama() {
                 com.erkan.hat.ui.HatSecimSayfasi(n, hatlar, sec = { h, hatirla -> Telefon.hatlaAra(n, h, hatirla) },
                     vazgec = Telefon::hatSorusunuKapat)
             }
+            if (MainActivity.istatistikAcik.value) com.erkan.hat.ui.IstatistikEkrani({ MainActivity.istatistikAcik.value = false })
             MainActivity.geriYuklenecek.value?.let { u -> com.erkan.hat.ui.GeriYuklemeSayfasi(u, { MainActivity.geriYuklenecek.value = null }) }
             BirakmaKatmani(birakUzerinde, stringResource(R.string.birak_tuslara))
         }

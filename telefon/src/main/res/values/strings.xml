@@ -748,4 +748,23 @@
     <string name="geri_not">Bu telefondakiler silinmez, yedektekilerle birleşir; aynı arama kaydı iki kez eklenmez. Bitince Hat yeniden açılır.</string>
     <string name="geri_yukleniyor">Geri yükleniyor…</string>
     <string name="geri_okunamadi">Bu dosya bir Hat yedeği değil</string>
+    <string name="ist_baslik">İstatistik</string>
+    <string name="ist_hafta">Hafta</string>
+    <string name="ist_bu_ay">Bu ay</string>
+    <string name="ist_uc_ay">3 ay</string>
+    <string name="ist_sa_dk">%1$d sa %2$d dk</string>
+    <string name="ist_dk">%1$d dk</string>
+    <string name="ist_dk_paket">%1$d / %2$d dk</string>
+    <string name="ist_toplam_konusma">toplam konuşma</string>
+    <string name="ist_arama_cevapsiz">arama · %1$d cevapsız</string>
+    <string name="ist_hat_dakikalari">Hat dakikaları · bu dönem (giden)</string>
+    <string name="ist_paket_yok">Paket girilmedi · dokunup ayarlayın</string>
+    <string name="ist_paket">Paket dakikası</string>
+    <string name="ist_donem_gunu">Dönem başlangıcı</string>
+    <string name="ist_ayin_gunu">Ayın %1$d\'i</string>
+    <string name="ist_en_cok">En çok konuşulan</string>
+    <string name="ist_csv">CSV olarak kaydet</string>
+    <string name="ist_csv_tamam">CSV kaydedildi</string>
+    <string name="paket_uyari_baslik">%1$s: paketin %%80\'i doldu</string>
+    <string name="paket_uyari_metin">Bu dönem %1$d / %2$d dk konuşuldu (yaklaşık)</string>
 </resources>

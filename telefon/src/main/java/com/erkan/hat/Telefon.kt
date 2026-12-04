@@ -736,6 +736,10 @@ object Telefon {
                 tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi)
         }
         yenileyiPlanla(gecmisYenileme)
+        // Paket dakikası uyarısı: giden görüşme bittiyse (arka planda).
+        if (giden && baglandi && bitenBilgi.hatKimligi.isNotBlank()) ctx?.let { x ->
+            isci.execute { runCatching { Istatistik.paketDenetle(x, bitenBilgi.hatKimligi) } }
+        }
     }
     internal fun degisti(c: Call) {
         if (oturumlar.kimlik(c) != null) {
