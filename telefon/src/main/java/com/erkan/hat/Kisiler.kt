@@ -75,8 +75,18 @@ object Kisiler {
         runCatching { c.startActivity(googleIle(c, i)) }
     }
 
-    /** Yeni kişi (numara dolu gelir); Google Kişiler hangi hesaba kaydedileceğini sorar. */
+    /** Yeni kişi: Hat'ın kendi kaydet ekranı (kayıt yeri seçimli). Başka pencereden (görüşme ekranı) çağrılırsa Hat öne gelir. */
     fun yeni(c: Context, numara: String = "") {
+        MainActivity.kaydedilecek.value = numara
+        var a: Context? = c
+        while (a is android.content.ContextWrapper && a !is android.app.Activity) a = a.baseContext
+        if (a !is MainActivity) runCatching {
+            c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
+
+    /** Sistemin kişi ekleme ekranı (numara dolu gelir); Google Kişiler hangi hesaba kaydedileceğini sorar. */
+    fun sistemdeYeni(c: Context, numara: String = "") {
         val i = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
             .apply { if (numara.isNotBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, numara) }
             .putExtra("finishActivityOnSaveCompleted", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
