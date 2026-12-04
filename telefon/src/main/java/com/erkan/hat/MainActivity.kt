@@ -190,8 +190,8 @@ class MainActivity : ComponentActivity() {
             EYLEM_ARAMA_EKLE -> aramaEkleIstegi.value = true
             EYLEM_KISI_AC -> i.getStringExtra(Bildirim.EK_NUMARA)?.takeIf { it.isNotBlank() }?.let { acilacakKisi.value = it }
             Intent.ACTION_VIEW -> if (i.data?.scheme == "content") geriYuklenecek.value = i.data
-                else cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
-            Intent.ACTION_DIAL -> cevrilecek.value = i.data?.schemeSpecificPart.orEmpty()
+                else { KiraTakip.numaraIstegi(i); cevrilecek.value = i.data?.schemeSpecificPart.orEmpty() }
+            Intent.ACTION_DIAL -> { KiraTakip.numaraIstegi(i); cevrilecek.value = i.data?.schemeSpecificPart.orEmpty() }
             Intent.ACTION_CALL -> i.data?.schemeSpecificPart?.let { if (it.isNotBlank()) Telefon.ara(it) }
         }
     }

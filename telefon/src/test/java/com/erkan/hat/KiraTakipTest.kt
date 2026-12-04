@@ -48,3 +48,17 @@ class KiraTakipTest {
         assertEquals(emptyMap<String, KiraKarti>(), KiraTakip.sorgula(c, listOf("05324182218")))
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+@Config(application = android.app.Application::class, sdk = [35])
+class KiraTusIstegiTest {
+    @Test fun tusTakiminaVerilenNumaraArandigindaEkstraEklenir() {
+        val i = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:05324182218"))
+            .putExtra("tr.kiratakip.KAYNAK", "kira-takip").putExtra("tr.kiratakip.KID", 12).putExtra("tr.kiratakip.AD", "Tunay Pala")
+        KiraTakip.numaraIstegi(i)
+        assertNull(KiraTakip.aramaEkstrasi("05449999999"))
+        val b = KiraTakip.aramaEkstrasi("+90 532 418 22 18")!!
+        assertEquals(12, KiraTakip.ekstralardan(b)!!.kid)
+        assertNull(KiraTakip.aramaEkstrasi("05324182218"))
+    }
+}
