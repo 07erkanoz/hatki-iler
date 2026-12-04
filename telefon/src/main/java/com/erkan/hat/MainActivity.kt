@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -211,6 +212,8 @@ class MainActivity : ComponentActivity() {
         internal val acilacakKisi = mutableStateOf<String?>(null)
         /** Hat'ın kendi kaydet ekranı istendi (numara, boş olabilir); [com.erkan.hat.Kisiler.yeni]. */
         internal val kaydedilecek = mutableStateOf<String?>(null)
+        /** Kişi sayfasındaki Düzenle: Hat'ın düzenleme ekranında açılacak kişi kimliği. */
+        internal val duzenlenecek = mutableStateOf<Long?>(null)
         /** Fold duruşu: yarı katlı masa duruşunda tuş takımı menteşenin iki yanına bölünür. */
         internal val durus = mutableStateOf(EkranDurusu.NORMAL)
         internal val aramaEkleIstegi = mutableStateOf(false)
@@ -242,6 +245,10 @@ private fun Uygulama() {
     var kisi by rememberSaveable { mutableStateOf<String?>(null) }
     /** Açık kaydet ekranının numarası (boş: numarasız yeni kişi); null kapalı. */
     var yeniKisi by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Açık düzenleme ekranının kişi kimliği; 0 kapalı. Kişi sayfası ([kisi]) üstünde açılır. */
+    var duzenleId by rememberSaveable { mutableLongStateOf(0L) }
+    var duzenleCikis by remember { mutableStateOf(false) }
+    var bekleyenKisi by remember { mutableStateOf<String?>(null) }
     var favoriSurum by remember { mutableIntStateOf(0) }
     var eksik by remember { mutableStateOf(false) }
     var hazir by remember { mutableStateOf(true) }
@@ -289,9 +296,29 @@ private fun Uygulama() {
         }
     }
     val kaydedildi: (String?) -> Unit = { n -> yeniKisi = null; if (n != null && com.erkan.hat.KisiKaydi.sonra == 0) kisi = n }
-    // Fold'da kaydet ekranı açıkken soldan başka bir kişiye dokunulursa ekran kapanır, o kişi açılır.
+    val duzenlemeIstegi = MainActivity.duzenlenecek.value
+    LaunchedEffect(duzenlemeIstegi) {
+        if (duzenlemeIstegi != null) { duzenleId = duzenlemeIstegi; duzenleCikis = false; MainActivity.duzenlenecek.value = null }
+    }
+    val duzenlemeKapat: () -> Unit = {
+        duzenleId = 0L; duzenleCikis = false
+        bekleyenKisi?.let { kisi = it; bekleyenKisi = null }
+    }
+    val duzenlendi: (String?) -> Unit = { n -> duzenleId = 0L; duzenleCikis = false; kisi = bekleyenKisi ?: n ?: kisi; bekleyenKisi = null }
+    val duzenlemeIptal: () -> Unit = { duzenleCikis = false; bekleyenKisi = null }
+    // Fold'da kaydet ekranı açıkken soldan başka bir kişiye dokunulursa ekran kapanır, o kişi açılır. Düzenleme açıksa
+    // seçim bekletilir: değişiklik varsa önce sorulur.
     var oncekiKisi by remember { mutableStateOf(kisi) }
-    LaunchedEffect(kisi) { if (kisi != oncekiKisi) { if (kisi != null && yeniKisi != null) yeniKisi = null; oncekiKisi = kisi } }
+    LaunchedEffect(kisi) {
+        if (kisi != oncekiKisi) {
+            if (kisi != null && yeniKisi != null) yeniKisi = null
+            if (duzenleId != 0L) {
+                if (kisi == null) duzenleId = 0L
+                else { bekleyenKisi = kisi; kisi = oncekiKisi; duzenleCikis = true; return@LaunchedEffect }
+            }
+            oncekiKisi = kisi
+        }
+    }
     val kisiIstegi = MainActivity.acilacakKisi.value
     LaunchedEffect(kisiIstegi) {
         if (kisiIstegi != null) { ayarlar = false; tuslar = false; kisi = kisiIstegi; MainActivity.acilacakKisi.value = null }
@@ -321,8 +348,9 @@ private fun Uygulama() {
         aramaEkle = false
     }
 
-    BackHandler(onizleme != 0 || kisi != null || tuslar || ayarlar || yeniKisi != null) {
+    BackHandler(onizleme != 0 || kisi != null || tuslar || ayarlar || yeniKisi != null || duzenleId != 0L) {
         when {
+            duzenleId != 0L -> duzenleCikis = true
             yeniKisi != null -> yeniKisi = null
             aramaEkle -> tuslariKapat()
             onizleme != 0 -> onizleme = 0; kisi != null -> kisi = null; tuslar -> tuslariKapat()
@@ -337,7 +365,7 @@ private fun Uygulama() {
         // Dar ekranda kişi sayfası ve Ayarlar'daki arama ekranı önizlemesi listenin üstünde açılır; saydam arka planda
         // alttaki liste, Ayarlar ve alt çubuk görünmesin diye bunlar açıkken gizlenir.
         val altGorunurluk by androidx.compose.animation.core.animateFloatAsState(
-            if ((kisi != null && !aramaEkle) || onizleme != 0 || MainActivity.istatistikAcik.value || yeniKisi != null) 0f else 1f, tween(220), label = "alt")
+            if ((kisi != null && !aramaEkle) || onizleme != 0 || MainActivity.istatistikAcik.value || yeniKisi != null || duzenleId != 0L) 0f else 1f, tween(220), label = "alt")
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
           HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk * altGorunurluk }.then(
@@ -418,6 +446,17 @@ private fun Uygulama() {
             exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
             val n = yeniKisi ?: return@AnimatedVisibility
             com.erkan.hat.ui.KisiKaydetEkrani(n, genis = false, kapat = { yeniKisi = null }, kaydedildi = kaydedildi)
+        }
+
+        // Hat'ın düzenleme ekranı (dar ekranda kişi sayfasının üstünde tam sayfa).
+        AnimatedVisibility(duzenleId != 0L && kisi != null, enter = slideInHorizontally(tween(340)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(260)) { it } + fadeOut()) {
+            val n = kisi ?: return@AnimatedVisibility
+            val id = duzenleId.takeIf { it != 0L } ?: return@AnimatedVisibility
+            androidx.compose.runtime.key(id) {
+                com.erkan.hat.ui.KisiKaydetEkrani(n, genis = false, kapat = duzenlemeKapat, kaydedildi = duzenlendi, kisiId = id,
+                    cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal)
+            }
         }
 
         // Görüşme sürerken altta "Görüşmeye dön" kartı (ekranın üstü dokunmaya kapalı olabilir). Alt çubuk olan
@@ -537,6 +576,11 @@ private fun Uygulama() {
                         val kaydedilen = yeniKisi
                         if (kaydedilen != null) {
                             com.erkan.hat.ui.KisiKaydetEkrani(kaydedilen, genis = true, kapat = { yeniKisi = null }, kaydedildi = kaydedildi)
+                        } else if (secili != null && duzenleId != 0L) {
+                            androidx.compose.runtime.key(duzenleId) {
+                                com.erkan.hat.ui.KisiKaydetEkrani(secili, genis = true, kapat = duzenlemeKapat, kaydedildi = duzenlendi,
+                                    kisiId = duzenleId, cikisIstegi = duzenleCikis, cikisIptal = duzenlemeIptal)
+                            }
                         } else if (secili != null) {
                             @Suppress("UNUSED_EXPRESSION") favoriSurum
                             CompositionLocalProvider(LocalAcilis provides remember(secili) { SystemClock.uptimeMillis() }) {

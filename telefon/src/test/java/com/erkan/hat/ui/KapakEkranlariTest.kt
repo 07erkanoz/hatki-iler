@@ -43,6 +43,22 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun kisiDuzenleMica() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        val samsung = com.erkan.hat.KisiKaydi.Hesap("com.osp.app.signin", "kisisel@ornek", "Samsung hesabı", 0, false)
+        val google = com.erkan.hat.KisiKaydi.Hesap("com.google", "kisisel@ornek", "Google", 0, false)
+        val f = com.erkan.hat.KisiKaydi.Form("Mehmet", "Aydın", listOf(com.erkan.hat.KisiKaydi.Numara("0532 418 22 18", 2, 11),
+            com.erkan.hat.KisiKaydi.Numara("0312 444 55 66", 3, 12)), "Aydın Yapı Ltd. Şti.", "Satış Müdürü", "mehmet@ornek-firma")
+        val l = listOf(com.erkan.hat.KisiKaydi.HamKayit(1, samsung, f, 10, 13, 14, 0, 2, true, true, false),
+            com.erkan.hat.KisiKaydi.HamKayit(2, google, f.copy(numaralar = f.numaralar.take(1), sirket = "", unvan = ""), 20, 0, 0, 0, 1, false, true, false))
+        kural.cek("$on-kisi-duzenle-mica") {
+            if (on == "ic") androidx.compose.foundation.layout.Row {
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.fillMaxWidth(0.48f))
+                KisiKaydetEkrani("05324182218", genis = true, kapat = {}, kaydedildi = {}, kisiId = 5, ornekHamlar = l)
+            } else KisiKaydetEkrani("05324182218", genis = false, kapat = {}, kaydedildi = {}, kisiId = 5, ornekHamlar = l)
+        }
+    }
+
     @Test fun kisi() {
         gorunumuHazirla()
         kural.cek("$on-kisi") {
