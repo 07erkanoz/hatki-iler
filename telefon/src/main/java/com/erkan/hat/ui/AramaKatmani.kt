@@ -1,5 +1,8 @@
 package com.erkan.hat.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import android.animation.ValueAnimator
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -296,10 +299,11 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
 
     run {
         Column(
-            modifier.padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
+            modifier.imePadding().padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .shadow(10.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
                 .graphicsLayer { translationY = (1f - giris.value) * size.height; alpha = giris.value.coerceIn(0f, 1f) }
                 .clip(sekil).background(yuzerKartZemini(Renk.KartOpak)).border(1.dp, Renk.Cizgi, sekil)
+                .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.5.dp).clip(RoundedCornerShape(3.dp))

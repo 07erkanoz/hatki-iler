@@ -818,4 +818,14 @@
     <string name="kira_menu_not">Kira Takip\'e not ekle</string>
     <string name="kira_yaziyor">Görüşme bitince Kira\'ya kaydedilir; özet kartında Atla ile vazgeçebilirsiniz.</string>
     <string name="kira_kaydedilecek">Görüşmede yazdığınız not Kira\'ya kaydedilecek · Atla ile vazgeçin</string>
+    <string name="kira_gorusme_kisa">Görüşme</string>
+    <string name="kira_beklenen_kisa">Beklenen geliş</string>
+    <string name="kira_t_bugun">Bugün</string>
+    <string name="kira_t_dun">Dün</string>
+    <string name="kira_t_yarin">Yarın</string>
+    <string name="kira_t_3gun">3 gün sonra</string>
+    <string name="kira_t_hafta">1 hafta sonra</string>
+    <string name="kira_t_ay_sonu">Ay sonu</string>
+    <string name="kira_t_yaz">Tarih yaz</string>
+    <string name="kira_t_kaldir">Kaldır</string>
 </resources>

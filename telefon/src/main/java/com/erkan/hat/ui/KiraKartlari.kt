@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,80 +107,90 @@ private fun tarihYazisi(ms: Long, saatli: Boolean): String {
 @Composable
 internal fun KiraNotFormu(not: KiraNotu, degis: (KiraNotu) -> Unit, modifier: Modifier = Modifier) {
     var takvim by remember { mutableStateOf(0) } // 0 kapalı, 1 görüşme tarihi, 2 beklenen geliş
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TarihAlani(stringResource(R.string.kira_gorusme_tarihi), tarihYazisi(not.gorusmeMs, true), Modifier.weight(1f)) { takvim = if (takvim == 1) 0 else 1 }
-            TarihAlani(stringResource(R.string.kira_beklenen), if (not.beklenenMs > 0) tarihYazisi(not.beklenenMs, false)
-                else stringResource(R.string.kira_seciniz), Modifier.weight(1f), bos = not.beklenenMs <= 0) { takvim = if (takvim == 2) 0 else 2 }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TarihAlani(stringResource(R.string.kira_gorusme_kisa), tarihYazisi(not.gorusmeMs, true), Modifier.weight(1f), secili = takvim == 1) { takvim = if (takvim == 1) 0 else 1 }
+            TarihAlani(stringResource(R.string.kira_beklenen_kisa), if (not.beklenenMs > 0) tarihYazisi(not.beklenenMs, false)
+                else stringResource(R.string.kira_seciniz), Modifier.weight(1f), bos = not.beklenenMs <= 0, secili = takvim == 2) { takvim = if (takvim == 2) 0 else 2 }
         }
+        // Takvim küçük: hazır günler (Bugün, Yarın, 1 hafta…) ve gerekirse tarihi yazarak girme.
         AnimatedVisibility(takvim != 0) {
-            val ilk = if (takvim == 1) not.gorusmeMs else not.beklenenMs.takeIf { it > 0 } ?: System.currentTimeMillis()
-            val durum = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = ilk)
-            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)) {
-                androidx.compose.material3.DatePicker(durum, title = null, headline = null, showModeToggle = false,
-                    colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Renk.Yuzey2,
-                        selectedDayContainerColor = Renk.Nane, selectedDayContentColor = Renk.NaneKoyu, todayDateBorderColor = Renk.Nane,
-                        todayContentColor = Renk.Nane, dayContentColor = Renk.Metin, weekdayContentColor = Renk.Soluk,
-                        navigationContentColor = Renk.Metin, subheadContentColor = Renk.Metin2, yearContentColor = Renk.Metin))
-                Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.End) {
-                    Text(stringResource(R.string.tamam), style = yazi(14.sp, 800, Renk.NaneKoyu),
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Renk.Nane).basinca(0.95f, {
-                            durum.selectedDateMillis?.let { secilen ->
-                                if (takvim == 1) {
-                                    // Gün değişir, saat aynı kalır.
-                                    val eski = java.time.Instant.ofEpochMilli(not.gorusmeMs).atZone(java.time.ZoneId.systemDefault())
-                                    val gun = java.time.Instant.ofEpochMilli(secilen).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                                    degis(not.copy(gorusmeMs = eski.with(gun).toInstant().toEpochMilli()))
-                                } else {
-                                    val gun = java.time.Instant.ofEpochMilli(secilen).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                                    degis(not.copy(beklenenMs = gun.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))
-                                }
-                            }
-                            takvim = 0
-                        }).padding(horizontal = 16.dp, vertical = 8.dp))
+            val bugun = java.time.LocalDate.now()
+            val bolge = java.time.ZoneId.systemDefault()
+            fun gunSec(gun: java.time.LocalDate) {
+                if (takvim == 1) {
+                    val eski = java.time.Instant.ofEpochMilli(not.gorusmeMs).atZone(bolge)
+                    degis(not.copy(gorusmeMs = eski.with(gun).toInstant().toEpochMilli()))
+                } else degis(not.copy(beklenenMs = gun.atTime(12, 0).atZone(bolge).toInstant().toEpochMilli()))
+                takvim = 0
+            }
+            var yaz by remember { mutableStateOf(false) }
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Renk.Kart).border(1.dp, Renk.Cizgi, RoundedCornerShape(14.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val hazir = if (takvim == 1) listOf(R.string.kira_t_bugun to bugun, R.string.kira_t_dun to bugun.minusDays(1))
+                    else listOf(R.string.kira_t_bugun to bugun, R.string.kira_t_yarin to bugun.plusDays(1),
+                        R.string.kira_t_3gun to bugun.plusDays(3), R.string.kira_t_hafta to bugun.plusWeeks(1),
+                        R.string.kira_t_ay_sonu to bugun.withDayOfMonth(bugun.lengthOfMonth()))
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    hazir.forEach { (ad, gun) -> KucukCip(stringResource(ad)) { gunSec(gun) } }
+                    KucukCip(stringResource(R.string.kira_t_yaz), secili = yaz) { yaz = !yaz }
+                    if (takvim == 2 && not.beklenenMs > 0) KucukCip(stringResource(R.string.kira_t_kaldir)) {
+                        degis(not.copy(beklenenMs = 0)); takvim = 0
+                    }
+                }
+                if (yaz) {
+                    val ilk = if (takvim == 1) not.gorusmeMs else not.beklenenMs.takeIf { it > 0 } ?: System.currentTimeMillis()
+                    val durum = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = ilk,
+                        initialDisplayMode = androidx.compose.material3.DisplayMode.Input)
+                    androidx.compose.material3.DatePicker(durum, title = null, headline = null, showModeToggle = false,
+                        colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Renk.Yuzey2))
+                    KucukCip(stringResource(R.string.tamam), secili = true) {
+                        durum.selectedDateMillis?.let { gunSec(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+                    }
                 }
             }
         }
-        Text(stringResource(R.string.kira_kategori), style = yazi(11.5.sp, 700, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
-        CipSecimi(listOf("odeme" to R.string.kira_k_odeme, "sozlesme" to R.string.kira_k_sozlesme, "diger" to R.string.kira_k_diger),
-            not.kategori) { degis(not.copy(kategori = it)) }
-        Text(stringResource(R.string.kira_durum), style = yazi(11.5.sp, 700, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
-        CipSecimi(listOf("bekliyor" to R.string.kira_d_bekliyor, "geldi" to R.string.kira_d_geldi, "gelmedi" to R.string.kira_d_gelmedi),
+        CipSecimi(stringResource(R.string.kira_kategori), listOf("odeme" to R.string.kira_k_odeme, "sozlesme" to R.string.kira_k_sozlesme,
+            "diger" to R.string.kira_k_diger), not.kategori) { degis(not.copy(kategori = it)) }
+        CipSecimi(stringResource(R.string.kira_durum), listOf("bekliyor" to R.string.kira_d_bekliyor, "geldi" to R.string.kira_d_geldi, "gelmedi" to R.string.kira_d_gelmedi),
             not.durum) {
             // "Geldi" seçilince beklenen geliş tarihi boşsa bugün olur.
             degis(not.copy(durum = it, beklenenMs = if (it == "geldi" && not.beklenenMs <= 0) System.currentTimeMillis() else not.beklenenMs))
         }
-        Text(stringResource(R.string.kira_not), style = yazi(11.5.sp, 700, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
         androidx.compose.foundation.text.BasicTextField(not.not, { degis(not.copy(not = it.take(1000))) },
-            textStyle = yazi(14.5.sp, 500, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey2).padding(12.dp),
+            textStyle = yazi(14.sp, 500, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(Renk.Kart)
+                .border(1.dp, Renk.Cizgi, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
             decorationBox = { alan ->
-                if (not.not.isEmpty()) Text(stringResource(R.string.kira_not_ipucu), style = yazi(14.5.sp, 500, Renk.Soluk))
+                if (not.not.isEmpty()) Text(stringResource(R.string.kira_not_ipucu), style = yazi(14.sp, 500, Renk.Soluk))
                 alan()
             })
     }
 }
 
 @Composable
-private fun TarihAlani(baslik: String, deger: String, modifier: Modifier, bos: Boolean = false, tikla: () -> Unit) {
-    Column(modifier) {
-        Text(baslik, style = yazi(11.5.sp, 700, Renk.Soluk))
-        Text("📅 $deger", style = yazi(13.5.sp, 600, if (bos) Renk.Soluk else Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Renk.Yuzey2)
-                .basinca(0.97f, tikla).padding(horizontal = 12.dp, vertical = 10.dp))
+private fun TarihAlani(baslik: String, deger: String, modifier: Modifier, bos: Boolean = false, secili: Boolean = false, tikla: () -> Unit) {
+    val sekil = RoundedCornerShape(12.dp)
+    Column(modifier.clip(sekil).background(if (secili) Renk.Nane.copy(alpha = 0.12f) else Renk.Kart)
+        .border(1.dp, if (secili) Renk.Nane else Renk.Cizgi, sekil)
+        .basinca(0.97f, tikla).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(baslik, style = yazi(10.5.sp, 700, Renk.Soluk), maxLines = 1)
+        Text(deger, style = yazi(13.sp, 700, if (bos) Renk.Soluk else Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
+/** Etiketli tek satır seçim: "Kategori  [Ödeme] [Sözleşme] [Diğer]". */
 @Composable
-private fun CipSecimi(secenekler: List<Pair<String, Int>>, secili: String, sec: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun CipSecimi(etiket: String, secenekler: List<Pair<String, Int>>, secili: String, sec: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(etiket, style = yazi(11.sp, 700, Renk.Soluk), maxLines = 1, modifier = Modifier.width(62.dp))
         secenekler.forEach { (k, ad) ->
             val on = k == secili
-            val sekil = RoundedCornerShape(12.dp)
-            Text((if (on) "✓ " else "") + stringResource(ad), style = yazi(13.sp, 750, if (on) Renk.Nane else Renk.Metin),
+            val sekil = RoundedCornerShape(10.dp)
+            Text(stringResource(ad), style = yazi(12.5.sp, 750, if (on) Renk.Nane else Renk.Metin), maxLines = 1,
                 modifier = Modifier.clip(sekil).background(if (on) Renk.Nane.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
                     .border(1.dp, if (on) Renk.Nane else Renk.Cizgi, sekil).basinca(0.95f, { sec(k) })
-                    .padding(horizontal = 12.dp, vertical = 8.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp))
         }
     }
 }
@@ -236,4 +247,12 @@ internal fun KiraNotSayfasi(not: KiraNotu, degis: (KiraNotu) -> Unit, sureYazisi
             Text(stringResource(R.string.kira_gorusmeye_don), style = yazi(14.5.sp, 750, Renk.Metin))
         }
     }
+}
+
+@Composable
+private fun KucukCip(ad: String, secili: Boolean = false, tikla: () -> Unit) {
+    val sekil = RoundedCornerShape(12.dp)
+    Text(ad, style = yazi(13.sp, 750, if (secili) Renk.Nane else Renk.Metin), maxLines = 1,
+        modifier = Modifier.clip(sekil).background(if (secili) Renk.Nane.copy(alpha = 0.16f) else Renk.Kart)
+            .border(1.dp, if (secili) Renk.Nane else Renk.Cizgi, sekil).basinca(0.95f, tikla).padding(horizontal = 12.dp, vertical = 8.dp))
 }

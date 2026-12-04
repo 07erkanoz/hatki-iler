@@ -816,4 +816,14 @@
     <string name="kira_menu_not">Add note to Kira Takip</string>
     <string name="kira_yaziyor">Saved to Kira when the call ends; tap Skip on the summary to discard.</string>
     <string name="kira_kaydedilecek">The note you wrote during the call will be saved to Kira · tap Skip to discard</string>
+    <string name="kira_gorusme_kisa">Call</string>
+    <string name="kira_beklenen_kisa">Expected payment</string>
+    <string name="kira_t_bugun">Today</string>
+    <string name="kira_t_dun">Yesterday</string>
+    <string name="kira_t_yarin">Tomorrow</string>
+    <string name="kira_t_3gun">In 3 days</string>
+    <string name="kira_t_hafta">In 1 week</string>
+    <string name="kira_t_ay_sonu">End of month</string>
+    <string name="kira_t_yaz">Type a date</string>
+    <string name="kira_t_kaldir">Clear</string>
 </resources>
