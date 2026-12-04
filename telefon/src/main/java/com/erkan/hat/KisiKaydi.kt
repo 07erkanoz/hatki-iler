@@ -54,7 +54,9 @@ object KisiKaydi {
     private val GOOGLE = "com.google"
     /** Mesajlaşma uygulamalarının kendi eşitleme hesapları: kayıt yeri olarak sunulmaz. */
     private val YAZILAMAZ = listOf("com.whatsapp", "com.whatsapp.w4b", "org.telegram", "org.thoughtcrime.securesms", "com.viber",
-        "com.skype", "com.facebook", "com.linkedin", "com.microsoft", "com.samsung.android.coreapps", "com.android.exchange")
+        "com.skype", "com.facebook", "com.linkedin", "com.microsoft", "com.samsung.android.coreapps", "com.android.exchange",
+        // Google Meet (Duo), BiP, LINE, imo, Signal, Samsung'un mesaj hizmeti: kişiye "uygulamada var" bilgisi ekleyen kayıtlar.
+        "com.google.android.apps.tachyon", "com.turkcell.bip", "jp.naver.line", "com.imo", "org.signal", "com.samsung.android.mobileservice")
 
     /** Mesajlaşma uygulamasının eşitleme hesabı mı (kayıt yeri ve görünürlük ayarında sunulmaz). */
     internal fun mesajlasma(tur: String) = YAZILAMAZ.any { tur.startsWith(it) }

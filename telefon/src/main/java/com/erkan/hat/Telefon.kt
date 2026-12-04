@@ -191,12 +191,16 @@ object Telefon {
             }
         }
         val s = l.distinctBy { it.ad + "|" + numaraAnahtari(it.numara) }
-        if (s != _rehber.value) { _rehber.value = s; Foto.unut(); runCatching { Tercih.rehberYaz(s) } }
+        if (s != _rehber.value) {
+            _rehber.value = s; Foto.unut(); runCatching { Tercih.rehberYaz(s) }
+            // Geçmişteki adlar rehbere göre süzülür (silinen kişinin adı kalmasın).
+            yenileyiPlanla(gecmisYenileme)
+        }
     }
 
     private val gecmisAlanlari = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
         CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID, CallLog.Calls.NUMBER_PRESENTATION,
-        CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CALL_SCREENING_APP_NAME)
+        CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CALL_SCREENING_APP_NAME, CallLog.Calls.CACHED_LOOKUP_URI)
 
     private fun Cursor.cagriKaydi(): Kayit {
         val tur = when (getInt(2)) {
@@ -208,9 +212,16 @@ object Telefon {
         }
         val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED
         val numara = if (gorunur) getString(0).orEmpty() else ""
-        // Sistemin kaydettiği ad, kişi Hat'ta kapatılmış bir hesaptaysa kullanılmaz (yalnız numara görünür).
+        // Sistemin arama anında kaydettiği ad: kişi artık rehberde yoksa (silinmiş) ya da Hat'ta kapatılmış bir hesaptaysa
+        // kullanılmaz, yalnız numara görünür. Bir kişiye bağlı olmayan adlar (arayan kimliği hizmeti) korunur.
         val ad = if (!gorunur) "" else getString(1).orEmpty().let { a ->
-            if (a.isEmpty() || RehberHesaplari.gizli.isEmpty() || kisiBul(numara) != null) a else ""
+            when {
+                a.isEmpty() || kisiBul(numara) != null -> a
+                RehberHesaplari.gizli.isNotEmpty() -> ""
+                _rehber.value.isEmpty() -> a
+                !runCatching { getString(9) }.getOrNull().isNullOrEmpty() -> ""
+                else -> a
+            }
         }
         return Kayit(numara, ad,
             tur, getLong(3), getInt(4), getLong(5), runCatching { getString(7) }.getOrNull()?.ifBlank { null },

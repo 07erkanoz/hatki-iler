@@ -16,7 +16,7 @@ object Istatistik {
         val l = ArrayList<Satir>()
         runCatching {
             c.contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
-                CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.PHONE_ACCOUNT_ID),
+                CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CACHED_LOOKUP_URI),
                 "${CallLog.Calls.DATE} >= ?", arrayOf(baslangic.toString()), "${CallLog.Calls.DATE} DESC")?.use { k ->
                 while (k.moveToNext()) {
                     val tur = when (k.getInt(2)) {
@@ -27,8 +27,11 @@ object Istatistik {
                         else -> KayitTuru.REDDEDILEN
                     }
                     val no = k.getString(0).orEmpty()
-                    // Kişi Hat'ta kapatılmış bir hesaptaysa sistemin kaydettiği ad kullanılmaz.
-                    val ad = k.getString(1).orEmpty().takeIf { RehberHesaplari.gizli.isEmpty() || Telefon.kisiBul(no) != null }.orEmpty()
+                    // Kişi silinmişse ya da Hat'ta kapatılmış bir hesaptaysa sistemin kaydettiği ad kullanılmaz.
+                    val ad = k.getString(1).orEmpty().takeIf {
+                        Telefon.kisiBul(no) != null || (RehberHesaplari.gizli.isEmpty() &&
+                            (Telefon.rehber.value.isEmpty() || k.getString(6).isNullOrEmpty()))
+                    }.orEmpty()
                     l += Satir(no, ad, tur, k.getLong(3), k.getInt(4), k.getString(5))
                 }
             }
