@@ -355,7 +355,7 @@ private fun GelenDugmeleri(bekletVeCevapla: (() -> Unit)?, kapatVeCevapla: (() -
                     Text(stringResource(R.string.mesaj), style = yazi(13.sp, 700, Renk.Metin), maxLines = 1)
                 }
                 DropdownMenu(menu, { menu = false }, containerColor = Renk.KartOpak) {
-                    hizliYanitlar().forEach { m ->
+                    gelenHizliYanitlari().forEach { m ->
                         DropdownMenuItem(text = { Text(m, style = yazi(14.sp, 600, Renk.Metin)) }, onClick = { menu = false; mesajla(m) })
                     }
                 }

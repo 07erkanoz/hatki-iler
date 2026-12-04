@@ -430,7 +430,7 @@ fun GelenEkrani(
         if (sonuc != 0 && hareketli) CagriSonucu(sonuc == 1)
 
         if (hizliYanitAcik && sonuc == 0) {
-            val sablonlar = hizliYanitlar()
+            val sablonlar = gelenHizliYanitlari()
             ModalBottomSheet(
                 onDismissRequest = { hizliYanitAcik = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -441,6 +441,12 @@ fun GelenEkrani(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.hizli_yanit_baslik), style = yazi(17.sp, 750, Renk.Metin),
                         modifier = Modifier.padding(bottom = 4.dp))
+                    // Toplantının adı yalnız burada görünür, mesaja girmez.
+                    suAnkiEtkinlik()?.let { e ->
+                        Text("📅 " + stringResource(R.string.takvim_etkinlik, e.baslik.ifBlank { "—" },
+                            com.erkan.hat.Takvim.saat(e.baslangic), com.erkan.hat.Takvim.saat(e.bitis)),
+                            style = yazi(12.5.sp, 700, Renk.Nane), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     sablonlar.forEach { metin ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Renk.Kart)

@@ -345,6 +345,9 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                         Ayrac()
                         IzinSatiri(stringResource(R.string.izin_telefon), stringResource(R.string.izin_telefon_neden),
                             izinVar(ctx, Manifest.permission.CALL_PHONE)) { izinIste.launch(Manifest.permission.CALL_PHONE) }
+                        Ayrac()
+                        IzinSatiri(stringResource(R.string.izin_takvim), stringResource(R.string.izin_takvim_neden),
+                            izinVar(ctx, Manifest.permission.READ_CALENDAR)) { izinIste.launch(Manifest.permission.READ_CALENDAR) }
                     }
                 },
                 {

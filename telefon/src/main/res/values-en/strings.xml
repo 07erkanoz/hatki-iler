@@ -780,4 +780,8 @@
     <string name="kisayol_son_aranan">%1$s · last called</string>
     <string name="kisayol_cevapsiza_don">Call back missed</string>
     <string name="kisayol_cevapsiz_yok">No missed calls</string>
+    <string name="takvim_yanit">I\'m in a meeting, I\'ll call back after %1$s.</string>
+    <string name="takvim_etkinlik">Calendar: %1$s · %2$s–%3$s</string>
+    <string name="izin_takvim">Calendar (optional)</string>
+    <string name="izin_takvim_neden">While you are in a meeting, a reply with its end time is prepared</string>
 </resources>

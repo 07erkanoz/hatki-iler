@@ -500,7 +500,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                         enter = androidx.compose.animation.expandVertically() + fadeIn(),
                         exit = androidx.compose.animation.shrinkVertically() + fadeOut()) {
                         Column(Modifier.padding(top = 10.dp, end = 5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            com.erkan.hat.ui.hizliYanitlar().forEach { metin ->
+                            com.erkan.hat.ui.gelenHizliYanitlari().forEach { metin ->
                                     Text(metin, style = yazi(13.sp, 550, p.metin), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.hafif)
                                             .basinca(0.98f, { Telefon.reddetMesajla(kimlik, metin) }, metin)

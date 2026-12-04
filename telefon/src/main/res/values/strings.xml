@@ -782,4 +782,8 @@
     <string name="kisayol_son_aranan">%1$s · son aranan</string>
     <string name="kisayol_cevapsiza_don">Cevapsıza dön</string>
     <string name="kisayol_cevapsiz_yok">Cevapsız yok</string>
+    <string name="takvim_yanit">Toplantıdayım, %1$s sonrası döneceğim.</string>
+    <string name="takvim_etkinlik">Takvim: %1$s · %2$s–%3$s</string>
+    <string name="izin_takvim">Takvim (isteğe bağlı)</string>
+    <string name="izin_takvim_neden">Toplantıdayken mesajla reddette bitiş saatli yanıt hazırlanır</string>
 </resources>
