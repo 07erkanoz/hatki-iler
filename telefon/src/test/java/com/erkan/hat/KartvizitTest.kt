@@ -75,4 +75,21 @@ class KartvizitTest {
         assertEquals(null, KisiKaydi.secili(l, KisiKaydi.SOR))
         assertEquals(KisiKaydi.HesapTuru.SIM, KisiKaydi.hesapTuru("vnd.sec.contact.sim2"))
     }
+
+    /**
+     * Android'in düzenli ifade motoru (ICU) yalnız i, m, s, x (ve w) satır içi bayraklarını kesin tanır; (?U) gibi JVM'e özgü bir
+     * bayrak telefonda sınıfın açılışında çöker (0.3.2-7f7a3c6'da kaydet/düzenle ekranı). JVM testleri bunu yakalamadığı için
+     * kaynaklardaki bayraklar burada denetlenir.
+     */
+    @Test fun regexBayraklariAndroiddeGecerli() {
+        val kok = java.io.File("src/main/java")
+        val bayrak = Regex("""\(\?([a-zA-Z-]+)[:)]""")
+        val gecersiz = kok.walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
+            f.readLines().withIndex().flatMap { (i, satir) ->
+                bayrak.findAll(satir).map { it.groupValues[1] }.filter { b -> b.any { it !in "imsx-" } }
+                    .map { "${f.name}:${i + 1} (?$it)" }.toList()
+            }
+        }.toList()
+        assertTrue("Android'de geçersiz regex bayrağı: $gecersiz", gecersiz.isEmpty())
+    }
 }
