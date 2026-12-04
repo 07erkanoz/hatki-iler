@@ -93,6 +93,8 @@ object Bildirim {
                     .getOrNull()?.takeIf(String::isNotBlank)
             }
             if (numara.isBlank()) return@withContext BildirimKisisi(hat = hat)
+            // Kişi yalnız Hat'ta kapatılmış hesaplardaysa ad ve fotoğraf gösterilmez.
+            if (!RehberHesaplari.numaraGorunur(c, numara)) return@withContext BildirimKisisi(hat = hat)
             val uri = PhoneLookup.CONTENT_FILTER_URI.buildUpon().appendPath(numara).build()
             val eslesme = runCatching {
                 val alanlar = arrayOf(PhoneLookup.DISPLAY_NAME, PhoneLookup.PHOTO_THUMBNAIL_URI, PhoneLookup.PHOTO_URI)

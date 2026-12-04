@@ -118,12 +118,27 @@ internal fun HesapSatiri(h: KisiKaydi.Hesap?, secili: Boolean, sayiIle: Boolean,
     }
 }
 
-/** Telefondaki rehber hesapları (arka planda okunur). */
+/** Telefondaki rehber hesapları (arka planda okunur). [gizlilerDahil]: Hat'ta kapatılanlar da (görünürlük ayarı için). */
 @Composable
-internal fun rehberHesaplari(): List<KisiKaydi.Hesap>? {
+internal fun rehberHesaplari(gizlilerDahil: Boolean = false): List<KisiKaydi.Hesap>? {
     val ctx = LocalContext.current
-    val l by produceState<List<KisiKaydi.Hesap>?>(null) { value = withContext(Dispatchers.IO) { KisiKaydi.hesaplar(ctx) } }
+    val gizli by com.erkan.hat.RehberHesaplari.akis.collectAsState()
+    val l by produceState<List<KisiKaydi.Hesap>?>(null, gizli) { value = withContext(Dispatchers.IO) { KisiKaydi.hesaplar(ctx, gizlilerDahil) } }
     return l
+}
+
+/** Görünürlük ayarındaki hesap satırı (55): simge, ad, kişi sayısı, sağda anahtar. */
+@Composable
+internal fun HesapAnahtarSatiri(h: KisiKaydi.Hesap, acik: Boolean, degis: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { degis(!acik) }.padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HesapSimgesi(h, 36)
+        Column(Modifier.weight(1f)) {
+            Text(h.etiket, style = yazi(14.sp, 700, if (acik) Renk.Metin else Renk.Soluk), maxLines = 1)
+            Text(hesapAltYazisi(h, sayiIle = true), style = yazi(11.5.sp, 500, Renk.Soluk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        AnahtarGorseli(acik)
+    }
 }
 
 private fun turAdi(tur: Int): Int = when (tur) {

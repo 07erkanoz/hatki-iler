@@ -910,4 +910,10 @@
     <string name="kirp_hata">Couldn\'t open photo</string>
     <string name="kirp_yukleniyor">Opening…</string>
     <string name="kamera_yok">No camera app found</string>
+    <string name="ayar_rehber_hesaplari">Contact accounts</string>
+    <string name="ayar_hesaplar_ozet">%2$d of %1$d accounts shown</string>
+    <string name="hesaplar_gorunen">Accounts shown in Hat</string>
+    <string name="hesaplar_birlesik">A contact saved in several accounts is shown if it is in an enabled one; numbers from disabled accounts are hidden.</string>
+    <string name="hesaplar_kapali_baslik">Contacts in disabled accounts</string>
+    <string name="hesaplar_kapali_aciklama">✕ Hidden from Contacts, Favorites and search\n✕ Calls show only the number (no name or photo)\n✕ Shown by number in Calls\n✕ Not offered as save location or for editing\n✓ Not deleted from your phone; turning the account back on restores them</string>
 </resources>
