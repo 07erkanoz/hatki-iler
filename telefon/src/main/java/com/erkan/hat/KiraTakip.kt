@@ -88,6 +88,39 @@ object KiraTakip {
             b.getString(ONEK + "SIRADAKI").orEmpty(), b.getString(ONEK + "SON_NOT").orEmpty())
     }
 
+    // --- Kira numarayı Hat'ın tuş takımına verdiyse (DIAL / tel:) ekstralar burada bekler ---
+    private var bekleyen: Triple<String, Bundle, Long>? = null
+
+    /** DIAL / VIEW tel: isteğinde Kira ekstraları varsa saklanır; kullanıcı 10 dk içinde o numarayı ararsa aramaya eklenir. */
+    fun numaraIstegi(i: Intent) {
+        val e = runCatching { i.extras }.getOrNull() ?: return
+        if (ekstralardan(e) == null) return
+        val numara = i.data?.schemeSpecificPart.orEmpty()
+        if (numaraAnahtari(numara).length < 7) return
+        val ic = e.getBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)?.takeIf { it.containsKey(ONEK + "KAYNAK") }
+            ?: Bundle().also { b -> e.keySet().filter { it.startsWith(ONEK) }.forEach { k -> copyKey(e, b, k) } }
+        bekleyen = Triple(numaraAnahtari(numara), ic, System.currentTimeMillis())
+    }
+
+    private fun copyKey(from: Bundle, to: Bundle, k: String) {
+        @Suppress("DEPRECATION")
+        when (val v = from.get(k)) {
+            is String -> to.putString(k, v)
+            is Int -> to.putInt(k, v)
+            is Long -> to.putLong(k, v)
+            is Boolean -> to.putBoolean(k, v)
+        }
+    }
+
+    /** Hat bu numarayı ararken: bekleyen Kira ekstraları (bir kez kullanılır). */
+    fun aramaEkstrasi(numara: String): Bundle? {
+        val b = bekleyen ?: return null
+        if (System.currentTimeMillis() - b.third > 10 * 60 * 1000L) { bekleyen = null; return null }
+        if (b.first != numaraAnahtari(numara)) return null
+        bekleyen = null
+        return b.second
+    }
+
     /** Arama eklenince: Kira'dan başlatıldıysa ekstralardan, değilse (Kira yüklüyse) numaradan sorarak kart. */
     internal fun aramaEklendi(c: Context, kimlik: String, call: Call) {
         val d = call.details

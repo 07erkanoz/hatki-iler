@@ -401,6 +401,8 @@ object Telefon {
         if (karar.sor) { hatSorusuGoruntulu = goruntulu; _hatSorusu.value = n; return }
         sonAranan = n
         val ekler = Bundle().apply {
+            // Kira Takip numarayı tuş takımına verdiyse kiracı bilgisi aramaya eklenir (kart çıksın).
+            KiraTakip.aramaEkstrasi(n)?.let { putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, it) }
             karar.hat?.let { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it.tutamac) }
             if (goruntulu) putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
         }
