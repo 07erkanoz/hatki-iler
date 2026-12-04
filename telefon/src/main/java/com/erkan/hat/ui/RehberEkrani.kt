@@ -81,13 +81,9 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
         rehber.distinctBy { if (it.kisiId > 0) "id${it.kisiId}" else it.ad + it.numara }
             .sortedWith { a, b -> k.compare(a.ad, b.ad) }
     }
-    val suzulmus = remember(siralı, sorgu) {
-        val q = com.erkan.hat.sade(sorgu.trim())
-        val rakam = q.filter { it.isDigit() }
-        if (q.isEmpty()) siralı else siralı.filter {
-            com.erkan.hat.sade(it.ad).contains(q) || (rakam.length >= 3 && it.numara.filter(Char::isDigit).contains(rakam))
-        }
-    }
+    // Akıllı arama: en iyi eşleşen ve en çok aranan kişi öne; harf grupları ilk eşleşme sırasıyla gelir.
+    val sikliklar = remember(rehber) { com.erkan.hat.AkilliArama.sikliklar(rehber, com.erkan.hat.Telefon.gecmis.value) }
+    val suzulmus = remember(siralı, sorgu, sikliklar) { com.erkan.hat.AkilliArama.kisileriSirala(sorgu, siralı, sikliklar) }
     val gruplar = remember(suzulmus) { suzulmus.groupBy { basHarf(it.ad) } }
     // Her harfin listedeki satır sırası (harf dizininden atlamak için).
     val baslar = remember(gruplar) {

@@ -6,6 +6,7 @@ internal data class GecmisSayfasi(val kayitlar: List<Kayit>, val devam: GecmisKo
 internal fun Kayit.konum(): GecmisKonumu? = kimlik?.let { GecmisKonumu(zaman, it) }
 
 internal class GecmisEslesmesi(metin: String, rehber: List<Kisi>) {
+    private val akilli = AkilliArama(metin)
     private val parcalar = sade(metin.trim()).split(Regex("\\s+")).filter(String::isNotEmpty)
     private val numara = metin.filter { it in '0'..'9' || it == '*' || it == '#' }
         .takeUnless { metin.any(Char::isLetter) }.orEmpty()
@@ -16,13 +17,11 @@ internal class GecmisEslesmesi(metin: String, rehber: List<Kisi>) {
 
     val bos get() = !adaGore && numara.isEmpty()
 
-    private fun adEslesir(ad: String): Boolean {
-        val sadeAd = sade(ad)
-        return parcalar.all { it in sadeAd }
-    }
+    private fun adEslesir(ad: String): Boolean = akilli.adPuani(ad) != null
 
     fun eslesir(kayit: Kayit): Boolean =
-        (numara.isNotEmpty() && kayit.numara.filter { it in '0'..'9' || it == '*' || it == '#' }.contains(numara)) ||
+        (numara.isNotEmpty() && (kayit.numara.filter { it in '0'..'9' || it == '*' || it == '#' }.contains(numara) ||
+            akilli.numaraPuani(kayit.numara) != null)) ||
             (adaGore && (adEslesir(kayit.ad) || numaraAnahtari(kayit.numara) in rehberNumaralari))
 }
 
