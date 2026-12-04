@@ -828,4 +828,6 @@
     <string name="kira_t_ay_sonu">Ay sonu</string>
     <string name="kira_t_yaz">Tarih yaz</string>
     <string name="kira_t_kaldir">Kaldır</string>
+    <string name="kira_gorusme_zamani">Görüşme: %1$s</string>
+    <string name="kira_not_ekle_kisa">Görüşme notu ekle</string>
 </resources>

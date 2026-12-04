@@ -16,6 +16,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -52,7 +53,10 @@ object OzetPenceresi {
             setViewTreeLifecycleOwner(yeniSahip)
             setViewTreeSavedStateRegistryOwner(yeniSahip)
             setContent {
-                com.erkan.hat.ui.OzetKarti(sonu, kapat = Telefon::sonBiteniTemizle, modifier = Modifier.padding(bottom = 6.dp))
+                // Geniş ekranda (Fold açık) kart sola yapışmasın: altta ortalı.
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                    com.erkan.hat.ui.OzetKarti(sonu, kapat = Telefon::sonBiteniTemizle, modifier = Modifier.padding(bottom = 6.dp))
+                }
             }
         }
         if (runCatching { wm.addView(v, params) }.isSuccess) { gorunum = v; sahip = yeniSahip } else yeniSahip.bitir()

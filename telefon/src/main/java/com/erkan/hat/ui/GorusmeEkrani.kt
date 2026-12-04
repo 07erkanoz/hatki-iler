@@ -133,6 +133,8 @@ internal fun GorusmeEkrani(
     kira: com.erkan.hat.KiraKarti? = null,
     kiraNot: com.erkan.hat.KiraNotu? = null,
     kiraNotDegis: ((com.erkan.hat.KiraNotu) -> Unit)? = null,
+    /** Yalnız ekran testleri: Kira notu açık başlasın. */
+    kiraNotAcikOrnek: Boolean = false,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -151,7 +153,7 @@ internal fun GorusmeEkrani(
     BackHandler(notAcik) { notAcik = false }
     var basilan by rememberSaveable { mutableStateOf("") }
     var konferansSayfasi by remember { mutableStateOf(false) }
-    var kiraNotAcik by remember { mutableStateOf(false) }
+    var kiraNotAcik by remember { mutableStateOf(kiraNotAcikOrnek) }
     LaunchedEffect(tusIstegi) {
         if (tusIstegi != 0) {
             tuslar = true
@@ -694,7 +696,7 @@ internal fun GorusmeEkrani(
             ModalBottomSheet(
                 onDismissRequest = { kiraNotAcik = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Renk.Yuzey2,
+                containerColor = Renk.KartOpak,
                 contentColor = Renk.Metin,
             ) {
                 KiraNotSayfasi(kiraNot, kiraNotDegis, if (baglandi) sure(gecen) else stringResource(R.string.araniyor),

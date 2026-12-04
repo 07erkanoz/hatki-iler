@@ -826,4 +826,6 @@
     <string name="kira_t_ay_sonu">End of month</string>
     <string name="kira_t_yaz">Type a date</string>
     <string name="kira_t_kaldir">Clear</string>
+    <string name="kira_gorusme_zamani">Call: %1$s</string>
+    <string name="kira_not_ekle_kisa">Add call note</string>
 </resources>

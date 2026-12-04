@@ -6,6 +6,7 @@ import com.erkan.hat.EkranDurusu
 import org.junit.Rule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import org.junit.Test
@@ -503,6 +504,15 @@ open class KiraEkranlariTest {
         }
     }
 
+    @Test fun gorusmeNotAcik() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-not") {
+            GorusmeEkrani("Tunay Pala", "05324182218", baglandi = true, baglanma = simdi - 192_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                kira = kart, kiraNot = not, kiraNotDegis = {}, kiraNotAcikOrnek = true)
+        }
+    }
+
     @Test fun masaustu() {
         gorunumuHazirla()
         kural.cek("$on-masa") {
@@ -524,10 +534,32 @@ open class KiraEkranlariTest {
         kural.cek("$on-ozet") { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Sayfa)) { OzetKarti(sonu, {}) } }
     }
 
+    @Test fun ozetNotAcik() {
+        gorunumuHazirla()
+        val sonu = com.erkan.hat.CagriSonu("05324182218", 252, kira = com.erkan.hat.KiraSonu(kart, not.copy(dokunuldu = true),
+            com.erkan.hat.KiraMeta(252, simdi - 252_000, true, "giden", "Turkcell", "normal", 0), null, "x"))
+        kural.cek("$on-ozet-not") {
+            // Gerçekteki gibi: ekranın altında ortalı.
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(Renk.Sayfa),
+                contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { OzetKarti(sonu, {}, kiraAcik = true) }
+        }
+    }
+
+    @Test fun ozetGenis() {
+        gorunumuHazirla()
+        val sonu = com.erkan.hat.CagriSonu("05324182218", 252, kira = com.erkan.hat.KiraSonu(kart, not.copy(dokunuldu = true),
+            com.erkan.hat.KiraMeta(252, simdi - 252_000, true, "giden", "Turkcell", "normal", 0), null, "x"))
+        kural.cek("$on-ozet-genis") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(Renk.Sayfa)) {
+                OzetKarti(sonu, {}, androidx.compose.ui.Modifier.fillMaxSize(), kiraAcik = true, genis = true)
+            }
+        }
+    }
+
     @Test fun notFormu() {
         gorunumuHazirla()
         kural.cek("$on-not") {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Yuzey2).padding(16.dp)) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.KartOpak).padding(16.dp)) {
                 KiraNotSayfasi(not, {}, "03:12", {})
             }
         }

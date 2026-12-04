@@ -3,6 +3,8 @@ package com.erkan.hat.ui
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
 import android.animation.ValueAnimator
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -244,7 +246,8 @@ private fun PipCagriKarti(ad: String, arama: Arama, beklemede: Boolean) {
  */
 @Composable
 private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+        if (maxWidth >= 600.dp) { OzetKarti(sonu, kapat, Modifier.fillMaxSize(), genis = true); return@BoxWithConstraints }
         // Arkada soluk büyük süre: kartın neyin özeti olduğunu gösterir.
         Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.gorusme_sona_erdi), style = yazi(15.sp, 500, Renk.Soluk))
@@ -260,7 +263,7 @@ private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
  * bir uygulama) bitince yüzer pencerede tek başına gösterilir ([com.erkan.hat.OzetPenceresi]).
  */
 @Composable
-internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = Modifier) {
+internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = Modifier, kiraAcik: Boolean = false, genis: Boolean = false) {
     val ctx = LocalContext.current
     val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.kira?.kart?.ad?.takeIf { it.isNotBlank() }
         ?: sonu.numara.ifBlank { stringResource(R.string.bilinmeyen) }
@@ -296,6 +299,102 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
     val giris = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
     val sekil = RoundedCornerShape(32.dp)
+    // Geri sayım halkalı avatar (kart ve Fold'daki geniş düzen ortak).
+    val halka: @Composable (androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp) -> Unit = { kutu, avatar ->
+        Box(Modifier.size(kutu), contentAlignment = Alignment.Center) {
+            val vurgu = Renk.Nane
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val en = 2.5.dp.toPx()
+                drawCircle(Renk.Metin.copy(alpha = 0.12f), size.minDimension / 2 - en, style = androidx.compose.ui.graphics.drawscope.Stroke(en))
+                if (!tutuldu) drawArc(vurgu, -90f, 360f * geri.value, false,
+                    topLeft = androidx.compose.ui.geometry.Offset(en, en),
+                    size = androidx.compose.ui.geometry.Size(size.width - 2 * en, size.height - 2 * en),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(en, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            Avatar(ad, avatar, numara = sonu.numara)
+        }
+    }
+    // Düğmeler, geri ara, Kira Takip, not ve haftalık özet.
+    val govde: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        if (sonu.numara.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            OzetDugmesi(Simge.TELEFON, stringResource(R.string.geri_ara), Color(0xFF16A34A), Color.White, dolu = true) {
+                kapat(); Telefon.tekrarAra(sonu)
+            }
+            OzetDugmesi(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Yuzey2, Renk.Metin) { kapat(); mesajGonder(ctx, sonu.numara) }
+            OzetDugmesi(Simge.KALEM, stringResource(R.string.not_ekle), if (notAcik) Renk.Metin else Renk.Yuzey2,
+                if (notAcik) Renk.Siyah10 else Renk.Metin) { tutuldu = true; notAcik = !notAcik }
+            OzetDugmesi(Simge.YILDIZ, stringResource(if (favori) R.string.favori else R.string.favorile), Renk.Yuzey2,
+                if (favori) Renk.Sari else Renk.Metin, dolu = favori) {
+                tutuldu = true; Telefon.favoriDegistir(sonu.numara); favori = !favori
+            }
+        }
+        // Geri ara görevi: hazır süreler ya da tarih; metni o an yazılmış not.
+        if (sonu.numara.isNotBlank()) GeriAraSecimi(sonu.numara, { notMetni }) { tutuldu = true; Telefon.tekrardanVazgec(sonu.numara) }
+        // Kira Takip: isteğe bağlı tek satır; dokunulmazsa kart bugünkü gibi kendiliğinden kapanır.
+        sonu.kira?.let { k -> KiraOzetBolumu(k, tutuldu = { tutuldu = true }, bitti = kapat, acikBasla = kiraAcik) }
+        androidx.compose.animation.AnimatedVisibility(notAcik) {
+            Column(Modifier.padding(top = 14.dp)) {
+                androidx.compose.foundation.text.BasicTextField(notMetni, { notMetni = it },
+                    textStyle = yazi(15.sp, 500, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
+                        .background(Renk.Yuzey2).padding(14.dp),
+                    decorationBox = { alan ->
+                        if (notMetni.isEmpty()) Text(stringResource(R.string.not_ipucu), style = yazi(15.sp, 500, Renk.Soluk))
+                        alan()
+                    })
+                Text(stringResource(R.string.kaydet), style = yazi(14.sp, 700, if (notMetni.isBlank()) Renk.Soluk else Renk.NaneKoyu),
+                    modifier = Modifier.align(Alignment.End).padding(top = 10.dp).clip(RoundedCornerShape(18.dp))
+                        .background(if (notMetni.isBlank()) Renk.Yuzey2 else Renk.Nane)
+                        .basinca(0.95f, {
+                            if (notMetni.isNotBlank()) {
+                                com.erkan.hat.Notlar.ekle(sonu.numara, notMetni)
+                                Toast.makeText(ctx, R.string.not_kaydedildi, Toast.LENGTH_SHORT).show()
+                                kapat()
+                            }
+                        }).padding(horizontal = 18.dp, vertical = 9.dp))
+            }
+        }
+        if (haftalik.size > 1) Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Ikon(Simge.SAAT, Renk.Soluk, 17.dp)
+            Text(stringResource(R.string.haftalik_ozet, haftalik.size, haftalik.sumOf { it.sure } / 60),
+                style = yazi(12.5.sp, 500, Renk.Metin2))
+        }
+    }
+
+    if (genis) {
+        // Fold açık ekran: görüşme ekranının iki yarılı düzeni; solda kişi, sağda düğmeler ve not.
+        Row(modifier.fillMaxSize().graphicsLayer { alpha = giris.value.coerceIn(0f, 1f) }) {
+            Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                halka(150.dp, 128.dp)
+                Text(ad, style = yazi(32.sp, 800, Renk.Metin, (-0.8).sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+                Text(altMetin, style = yazi(15.sp, 600, if (basarisiz) Renk.KirmiziAcik else Renk.Metin2)
+                    .copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 6.dp))
+                if (tekrar && !tutuldu) Text(stringResource(R.string.tekrar_aranacak, sonu.tekrarDenemesi, sonu.tekrarSiniri),
+                    style = yazi(14.sp, 800, Renk.Nane), modifier = Modifier.padding(top = 6.dp))
+                sonu.kira?.kart?.let { KiraKartiGorunumu(it, Modifier.padding(top = 18.dp).widthIn(max = 440.dp), kilitliMi()) }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
+            Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().imePadding()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (tekrar && !tutuldu) Text(stringResource(R.string.vazgec), style = yazi(13.sp, 800, Renk.Metin),
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
+                            .basinca(0.95f, { Telefon.tekrardanVazgec(sonu.numara); tutuldu = true; kapat() }, stringResource(R.string.vazgec))
+                            .padding(horizontal = 14.dp, vertical = 8.dp))
+                    else Box(Modifier.size(40.dp).clip(CircleShape).basinca(0.9f, { Telefon.tekrardanVazgec(sonu.numara); kapat() },
+                        stringResource(R.string.kapat)), contentAlignment = Alignment.Center) { Ikon(Simge.KAPAT, Renk.Soluk, 20.dp, kalinlik = 2.2f) }
+                }
+                govde()
+            }
+        }
+        return
+    }
 
     run {
         Column(
@@ -309,18 +408,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.5.dp).clip(RoundedCornerShape(3.dp))
                 .background(Renk.Soluk.copy(alpha = 0.4f)))
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                    val vurgu = Renk.Nane
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val en = 2.5.dp.toPx()
-                        drawCircle(Renk.Metin.copy(alpha = 0.12f), size.minDimension / 2 - en, style = androidx.compose.ui.graphics.drawscope.Stroke(en))
-                        if (!tutuldu) drawArc(vurgu, -90f, 360f * geri.value, false,
-                            topLeft = androidx.compose.ui.geometry.Offset(en, en),
-                            size = androidx.compose.ui.geometry.Size(size.width - 2 * en, size.height - 2 * en),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(en, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    }
-                    Avatar(ad, 52.dp, numara = sonu.numara)
-                }
+                halka(64.dp, 52.dp)
                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
                     Text(ad, style = yazi(19.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(altMetin, style = yazi(13.sp, 600, if (basarisiz) Renk.KirmiziAcik else Renk.Metin2)
@@ -336,53 +424,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
                     stringResource(R.string.kapat)),
                     contentAlignment = Alignment.Center) { Ikon(Simge.KAPAT, Renk.Soluk, 20.dp, kalinlik = 2.2f) }
             }
-            if (sonu.numara.isNotBlank()) Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                OzetDugmesi(Simge.TELEFON, stringResource(R.string.geri_ara), Color(0xFF16A34A), Color.White, dolu = true) {
-                    kapat(); Telefon.tekrarAra(sonu)
-                }
-                OzetDugmesi(Simge.MESAJ, stringResource(R.string.mesaj), Renk.Yuzey2, Renk.Metin) { kapat(); mesajGonder(ctx, sonu.numara) }
-                OzetDugmesi(Simge.KALEM, stringResource(R.string.not_ekle), if (notAcik) Renk.Metin else Renk.Yuzey2,
-                    if (notAcik) Renk.Siyah10 else Renk.Metin) { tutuldu = true; notAcik = !notAcik }
-                OzetDugmesi(Simge.YILDIZ, stringResource(if (favori) R.string.favori else R.string.favorile), Renk.Yuzey2,
-                    if (favori) Renk.Sari else Renk.Metin, dolu = favori) {
-                    tutuldu = true; Telefon.favoriDegistir(sonu.numara); favori = !favori
-                }
-            }
-            // Geri ara görevi: hazır süreler ya da tarih; metni o an yazılmış not.
-            if (sonu.numara.isNotBlank()) GeriAraSecimi(sonu.numara, { notMetni }) { tutuldu = true; Telefon.tekrardanVazgec(sonu.numara) }
-            // Kira Takip: isteğe bağlı tek satır; dokunulmazsa kart bugünkü gibi kendiliğinden kapanır.
-            sonu.kira?.let { k -> KiraOzetBolumu(k, tutuldu = { tutuldu = true }, bitti = kapat) }
-            androidx.compose.animation.AnimatedVisibility(notAcik) {
-                Column(Modifier.padding(top = 14.dp)) {
-                    androidx.compose.foundation.text.BasicTextField(notMetni, { notMetni = it },
-                        textStyle = yazi(15.sp, 500, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Renk.Yuzey2).padding(14.dp),
-                        decorationBox = { alan ->
-                            if (notMetni.isEmpty()) Text(stringResource(R.string.not_ipucu), style = yazi(15.sp, 500, Renk.Soluk))
-                            alan()
-                        })
-                    Text(stringResource(R.string.kaydet), style = yazi(14.sp, 700, if (notMetni.isBlank()) Renk.Soluk else Renk.NaneKoyu),
-                        modifier = Modifier.align(Alignment.End).padding(top = 10.dp).clip(RoundedCornerShape(18.dp))
-                            .background(if (notMetni.isBlank()) Renk.Yuzey2 else Renk.Nane)
-                            .basinca(0.95f, {
-                                if (notMetni.isNotBlank()) {
-                                    com.erkan.hat.Notlar.ekle(sonu.numara, notMetni)
-                                    Toast.makeText(ctx, R.string.not_kaydedildi, Toast.LENGTH_SHORT).show()
-                                    kapat()
-                                }
-                            }).padding(horizontal = 18.dp, vertical = 9.dp))
-                }
-            }
-            if (haftalik.size > 1) Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2)
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Ikon(Simge.SAAT, Renk.Soluk, 17.dp)
-                Text(stringResource(R.string.haftalik_ozet, haftalik.size, haftalik.sumOf { it.sure } / 60),
-                    style = yazi(12.5.sp, 500, Renk.Metin2))
-            }
+            govde()
         }
     }
 }
