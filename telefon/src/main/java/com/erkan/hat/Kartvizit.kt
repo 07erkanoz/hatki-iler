@@ -14,17 +14,19 @@ object Kartvizit {
 
     data class Bulunan(val metin: String, val alan: Alan, val unvan: String = "")
 
+    // Android'in düzenli ifade motoru (ICU) JVM'in U (UNICODE_CHARACTER_CLASS) bayrağını tanımaz; JVM'de de \b ve \w o bayrak
+    // olmadan yalnız ASCII harfleri sayar. Türkçe harfler için sınırlar \p{L} ile yazılır; büyük/küçük harf IGNORE_CASE ile.
     private val EPOSTA = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val WEB = Regex("(?i)(www\\.|https?://|\\.com(\\.tr)?\\b|\\.net\\b|\\.org\\b)")
     /** Numara adayı: rakam, boşluk, nokta, tire, parantez ve başta +. */
     private val NUMARA = Regex("\\+?\\(?\\d[\\d\\s().-]{8,}\\d")
-    private val SIRKET = Regex("(?iU)\\b(ltd|şti|sti|a\\.?ş|san\\.?|tic\\.?|holding|inşaat|insaat|group|grup|inc|llc|gmbh|co\\.|" +
+    private val SIRKET = Regex("(?<!\\p{L})(ltd|şti|sti|a\\.?ş|san\\.?|tic\\.?|holding|inşaat|insaat|group|grup|inc|llc|gmbh|co\\.|" +
         "hukuk bürosu|avukatlık|danışmanlık|mühendislik|yapı|sanayi|ticaret|limited|anonim|şirketi|kooperatif|vakfı|derneği|ajans|" +
-        "bank|sigorta|otel|hotel|restoran|mağaza|market|eczane|klinik|hastane|tekstil|lojistik|emlak|gayrimenkul)\\b")
-    private val UNVAN = Regex("(?iU)\\b(müdür\\w*|mudur\\w*|uzman\\w*|mühendis\\w*|muhendis\\w*|avukat\\w*|direktör\\w*|direktor\\w*|" +
-        "yönetici\\w*|yonetici\\w*|temsilci\\w*|sorumlu\\w*|danışman\\w*|danisman\\w*|asistan\\w*|sekreter\\w*|koordinatör\\w*|" +
-        "başkan\\w*|baskan\\w*|kurucu\\w*|ortağı|ortak|şef|sef|ceo|cfo|cto|manager|director|engineer|consultant|founder|partner|specialist)\\b")
-    private val ON_EK = Regex("(?iU)^(av\\.|dr\\.|op\\.\\s*dr\\.|prof\\.\\s*dr\\.|doç\\.\\s*dr\\.|mim\\.|müh\\.|uzm\\.|ecz\\.|dt\\.)\\s*")
+        "bank|sigorta|otel|hotel|restoran|mağaza|market|eczane|klinik|hastane|tekstil|lojistik|emlak|gayrimenkul)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val UNVAN = Regex("(?<!\\p{L})(müdür\\p{L}*|mudur\\p{L}*|uzman\\p{L}*|mühendis\\p{L}*|muhendis\\p{L}*|avukat\\p{L}*|direktör\\p{L}*|direktor\\p{L}*|" +
+        "yönetici\\p{L}*|yonetici\\p{L}*|temsilci\\p{L}*|sorumlu\\p{L}*|danışman\\p{L}*|danisman\\p{L}*|asistan\\p{L}*|sekreter\\p{L}*|koordinatör\\p{L}*|" +
+        "başkan\\p{L}*|baskan\\p{L}*|kurucu\\p{L}*|ortağı|ortak|şef|sef|ceo|cfo|cto|manager|director|engineer|consultant|founder|partner|specialist)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val ON_EK = Regex("^(av\\.|dr\\.|op\\.\\s*dr\\.|prof\\.\\s*dr\\.|doç\\.\\s*dr\\.|mim\\.|müh\\.|uzm\\.|ecz\\.|dt\\.)\\s*", RegexOption.IGNORE_CASE)
 
     fun ayir(satirlar: List<Satir>): List<Bulunan> {
         val sonuc = ArrayList<Bulunan>()
