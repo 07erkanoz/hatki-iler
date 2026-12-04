@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -129,13 +130,20 @@ internal fun rehberHesaplari(gizlilerDahil: Boolean = false): List<KisiKaydi.Hes
 
 /** Görünürlük ayarındaki hesap satırı (55): simge, ad, kişi sayısı, sağda anahtar. */
 @Composable
-internal fun HesapAnahtarSatiri(h: KisiKaydi.Hesap, acik: Boolean, degis: (Boolean) -> Unit) {
+internal fun HesapAnahtarSatiri(h: KisiKaydi.Hesap, acik: Boolean, enCok: Int = 0, degis: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { degis(!acik) }.padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HesapSimgesi(h, 36)
         Column(Modifier.weight(1f)) {
             Text(h.etiket, style = yazi(14.sp, 700, if (acik) Renk.Metin else Renk.Soluk), maxLines = 1)
+            // Ayarlar'da (57): kişisi olmayan hesap açıkça yazılır; sayı ve oran çubuğu kapalı hesapta gri.
             Text(hesapAltYazisi(h, sayiIle = true), style = yazi(11.5.sp, 500, Renk.Soluk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (enCok > 0 && h.sayi == 0) Text(stringResource(R.string.hesaplar_kisi_yok), style = yazi(11.5.sp, 600, Renk.Sari.copy(alpha = 0.85f)),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (enCok > 0) Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Renk.YuzeyCam)) {
+                if (h.sayi > 0) Box(Modifier.fillMaxWidth((h.sayi.toFloat() / enCok).coerceIn(0.02f, 1f)).fillMaxHeight()
+                    .clip(RoundedCornerShape(2.dp)).background(if (acik) Renk.Nane else Renk.Soluk.copy(alpha = 0.6f)))
+            }
         }
         AnahtarGorseli(acik)
     }
@@ -193,7 +201,6 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
     var kirpilacak by remember { mutableStateOf<android.net.Uri?>(null) }
     var cikisSor by remember { mutableStateOf(false) }
     var silSor by remember { mutableStateOf(false) }
-    var siliniyor by remember { mutableStateOf(false) }
     val sim = if (duzenleme) ham?.hesap?.simMi == true else hesap?.simMi == true
     val ilk = ham?.form
     val kirli = duzenleme && ilk != null && form != ilk
@@ -295,7 +302,8 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
         when {
             duzenleme && ham == null -> Box(Modifier.fillMaxSize())
             kirpilacak != null -> FotoKirpma(kirpilacak!!, fotoSiniri, sutun, geri = { kirpilacak = null },
-                yenidenCek = { fotoCek() }, galeri = { fotoSec() }) { v -> form = form.copy(foto = v); kirpilacak = null }
+                yenidenCek = { fotoCek() }, galeri = { fotoSec() },
+                ad = listOf(form.ad, form.soyad).filter { it.isNotBlank() }.joinToString(" ")) { v -> form = form.copy(foto = v); kirpilacak = null }
             ocr != null -> KartvizitSonucu(ocr!!, ocrGoruntu, numara, sutun, geri = { ocr = null },
                 yeniden = { ocr = null; tara() }, galeridenSec = { ocr = null; galeri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 degis = { ocr = it }, aktar = { l ->
@@ -455,16 +463,13 @@ fun KisiKaydetEkrani(numara: String, genis: Boolean, kapat: () -> Unit, kaydedil
             HamSecimi(l, ham, genis, kapat = { secimAcik = false }) { h -> if (h != ham) hamSec(h); secimAcik = false }
         }
         if (silSor) SilmeSorusu(listOf(ilk?.ad, ilk?.soyad).filter { !it.isNullOrBlank() }.joinToString(" ").ifBlank { numara },
-            hamlar.orEmpty(), siliniyor, vazgec = { silSor = false }) {
-            siliniyor = true
-            kapsam.launch {
-                val tamam = withContext(Dispatchers.IO) { KisiKaydi.kisiSil(ctx, kisiId) }
-                siliniyor = false; silSor = false
-                if (!tamam) { uyari(R.string.kayit_hata); return@launch }
-                uyari(R.string.kisi_silindi)
-                Telefon.yenile()
-                silindi()
-            }
+            hamlar.orEmpty(), false, vazgec = { silSor = false }) {
+            // Hemen listelerden kalkar; telefonun rehberinden "Geri al" süresi dolunca silinir.
+            silSor = false
+            KisiSilme.sil(ctx, kisiId, listOf(ilk?.ad, ilk?.soyad).filter { !it.isNullOrBlank() }.joinToString(" ").ifBlank { numara },
+                hamlar.orEmpty().map { h -> if (h.hesap.turu == KisiKaydi.HesapTuru.GOOGLE && h.hesap.ad.isNotBlank()) h.hesap.ad else h.hesap.etiket }
+                    .distinct().joinToString(" · "))
+            silindi()
         }
         if (cikisSor) KaydedilmediSorusu(kaydet = { cikisSor = false; kaydet() }, at = { cikisSor = false; kapat() },
             don = { cikisSor = false; cikisIptal() })

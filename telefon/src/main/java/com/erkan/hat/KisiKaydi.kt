@@ -96,6 +96,8 @@ object KisiKaydi {
             ContentResolver.getSyncAdapterTypes().filter { it.authority == ContactsContract.AUTHORITY && it.supportsUploading() && it.isUserVisible }
                 .forEach { t -> am.getAccountsByType(t.accountType).forEach { h -> sayilar.putIfAbsent(h.type to h.name, 0) } }
         }
+        // Samsung hesabı rehber eşitlemesi sunmasa da listede dursun ("bu hesapta kayıtlı kişi yok" görünsün).
+        runCatching { AccountManager.get(c).getAccountsByType(SAMSUNG_HESABI).forEach { h -> sayilar.putIfAbsent(h.type to h.name, 0) } }
         val l = sayilar.entries.filter { (h, _) -> YAZILAMAZ.none { h.first.startsWith(it) } }.map { (h, n) ->
             val tur = hesapTuru(h.first)
             Hesap(h.first, h.second, etiket(c, h.first, h.second), n, tur == HesapTuru.SIM)

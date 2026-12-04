@@ -167,6 +167,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Telefon.anaEkranGorunurlugu(false)
+        // Hat arka plana geçince silinmeyi bekleyen kişi hemen silinir (uygulama kapatılsa da yarım kalmasın).
+        if (!isChangingConfigurations) com.erkan.hat.ui.KisiSilme.uygula()
         super.onStop()
     }
 

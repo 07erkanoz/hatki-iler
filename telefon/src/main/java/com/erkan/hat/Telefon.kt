@@ -155,6 +155,12 @@ object Telefon {
         }
     }
 
+    /** Silinen kişiyi beklemeden listelerden kaldırır; telefonun rehberinden silme [com.erkan.hat.ui.KisiSilme]'dedir. */
+    fun kisiyiGizle(kisiId: Long) {
+        _rehber.value = _rehber.value.filter { it.kisiId != kisiId }
+        yenileyiPlanla(gecmisYenileme)
+    }
+
     fun yenile() {
         izinleriGuncelle()
         yenileyiPlanla(rehberYenileme)
@@ -190,7 +196,9 @@ object Telefon {
                 RehberHesaplari.suz(satirlar, RehberHesaplari.gizli, { it.first.kisiId }, { it.second }, { it.third }).forEach { l += it.first }
             }
         }
-        val s = l.distinctBy { it.ad + "|" + numaraAnahtari(it.numara) }
+        // Silinmeyi bekleyen kişi ("Geri al" süresi) listede görünmez.
+        val bekleyen = com.erkan.hat.ui.KisiSilme.gizli
+        val s = l.filter { it.kisiId !in bekleyen }.distinctBy { it.ad + "|" + numaraAnahtari(it.numara) }
         if (s != _rehber.value) {
             _rehber.value = s; Foto.unut(); runCatching { Tercih.rehberYaz(s) }
             // Geçmişteki adlar rehbere göre süzülür (silinen kişinin adı kalmasın).
