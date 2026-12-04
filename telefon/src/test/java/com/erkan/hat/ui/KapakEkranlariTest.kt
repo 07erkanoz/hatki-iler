@@ -405,3 +405,39 @@ class DarPencereTest {
         }
     }
 }
+
+/** İç ekranda görüşmenin sağ panel sekmeleri (Kişi, Mesajlar); rehber ve izin yerine sabit örnek veri. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = android.app.Application::class, sdk = [35], qualifiers = "tr-w880dp-h980dp-xhdpi")
+class SagPanelTest {
+    @get:Rule val kural = createComposeRule()
+    private val simdi = System.currentTimeMillis()
+    private val kisi = com.erkan.hat.KisiAyrintisi(1, listOf(
+        "Cep" to "0544 742 82 05", "İş" to "0212 555 14 07", "E-posta" to "murat@ornek.com",
+        "Şirket" to "Altınel Yapı · Ortak", "Adres" to "Moda Cd. 112, Kadıköy", "Doğum günü" to "1988-03-14",
+        "Kişi notu" to "Kira işleri"))
+    private val mesajlar = listOf(
+        com.erkan.hat.PanelMesaji(true, "Akşam uğrayabilir misin, planları getireceğim", simdi - 40 * 60_000),
+        com.erkan.hat.PanelMesaji(true, "📍 Canlı konum", simdi - 38 * 60_000),
+        com.erkan.hat.PanelMesaji(false, "Tamam 19:00 gibi oradayım", simdi - 20 * 60_000, ben = true),
+        com.erkan.hat.PanelMesaji(true, "Hafta sonu buluşalım", simdi - 26 * 3_600_000, grup = "Aile"),
+        com.erkan.hat.PanelMesaji(false, "Kira dekontunu attım, bakar mısın", simdi - 30 * 3_600_000),
+    ).sortedByDescending { it.zaman }
+
+    private fun cek(ad: String, ornek: SagPanelOrnegi, arka: ArkaPlan? = null) {
+        if (arka != null) gorunumuHazirla(arka) else gorunumuHazirla()
+        kural.cek("panel-$ad") {
+            GorusmeEkrani("Murat Altınel", "05447428205", baglandi = true, baglanma = simdi - 252_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                sagPanelOrnek = ornek)
+        }
+    }
+
+    @Test fun kisiSekmesi() = cek("kisi", SagPanelOrnegi(1, kisi = kisi))
+    @Test fun kisiYok() = cek("kisi-yok", SagPanelOrnegi(1))
+    @Test fun mesajlar() = cek("mesajlar", SagPanelOrnegi(2, mesajlar = mesajlar))
+    @Test fun mesajlarMica() = cek("mesajlar-mica", SagPanelOrnegi(2, mesajlar = mesajlar), ArkaPlan.MICA)
+    @Test fun izinYok() = cek("izin-yok", SagPanelOrnegi(2, smsIzni = false, waIzni = false))
+    @Test fun mesajYok() = cek("mesaj-yok", SagPanelOrnegi(2))
+}

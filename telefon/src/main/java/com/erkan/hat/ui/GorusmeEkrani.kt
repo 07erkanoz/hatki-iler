@@ -128,6 +128,7 @@ internal fun GorusmeEkrani(
     numaraBirak: ((String) -> Unit)? = null,
     /** Testler için: Ayarlar ve çoklu pencere yerine. */
     ikiAramaOrnek: Boolean? = null, darOrnek: Boolean? = null,
+    sagPanelOrnek: SagPanelOrnegi? = null,
 ) {
     val renk = Renk.kisi(ad)
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
@@ -542,10 +543,12 @@ internal fun GorusmeEkrani(
                             2 -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
                                 GorusmeNotu(numara, { notAcik = false }, Modifier)
                             }
-                            else -> if (tema == GorusmeTemasi.KART) KisiKartiBloklari(ad, numara, Modifier.fillMaxSize(),
-                                notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
-                            else GorusmeBilgiPaneli(ad, numara, Modifier.fillMaxSize(),
-                                notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
+                            else -> SagPanelSekmeleri(ad, if (konferans) "" else numara, Modifier.fillMaxSize(), sagPanelOrnek) { m ->
+                                if (tema == GorusmeTemasi.KART) KisiKartiBloklari(ad, numara, m,
+                                    notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
+                                else GorusmeBilgiPaneli(ad, numara, m,
+                                    notEkle = numara.takeIf { it.isNotBlank() }?.let { { notAcik = true; tuslar = false } })
+                            }
                         }
                     }
                     // 3×2 büyük düğme; sırayla aşağıdan gelir.

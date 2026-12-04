@@ -659,4 +659,26 @@
     <string name="birak_arama_ekle">Bırak · Arama ekle</string>
     <string name="birak_tuslara">Bırak · Tuş takımına yaz</string>
     <string name="gelen_arama_kisa">GELEN ARAMA</string>
+    <string name="sekme_gecmis">Geçmiş</string>
+    <string name="sekme_kisi">Kişi</string>
+    <string name="ky_cep">Cep</string>
+    <string name="ky_ev">Ev</string>
+    <string name="ky_is">İş</string>
+    <string name="ky_telefon">Telefon</string>
+    <string name="ky_eposta">E-posta</string>
+    <string name="ky_sirket">Şirket</string>
+    <string name="ky_adres">Adres</string>
+    <string name="ky_dogum">Doğum günü</string>
+    <string name="ky_not">Kişi notu</string>
+    <string name="kisi_rehberde_yok">Bu numara rehberde kayıtlı değil</string>
+    <string name="kopyalandi_genel">Kopyalandı</string>
+    <string name="mesaj_bos_baslik">Bu kişiyle mesajlar burada görünür</string>
+    <string name="mesaj_bos_aciklama">SMS geçmişi ve bildirimle gelen WhatsApp mesajları. İzinler isteğe bağlı; Hat mesaj göndermez.</string>
+    <string name="mesaj_sms_izin">SMS\'leri göster</string>
+    <string name="mesaj_wa_izin">WhatsApp bildirimlerini göster</string>
+    <string name="mesaj_kisitli">Android \"Kısıtlı ayar\" derse: Uygulama bilgisi → ⋮ → Kısıtlı ayarlara izin ver.</string>
+    <string name="panel_mesaj_yok">%1$s ile henüz mesaj yok</string>
+    <string name="mesaj_yok_sms">Son 30 günde SMS yok.</string>
+    <string name="mesaj_yok_wa">WhatsApp\'tan izin verildiğinden beri bildirim gelmedi.</string>
+    <string name="whatsapp_ac">WhatsApp\'ta aç</string>
 </resources>

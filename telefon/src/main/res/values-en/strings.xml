@@ -657,4 +657,26 @@
     <string name="birak_arama_ekle">Drop · Add call</string>
     <string name="birak_tuslara">Drop · Put on keypad</string>
     <string name="gelen_arama_kisa">INCOMING CALL</string>
+    <string name="sekme_gecmis">History</string>
+    <string name="sekme_kisi">Contact</string>
+    <string name="ky_cep">Mobile</string>
+    <string name="ky_ev">Home</string>
+    <string name="ky_is">Work</string>
+    <string name="ky_telefon">Phone</string>
+    <string name="ky_eposta">Email</string>
+    <string name="ky_sirket">Company</string>
+    <string name="ky_adres">Address</string>
+    <string name="ky_dogum">Birthday</string>
+    <string name="ky_not">Contact note</string>
+    <string name="kisi_rehberde_yok">This number is not in your contacts</string>
+    <string name="kopyalandi_genel">Copied</string>
+    <string name="mesaj_bos_baslik">Messages with this person appear here</string>
+    <string name="mesaj_bos_aciklama">SMS history and WhatsApp messages that arrived as notifications. Permissions are optional; Hat never sends messages.</string>
+    <string name="mesaj_sms_izin">Show SMS</string>
+    <string name="mesaj_wa_izin">Show WhatsApp notifications</string>
+    <string name="mesaj_kisitli">If Android says \"Restricted setting\": App info → ⋮ → Allow restricted settings.</string>
+    <string name="panel_mesaj_yok">No messages with %1$s yet</string>
+    <string name="mesaj_yok_sms">No SMS in the last 30 days.</string>
+    <string name="mesaj_yok_wa">No WhatsApp notifications since access was granted.</string>
+    <string name="whatsapp_ac">Open in WhatsApp</string>
 </resources>
