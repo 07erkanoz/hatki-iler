@@ -767,4 +767,16 @@
     <string name="ist_csv_tamam">CSV kaydedildi</string>
     <string name="paket_uyari_baslik">%1$s: paketin %%80\'i doldu</string>
     <string name="paket_uyari_metin">Bu dönem %1$d / %2$d dk konuşuldu (yaklaşık)</string>
+    <string name="sessiz_saatler">Sessiz saatler</string>
+    <string name="sessiz_kapali">Kapalı</string>
+    <string name="sessiz_su_an">Şu an açık · %1$s\'de biter</string>
+    <string name="sessiz_araligi">%1$s – %2$s</string>
+    <string name="sessiz_baslangic">Başlangıç</string>
+    <string name="sessiz_bitis">Bitiş</string>
+    <string name="sessiz_kimler">Bu saatlerde kimler çalsın</string>
+    <string name="sessiz_onemliler">Önemliler</string>
+    <string name="sessiz_rehber">Rehber</string>
+    <string name="sessiz_kimse">Kimse</string>
+    <string name="sessiz_aciklama">Önemliler: favoriler ve "sessizdeyken de çalsın" kişileri. Diğerleri reddedilmez, sessiz geçer; 2 dakika içinde tekrar arayan çalar.</string>
+    <string name="gecti_sessiz_saat">Sessiz saat</string>
 </resources>

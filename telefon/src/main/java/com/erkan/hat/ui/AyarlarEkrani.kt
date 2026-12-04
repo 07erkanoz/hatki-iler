@@ -286,7 +286,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 },
             )
             AyarBolumu.HATLAR -> listOf({ HatAyarlari() })
-            AyarBolumu.ENGEL -> listOf({ KuralAyarlari() }, { SpamAyarlari() }, {
+            AyarBolumu.ENGEL -> listOf({ SessizSaatAyarlari() }, { KuralAyarlari() }, { SpamAyarlari() }, {
                 Baslik(stringResource(R.string.engellenenler))
                 EngelliListesi()
             })
@@ -568,6 +568,67 @@ private fun GorselKisileri(afisler: List<com.erkan.hat.Afis>) {
     val alan = remember(afisler) { com.erkan.hat.Afisler.kullanilanAlan() }
     if (alan > 0) Text(stringResource(R.string.gorsel_alan, android.text.format.Formatter.formatShortFileSize(LocalContext.current, alan)),
         style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 10.dp, start = 6.dp))
+}
+
+/** Ayarlar > Engelleme ve filtre > Sessiz saatler: saat, günler ve bu saatlerde kimlerin çalacağı. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SessizSaatAyarlari() {
+    val k = com.erkan.hat.AramaKurallari
+    @Suppress("UNUSED_VARIABLE") val surum = k.surum.collectAsState().value
+    var secilen by remember { mutableStateOf(0) } // 0 yok, 1 başlangıç, 2 bitiş
+    fun saat(dk: Int) = "%02d:%02d".format(dk / 60, dk % 60)
+    Baslik(stringResource(R.string.sessiz_saatler))
+    Grup {
+        val simdi = k.sessizSaatte(java.time.LocalDateTime.now())
+        Anahtar(stringResource(R.string.sessiz_saatler),
+            if (!k.sessizSaat) stringResource(R.string.sessiz_kapali) else if (simdi) stringResource(R.string.sessiz_su_an, saat(k.sessizBitis))
+            else stringResource(R.string.sessiz_araligi, saat(k.sessizBaslangic), saat(k.sessizBitis)), k.sessizSaat) { k.sessizSaat = it }
+        if (k.sessizSaat) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(1 to (R.string.sessiz_baslangic to k.sessizBaslangic), 2 to (R.string.sessiz_bitis to k.sessizBitis)).forEach { (i, d) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Renk.Yuzey2).clickable { secilen = i }
+                        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(d.first), style = yazi(11.5.sp, 600, Renk.Soluk))
+                        Text(saat(d.second), style = yazi(24.sp, 800, Renk.Metin).copy(fontFeatureSettings = "tnum"))
+                    }
+                }
+            }
+            val gunAdlari = java.time.DayOfWeek.entries.map {
+                it.getDisplayName(java.time.format.TextStyle.SHORT, androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                gunAdlari.forEachIndexed { i, ad ->
+                    val on = k.sessizGunler and (1 shl i) != 0
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Renk.Nane.copy(alpha = 0.16f) else Renk.Yuzey2)
+                        .clickable { k.sessizGunler = k.sessizGunler xor (1 shl i) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(ad, style = yazi(11.5.sp, 800, if (on) Renk.Nane else Renk.Soluk), maxLines = 1)
+                    }
+                }
+            }
+            Secim(stringResource(R.string.sessiz_kimler), listOf(R.string.sessiz_onemliler, R.string.sessiz_rehber, R.string.sessiz_kimse),
+                k.sessizKimler, aciklama = stringResource(R.string.sessiz_aciklama)) { k.sessizKimler = it }
+        }
+    }
+    if (secilen != 0) {
+        val ilk = if (secilen == 1) k.sessizBaslangic else k.sessizBitis
+        val durum = androidx.compose.material3.rememberTimePickerState(ilk / 60, ilk % 60, is24Hour = true)
+        androidx.compose.ui.window.Dialog({ secilen = 0 }) {
+            Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Renk.KartOpak).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.TimePicker(durum, colors = androidx.compose.material3.TimePickerDefaults.colors(
+                    clockDialColor = Renk.Yuzey2, selectorColor = Renk.Nane, timeSelectorSelectedContainerColor = Renk.Nane.copy(alpha = 0.2f),
+                    timeSelectorSelectedContentColor = Renk.Nane, timeSelectorUnselectedContainerColor = Renk.Yuzey2,
+                    timeSelectorUnselectedContentColor = Renk.Metin, clockDialSelectedContentColor = Renk.NaneKoyu,
+                    clockDialUnselectedContentColor = Renk.Metin))
+                Dugme(stringResource(R.string.tamam)) {
+                    val dk = durum.hour * 60 + durum.minute
+                    if (secilen == 1) k.sessizBaslangic = dk else k.sessizBitis = dk
+                    secilen = 0
+                }
+            }
+        }
+    }
 }
 
 /** Ayarlar > Engelleme ve filtre: kimler çalsın ve ön ek kuralları. */

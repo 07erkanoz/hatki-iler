@@ -182,6 +182,7 @@ open class KapakEkranlariTest {
 
     @Test fun ayarlarEngel() {
         gorunumuHazirla()
+        com.erkan.hat.AramaKurallari.sessizSaat = true
         kural.cek("$on-ayarlar-engel") {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.ENGEL) { _, _, _ -> }
         }

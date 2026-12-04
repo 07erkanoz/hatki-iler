@@ -765,4 +765,16 @@
     <string name="ist_csv_tamam">CSV saved</string>
     <string name="paket_uyari_baslik">%1$s: 80%% of plan used</string>
     <string name="paket_uyari_metin">%1$d / %2$d min used this period (approximate)</string>
+    <string name="sessiz_saatler">Quiet hours</string>
+    <string name="sessiz_kapali">Off</string>
+    <string name="sessiz_su_an">On now · ends at %1$s</string>
+    <string name="sessiz_araligi">%1$s – %2$s</string>
+    <string name="sessiz_baslangic">Start</string>
+    <string name="sessiz_bitis">End</string>
+    <string name="sessiz_kimler">Who can ring during these hours</string>
+    <string name="sessiz_onemliler">Important</string>
+    <string name="sessiz_rehber">Contacts</string>
+    <string name="sessiz_kimse">Nobody</string>
+    <string name="sessiz_aciklama">Important: favourites and "ring even when silent" contacts. Others are not rejected, they come through silently; a repeat call within 2 minutes rings.</string>
+    <string name="gecti_sessiz_saat">Quiet hours</string>
 </resources>

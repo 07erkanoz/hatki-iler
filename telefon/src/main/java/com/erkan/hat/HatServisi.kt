@@ -297,6 +297,9 @@ class HatServisi : InCallService() {
 
     /** Gelen aramanın gösterim yolunu belirler ve gerekiyorsa ekranı açar (karar mantığı GelenGosterim.kt'de). */
     private fun gelenKarariVer(kimlik: String) {
+        Telefon.arama.value.numara.takeIf { it.isNotBlank() }?.let { n ->
+            runCatching { AramaKurallari.sessizSaatYedegi(n, Telefon.kisiBul(n) != null) }
+        }
         val ortam = gelenOrtami()
         var yol = gelenYolu(ortam)
         if (yol == GelenYolu.YUZER_KART && kimlik == yuzerBasarisizKimlik) yol = ekranAcilamadiysa(ortam.copy(ustteIzni = false))

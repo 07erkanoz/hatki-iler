@@ -35,6 +35,7 @@ internal fun kayitEtiketi(k: Kayit): String? {
     val spam = remember(k.numara, surum) { k.numara.isNotBlank() && AramaKurallari.spamMi(k.numara) }
     val hat = stringResource(R.string.app_name)
     return when {
+        gecen?.neden == AramaKurallari.Neden.SESSIZ_SAAT -> stringResource(R.string.gecti_sessiz_saat)
         gecen?.eylem == AramaKurallari.Eylem.SESSIZ -> stringResource(R.string.gecti_sessiz)
         gecen?.eylem == AramaKurallari.Eylem.REDDET -> stringResource(R.string.gecti_red)
         k.tur == KayitTuru.ENGELLI && k.engelleyen != null && k.engelleyen != hat -> stringResource(R.string.engelledi_uygulama, k.engelleyen)

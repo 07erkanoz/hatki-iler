@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 object AramaKurallari {
     enum class Eylem { CALSIN, SESSIZ, REDDET }
-    enum class Neden { GIZLI, REHBERDE_YOK, ON_EK, SPAM }
+    enum class Neden { GIZLI, REHBERDE_YOK, ON_EK, SPAM, SESSIZ_SAAT }
     data class OnEk(val onek: String, val eylem: Eylem)
     data class Karar(val eylem: Eylem, val neden: Neden)
     /** Kural yüzünden sessiz geçen ya da reddedilen arama (geçmişte etiket için). */
@@ -40,6 +40,60 @@ object AramaKurallari {
             OnEk(p[0], Eylem.entries[e])
         }
         set(v) { Tercih.metinYaz("kural_onekler", v.joinToString("\n") { "${it.onek}=${it.eylem.ordinal}" }); degisti() }
+
+    // --- Sessiz saatler: bu saatlerde yalnız seçilenler çalar, diğerleri sessiz geçer (reddedilmez) ---
+    var sessizSaat: Boolean
+        get() = Tercih.sayi("sessiz_saat", 0) == 1
+        set(v) { Tercih.sayiYaz("sessiz_saat", if (v) 1 else 0); degisti() }
+    /** Dakika olarak (günün başından): varsayılan 23:00 – 08:00. */
+    var sessizBaslangic: Int
+        get() = Tercih.sayi("sessiz_bas", 23 * 60)
+        set(v) { Tercih.sayiYaz("sessiz_bas", v.mod(24 * 60)); degisti() }
+    var sessizBitis: Int
+        get() = Tercih.sayi("sessiz_bit", 8 * 60)
+        set(v) { Tercih.sayiYaz("sessiz_bit", v.mod(24 * 60)); degisti() }
+    /** Günler bit maskesi: Pazartesi 1 … Pazar 64; varsayılan her gün. */
+    var sessizGunler: Int
+        get() = Tercih.sayi("sessiz_gun", 127)
+        set(v) { Tercih.sayiYaz("sessiz_gun", v and 127); degisti() }
+    /** Bu saatlerde kimler çalsın: 0 önemliler (favoriler ve "sessizdeyken de çalsın"), 1 rehber, 2 kimse. */
+    var sessizKimler: Int
+        get() = Tercih.sayi("sessiz_kim", 0).coerceIn(0, 2)
+        set(v) { Tercih.sayiYaz("sessiz_kim", v.coerceIn(0, 2)); degisti() }
+
+    /** Şu an sessiz saat mi; gece yarısını aşan aralıkta gün, başlangıcın günüdür. */
+    internal fun sessizSaatte(an: java.time.LocalDateTime, acik: Boolean = sessizSaat, bas: Int = sessizBaslangic,
+                              bit: Int = sessizBitis, gunler: Int = sessizGunler): Boolean {
+        if (!acik || bas == bit) return false
+        val dk = an.hour * 60 + an.minute
+        val gun = { d: java.time.DayOfWeek -> gunler and (1 shl (d.value - 1)) != 0 }
+        return if (bas < bit) dk in bas until bit && gun(an.dayOfWeek)
+        else (dk >= bas && gun(an.dayOfWeek)) || (dk < bit && gun(an.dayOfWeek.minus(1)))
+    }
+
+    /** Sessiz saatte bu arama susturulur mu. */
+    internal fun sessizSaatSusturur(rehberde: Boolean, onemli: Boolean, kimler: Int = sessizKimler): Boolean = when (kimler) {
+        0 -> !onemli
+        1 -> !rehberde
+        else -> true
+    }
+
+    /**
+     * Yedek: Android süzgeci rehberdeki kişi için çağırmadıysa (kayıt yoksa) sessiz saat kuralı burada uygulanır;
+     * zil susturulur, ekran açılmaz. Döner: susturuldu mu.
+     */
+    fun sessizSaatYedegi(numara: String, rehberde: Boolean): Boolean {
+        val simdi = System.currentTimeMillis()
+        if (gecenBul(numara, simdi) != null) return false
+        if (!sessizSaatte(java.time.LocalDateTime.now())) return false
+        if (tekrarGecsin && sonKuralAni(numara)?.let { simdi - it in 0..TEKRAR_SURESI } == true) return false
+        if (!sessizSaatSusturur(rehberde, onemliMi(numara))) return false
+        gecenEkle(Gecen(numaraAnahtari(numara), simdi, Eylem.SESSIZ, Neden.SESSIZ_SAAT))
+        Telefon.zilSustur()
+        return true
+    }
+
+    fun onemliMi(numara: String?): Boolean = !numara.isNullOrBlank() && (Tercih.favoriMi(numara) || ZilAyarlari.sessizdeCalsin(numara))
 
     /** Ön eki kullanıcı yazdığı gibi saklar: "+44", "0044" → "+44"; "850" → "0850". */
     fun onEkDuzelt(girdi: String): String? {
@@ -100,9 +154,11 @@ object AramaKurallari {
         numara: String?, gizliNumara: Boolean, rehberde: Boolean, sonKuralAni: Long?, simdi: Long,
         gizliEylem: Eylem = gizli, rehbersizEylem: Eylem = rehberdeYok, tekrar: Boolean = tekrarGecsin,
         onEkler: List<OnEk> = onekler, spam: (String) -> Boolean = ::spamMi, simUlkesi: String = "TR",
+        sessizSaatAktif: Boolean = false, onemli: Boolean = false, kimler: Int = 0,
     ): Karar? {
-        if (rehberde) return null
         if (tekrar && sonKuralAni != null && simdi - sonKuralAni in 0..TEKRAR_SURESI) return null
+        if (sessizSaatAktif && sessizSaatSusturur(rehberde, onemli, kimler)) return Karar(Eylem.SESSIZ, Neden.SESSIZ_SAAT)
+        if (rehberde) return null
         if (gizliNumara || numara.isNullOrBlank()) return if (gizliEylem == Eylem.CALSIN) null else Karar(gizliEylem, Neden.GIZLI)
         if (spam(numara)) return Karar(Eylem.SESSIZ, Neden.SPAM)
         // En uzun eşleşen ön ek geçerli (+44 ile +447 ayrı kural olabilir).
@@ -154,7 +210,9 @@ class HatAramaSuzgeci : CallScreeningService() {
             val rehberde = !numara.isNullOrBlank() && Telefon.kisiBul(numara) != null
             val simdi = System.currentTimeMillis()
             val karar = AramaKurallari.karar(numara, gizliNumara, rehberde, AramaKurallari.sonKuralAni(numara), simdi,
-                simUlkesi = NumaraBilgisi.simUlkesi(applicationContext)) ?: return@runCatching izin
+                simUlkesi = NumaraBilgisi.simUlkesi(applicationContext),
+                sessizSaatAktif = AramaKurallari.sessizSaatte(java.time.LocalDateTime.now()),
+                onemli = AramaKurallari.onemliMi(numara), kimler = AramaKurallari.sessizKimler) ?: return@runCatching izin
             AramaKurallari.gecenEkle(AramaKurallari.Gecen(numaraAnahtari(numara.orEmpty()), simdi, karar.eylem, karar.neden))
             when (karar.eylem) {
                 AramaKurallari.Eylem.REDDET -> CallResponse.Builder().setDisallowCall(true).setRejectCall(true).build()
