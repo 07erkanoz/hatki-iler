@@ -294,15 +294,10 @@ fun AramalarEkrani(
                 birlesik
             }
     }
-    val kisiOnerileri = remember(sorgu, rehber) {
-        if (!araniyor) emptyList() else {
-            val q = com.erkan.hat.sade(sorgu)
-            val rakam = q.filter(Char::isDigit)
-            rehber.asSequence().filter {
-                com.erkan.hat.sade(it.ad).contains(q) ||
-                    (rakam.length >= 3 && it.numara.filter(Char::isDigit).contains(rakam))
-            }.distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(6).toList()
-        }
+    val sikliklar = remember(rehber, gecmis) { com.erkan.hat.AkilliArama.sikliklar(rehber, gecmis) }
+    val kisiOnerileri = remember(sorgu, rehber, sikliklar) {
+        if (!araniyor) emptyList() else com.erkan.hat.AkilliArama.kisileriSirala(sorgu, rehber, sikliklar)
+            .distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(6)
     }
 
     val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
