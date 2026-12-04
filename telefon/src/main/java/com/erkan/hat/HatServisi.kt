@@ -108,6 +108,7 @@ class HatServisi : InCallService() {
         yuzerCagri?.kapat()
         yuzerCagri = null
         sesAkisi.sifirla()
+        runCatching { zil.guncelle(null) }
         izlenenCagrilar.forEach { it.unregisterCallback(geri) }
         izlenenCagrilar.clear()
         Telefon.servisBitti(this)
@@ -184,6 +185,7 @@ class HatServisi : InCallService() {
     // --- Yakınlığa göre hoparlör (Ayarlar > Görüşme > Otomatik hoparlör) ---
     private val ana = android.os.Handler(android.os.Looper.getMainLooper())
     private val sesAkisi = AndroidGorusmeSesi(this, ana)
+    private val zil by lazy { ZilYardimcisi(this) }
     private var sensor: android.hardware.SensorEventListener? = null
     private var sonUzak: Boolean? = null
     private val uygula = Runnable {
@@ -254,6 +256,7 @@ class HatServisi : InCallService() {
         (kisiler.keys - anahtarlar).forEach { kisiler.remove(it)?.islem?.cancel() }
 
         runCatching { yakinlikGuncelle() }
+        runCatching { zil.guncelle(calan?.takeUnless { kuralSessizMi() }) }
         runCatching {
             if (gorusme == null || gorusmeAnahtari == null) {
                 if (onPlanda) stopForeground(STOP_FOREGROUND_REMOVE)
@@ -284,7 +287,7 @@ class HatServisi : InCallService() {
                 val kimlik = calanAnahtari.kimlik
                 val guncelleme = bildirilenCalanKimlik == kimlik
                 val yol = Telefon.gelenKarari?.takeIf { it.first == kimlik }?.second ?: GelenYolu.SISTEM_BILDIRIMI
-                Bildirim.gelen(this, kimlik, calanAnahtari.numara, bildirimSessiz(yol), kisi(calanAnahtari), guncelleme)
+                Bildirim.gelen(this, kimlik, calanAnahtari.numara, bildirimSessiz(yol) || kuralSessizMi(), kisi(calanAnahtari), guncelleme)
                 bildirilenCalanKimlik = kimlik
             }
         }.onFailure { android.util.Log.w("Hat", "gelen arama bildirimi gösterilemedi", it) }
@@ -314,7 +317,14 @@ class HatServisi : InCallService() {
         anaEkranda = anaEkranOnde(this),
         cagriEkraniAcik = Telefon.ekranGorunur.value,
         hatOnde = Telefon.anaEkranGorunur.value,
+        kuralSessiz = kuralSessizMi(),
     )
+
+    /** Çalan arama Hat'ın kuralıyla sessize alındı mı (HatAramaSuzgeci bir an önce kaydetti). */
+    private fun kuralSessizMi(): Boolean = Telefon.arama.value.let { a ->
+        a.hal == AramaHali.CALIYOR &&
+            AramaKurallari.gecenBul(a.numara, System.currentTimeMillis())?.eylem == AramaKurallari.Eylem.SESSIZ
+    }
 
     /**
      * Android (özellikle Samsung) arka plandan ekran açmayı hata vermeden engelleyebiliyor: startActivity başarılı

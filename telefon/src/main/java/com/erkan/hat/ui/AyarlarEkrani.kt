@@ -203,6 +203,9 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                             if (Gorunum.tamEkran) 1 else 0) { Gorunum.tamEkran = it == 1 }
                         Anahtar(stringResource(R.string.gelen_hareket), null, Gorunum.gelenHareket) { Gorunum.gelenHareket = it }
                         Anahtar(stringResource(R.string.secim_akan_yazi), null, Gorunum.akanYazi) { Gorunum.akanYazi = it }
+                        @Suppress("UNUSED_VARIABLE") val zilSurum = com.erkan.hat.ZilAyarlari.surum.collectAsState().value
+                        Anahtar(stringResource(R.string.ters_sus), stringResource(R.string.ters_sus_aciklama),
+                            com.erkan.hat.ZilAyarlari.tersSus) { com.erkan.hat.ZilAyarlari.tersSus = it }
                     }
                 },
                 {
@@ -281,7 +284,10 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                 },
             )
             AyarBolumu.HATLAR -> listOf({ HatAyarlari() })
-            AyarBolumu.ENGEL -> listOf({ EngelliListesi() })
+            AyarBolumu.ENGEL -> listOf({ KuralAyarlari() }, { SpamAyarlari() }, {
+                Baslik(stringResource(R.string.engellenenler))
+                EngelliListesi()
+            })
             AyarBolumu.TEMA -> listOf(
                 {
                     Baslik(stringResource(R.string.tema))
@@ -471,7 +477,7 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     GORUSME(R.string.ayar_gorusme_ekrani, Simge.HOPARLOR, AyarGrubu.ARAMALAR),
     SONRASI(R.string.ayar_arama_sonrasi, Simge.SAAT, AyarGrubu.ARAMALAR),
     HATLAR(R.string.hatlar, "M7 3h7l5 5v13H7z M10 12h6 M10 16h6", AyarGrubu.ARAMALAR),
-    ENGEL(R.string.engellenenler, Simge.ENGEL, AyarGrubu.ARAMALAR),
+    ENGEL(R.string.engel_filtre, Simge.ENGEL, AyarGrubu.ARAMALAR),
     GORSELLER(R.string.ayar_gorseller, "M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", AyarGrubu.KISILER),
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
@@ -560,11 +566,97 @@ private fun GorselKisileri(afisler: List<com.erkan.hat.Afis>) {
         style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 10.dp, start = 6.dp))
 }
 
-/** Ayarlar > Engellenenler. */
+/** Ayarlar > Engelleme ve filtre: kimler çalsın ve ön ek kuralları. */
+@Composable
+private fun KuralAyarlari() {
+    val kurallar = com.erkan.hat.AramaKurallari
+    val surum = kurallar.surum.collectAsState().value
+    val eylemler = listOf(R.string.eylem_calsin, R.string.eylem_sessiz, R.string.eylem_reddet)
+    Baslik(stringResource(R.string.kimler_calsin))
+    Grup {
+        Secim(stringResource(R.string.kural_gizli), eylemler, kurallar.gizli.ordinal) { kurallar.gizli = com.erkan.hat.AramaKurallari.Eylem.entries[it] }
+        Secim(stringResource(R.string.kural_rehbersiz), eylemler, kurallar.rehberdeYok.ordinal) {
+            kurallar.rehberdeYok = com.erkan.hat.AramaKurallari.Eylem.entries[it]
+        }
+        Anahtar(stringResource(R.string.kural_tekrar), stringResource(R.string.kural_tekrar_aciklama), kurallar.tekrarGecsin) { kurallar.tekrarGecsin = it }
+        Text(stringResource(R.string.kural_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+    }
+    Baslik(stringResource(R.string.onek_baslik))
+    Grup {
+        val l = kurallar.onekler
+        var ekleniyor by remember { mutableStateOf(false) }
+        var metin by remember { mutableStateOf("") }
+        var eylem by remember { mutableStateOf(com.erkan.hat.AramaKurallari.Eylem.SESSIZ) }
+        if (l.isEmpty() && !ekleniyor) Text(stringResource(R.string.onek_bos), style = yazi(13.sp, 600, Renk.Soluk))
+        l.forEach { k ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(k.onek, style = yazi(15.sp, 800, Renk.Metin).copy(fontFeatureSettings = "tnum"), modifier = Modifier.weight(1f))
+                Text(stringResource(if (k.eylem == com.erkan.hat.AramaKurallari.Eylem.REDDET) R.string.eylem_reddet else R.string.eylem_sessiz),
+                    style = yazi(13.sp, 750, Renk.Nane), modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.95f, {
+                        kurallar.onEkEkle(k.onek, if (k.eylem == com.erkan.hat.AramaKurallari.Eylem.REDDET)
+                            com.erkan.hat.AramaKurallari.Eylem.SESSIZ else com.erkan.hat.AramaKurallari.Eylem.REDDET)
+                    }).padding(horizontal = 10.dp, vertical = 6.dp))
+                Text(stringResource(R.string.sil), style = yazi(13.sp, 750, Renk.KirmiziAcik),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.95f, { kurallar.onEkSil(k.onek) })
+                        .padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+        }
+        if (ekleniyor) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey2).padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    if (metin.isEmpty()) Text(stringResource(R.string.onek_ipucu), style = yazi(14.sp, 500, Renk.Soluk))
+                    androidx.compose.foundation.text.BasicTextField(metin, { metin = it.take(12) }, singleLine = true,
+                        textStyle = yazi(15.sp, 700, Renk.Metin), cursorBrush = androidx.compose.ui.graphics.SolidColor(Renk.Nane),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                Text(stringResource(if (eylem == com.erkan.hat.AramaKurallari.Eylem.REDDET) R.string.eylem_reddet else R.string.eylem_sessiz),
+                    style = yazi(13.sp, 750, Renk.Nane), modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.95f, {
+                        eylem = if (eylem == com.erkan.hat.AramaKurallari.Eylem.REDDET) com.erkan.hat.AramaKurallari.Eylem.SESSIZ
+                            else com.erkan.hat.AramaKurallari.Eylem.REDDET
+                    }).padding(horizontal = 8.dp, vertical = 6.dp))
+                val onek = kurallar.onEkDuzelt(metin)
+                Text(stringResource(R.string.kaydet), style = yazi(13.sp, 800, if (onek != null) Renk.Nane else Renk.Soluk2),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.95f, {
+                        if (onek != null) { kurallar.onEkEkle(onek, eylem); ekleniyor = false; metin = "" }
+                    }).padding(horizontal = 8.dp, vertical = 6.dp))
+            }
+        } else Text("＋ " + stringResource(R.string.onek_ekle), style = yazi(14.sp, 750, Renk.Nane),
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.96f, { ekleniyor = true; metin = "" }).padding(vertical = 6.dp))
+    }
+}
+
+/** Spam: Hat'ta işaretlenenler ve Android'in "arayan kimliği ve spam" uygulaması (Samsung, Truecaller…). */
+@Composable
+private fun SpamAyarlari() {
+    val ctx = LocalContext.current
+    val kurallar = com.erkan.hat.AramaKurallari
+    val surum = kurallar.surum.collectAsState().value
+    val gecmis by Telefon.gecmis.collectAsState()
+    val sonEngelleyen = remember(gecmis) { gecmis.firstOrNull { it.engelleyen != null && it.engelleyen != ctx.getString(R.string.app_name) }?.engelleyen }
+    Baslik(stringResource(R.string.spam_etiket))
+    Grup {
+        val sayi = remember(surum) { kurallar.spamSayisi() }
+        if (sayi > 0) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.spam_sayisi, sayi), style = yazi(14.sp, 700, Renk.Metin), modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.spam_temizle), style = yazi(13.sp, 750, Renk.KirmiziAcik),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).basinca(0.95f, { kurallar.spamTemizle() }).padding(8.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(R.string.spam_uygulamasi), style = yazi(14.sp, 700, Renk.Metin))
+            Text(stringResource(R.string.spam_uygulamasi_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+            if (sonEngelleyen != null) Text(stringResource(R.string.spam_son_engelleyen, sonEngelleyen), style = yazi(12.sp, 650, Renk.Nane))
+        }
+        Dugme(stringResource(R.string.spam_uygulamasi_sec), ikincil = true) { ac(ctx, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+    }
+}
+
+/** Ayarlar > Engelleme ve filtre > Engellenen numaralar (Android'in ortak listesi). */
 @Composable
 private fun EngelliListesi() {
     val engelli by Telefon.engelli.collectAsState()
-    Kart(Modifier.padding(top = 12.dp)) {
+    Kart {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             if (engelli.isEmpty()) Text(stringResource(R.string.engelli_yok), style = yazi(14.sp, 600, Renk.Soluk),
                 modifier = Modifier.padding(vertical = 10.dp))

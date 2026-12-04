@@ -200,6 +200,7 @@ fun KisiEkrani(
             // Görevler, notlar ve son aramalar tek akışta (notlar burada silinir).
             KisiZamanCizelgesi(numara, kayitlar)
             AfisBolumu(ad, numara)
+            ZilBolumu(numara, kisiId)
             if (kayitlar.isNotEmpty()) {
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,
                     modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
@@ -873,6 +874,55 @@ internal fun VideoKaynaklari(galeri: () -> Unit, dosyalar: () -> Unit) {
                     Text(stringResource(aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 16.sp),
                         modifier = Modifier.padding(top = 2.dp))
                 }
+            }
+        }
+    }
+}
+
+/** Kişiye özel zil sesi (rehbere yazılır) ve "sessizdeyken de çalsın". */
+@Composable
+private fun ZilBolumu(numara: String, kisiId: Long) {
+    if (numara.isBlank()) return
+    val ctx = LocalContext.current
+    var yenile by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val zil = remember(kisiId, yenile) { if (kisiId > 0) com.erkan.hat.KisiZili.oku(ctx, kisiId) else null }
+    val zilAdi = remember(zil) { com.erkan.hat.KisiZili.ad(ctx, zil) } ?: stringResource(R.string.zil_varsayilan)
+    val secici = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri = r.data?.getParcelableExtra<android.net.Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            com.erkan.hat.KisiZili.yaz(ctx, kisiId, uri)
+            yenile++
+        }
+    }
+    val zilSurum = com.erkan.hat.ZilAyarlari.surum.collectAsState().value
+    val sessizde = remember(numara, zilSurum) { com.erkan.hat.ZilAyarlari.sessizdeCalsin(numara) }
+    Text(stringResource(R.string.zil_baslik).uppercase(), style = BolumBasligi,
+        modifier = Modifier.padding(top = 28.dp, start = 22.dp, end = 22.dp, bottom = 8.dp))
+    Column(Modifier.padding(horizontal = 18.dp).clip(Yuvarlak22).background(Renk.Kart).border(1.dp, Renk.Cizgi3, Yuvarlak22)) {
+        // Zil sesi yalnız rehberdeki kişide seçilebilir (Android onu kişi kaydında tutar).
+        if (kisiId > 0) {
+            Row(Modifier.fillMaxWidth().basinca(0.98f, {
+                    val i = android.content.Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_RINGTONE)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, zil)
+                    runCatching { secici.launch(i) }
+                }).padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.zil_sesi), style = yazi(15.sp, 700))
+                    Text(zilAdi, style = yazi(12.5.sp, 500, Renk.Soluk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Ikon(Simge.SAG_OK, Renk.Soluk, 16.dp)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi3))
+        }
+        Box(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Anahtar(stringResource(R.string.sessizde_calsin), stringResource(R.string.sessizde_calsin_aciklama), sessizde) {
+                com.erkan.hat.ZilAyarlari.sessizdeCalsinYaz(numara, it)
             }
         }
     }

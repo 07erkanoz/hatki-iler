@@ -45,6 +45,13 @@ class GelenGosterimTest {
         assertEquals(GelenYolu.SISTEM_TAM_EKRAN, gelenYolu(GelenOrtami(false, false, true, true, hatOnde = true)))
     }
 
+    @Test fun kuralSessizseYalnizBildirim() {
+        // Kuralla sessize alınan arama ekran açmaz; görüşme ekranı açıksa yine orada kart olur.
+        for (e in listOf(true, false)) for (h in listOf(true, false))
+            assertEquals(GelenYolu.SISTEM_BILDIRIMI, gelenYolu(GelenOrtami(e, true, true, true, hatOnde = h, kuralSessiz = true)))
+        assertEquals(GelenYolu.EKRANDA, gelenYolu(GelenOrtami(true, true, true, true, cagriEkraniAcik = true, kuralSessiz = true)))
+    }
+
     @Test fun gorusmeEkraniAcikkenHepEkranda() {
         // Kilit üstünde ya da ekran kulakta kararmışken de: Android'in bildirimi üstten düşmez.
         for (e in listOf(true, false)) for (t in listOf(true, false)) for (u in listOf(true, false)) for (f in listOf(true, false)) {

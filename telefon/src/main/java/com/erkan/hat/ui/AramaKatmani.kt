@@ -144,6 +144,7 @@ internal fun AramaKatmani(
                         }
                     },
                     mesaj = if (numara.isBlank()) null else ({ mesajGonder(ctx, numara) }),
+                    dogrulama = ekran.dogrulama,
                     mesajlaReddet = if (numara.isBlank()) null else ({ metin ->
                         if (Telefon.reddetMesajla(kimlik, metin)) {
                             sonGelen = ekran

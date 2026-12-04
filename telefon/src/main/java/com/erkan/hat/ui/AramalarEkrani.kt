@@ -437,12 +437,15 @@ private fun AramaSatiri(
     val tekTur = uyeler.all { it.tur == k.tur }
     val toplamSure = uyeler.sumOf { it.sure }
     // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
-    val meta = when {
+    val kayitsiz = k.ad.isBlank() && k.numara.isNotBlank() && com.erkan.hat.Telefon.kisiAdi(k.numara) == null
+    val onEtiket = listOfNotNull(kayitEtiketi(k), if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
+    val tumMeta = when {
         uyeler.size == 1 -> turAdi(k.tur) + (if (k.tur != KayitTuru.CEVAPSIZ && k.sure > 0) " · " + sureMetni(k.sure) else "")
         tekTur -> turAdi(k.tur) + " · " + stringResource(R.string.kez, uyeler.size) +
             (if (toplamSure > 0) " · " + sureMetni(toplamSure) else "")
         else -> stringResource(R.string.arama_sayisi_kisa, uyeler.size) + (if (toplamSure > 0) " · " + sureMetni(toplamSure) else "")
     }
+    val meta = (onEtiket + tumMeta).joinToString(" · ")
     val sekil = RoundedCornerShape(18.dp)
     Row(
         Modifier.fillMaxWidth().then(if (secili) Modifier.background(Renk.Nane.copy(alpha = 0.10f)) else Modifier)
@@ -492,6 +495,14 @@ private fun SatirMenusu(acik: Boolean, kapat: () -> Unit, numara: String?, adet:
                 text = { Text(stringResource(if (engelli) R.string.engeli_kaldir else R.string.engelle), style = yazi(15.sp, 600)) },
                 leadingIcon = { Ikon(Simge.ENGEL, if (engelli) Renk.Metin else Renk.KirmiziAcik, 18.dp, kalinlik = 2.2f) },
                 onClick = { kapat(); Telefon.engelDegistir(numara) })
+            // Spam işareti: yalnız rehberde olmayanlar; işaretlenen numara bir daha sessiz geçer.
+            if (Telefon.kisiAdi(numara) == null) {
+                val spam = com.erkan.hat.AramaKurallari.surum.collectAsStateWithLifecycle().value.let { com.erkan.hat.AramaKurallari.spamMi(numara) }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(if (spam) R.string.spam_kaldir else R.string.spam_isaretle), style = yazi(15.sp, 600)) },
+                    leadingIcon = { Ikon(Simge.ENGEL, if (spam) Renk.Metin else Renk.Sari, 18.dp, kalinlik = 2.2f) },
+                    onClick = { kapat(); com.erkan.hat.AramaKurallari.spamDegistir(numara) })
+            }
         }
         Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().height(1.dp).background(Renk.Cizgi))
         androidx.compose.material3.DropdownMenuItem(

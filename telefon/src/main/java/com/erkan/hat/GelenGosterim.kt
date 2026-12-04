@@ -21,6 +21,8 @@ internal data class GelenOrtami(
     val cagriEkraniAcik: Boolean = false,
     /** Hat'ın kendi ana ekranı (Aramalar, Rehber...) önde: gelen arama her zaman tam ekran açılır. */
     val hatOnde: Boolean = false,
+    /** Hat'ın kuralı aramayı sessize aldı (gizli, rehberde yok, ön ek, spam): ekran açılmaz, yalnız sessiz bildirim. */
+    val kuralSessiz: Boolean = false,
 )
 
 internal enum class GelenYolu {
@@ -39,6 +41,7 @@ internal enum class GelenYolu {
 internal fun gelenYolu(o: GelenOrtami): GelenYolu = when {
     // Görüşme ekranı açıkken Android'in bildirimi ya da ikinci bir pencere çıkmaz.
     o.cagriEkraniAcik -> GelenYolu.EKRANDA
+    o.kuralSessiz -> GelenYolu.SISTEM_BILDIRIMI
     // Telefon kullanılıyor. Yüzen pencere yalnız bir uygulama açıkken; ana ekrandayken tam ekran.
     // Hat'ın kendi ekranı öndeyken izin gerekmez: ön plandaki uygulama kendi ekranını her zaman açabilir.
     o.etkilesimli && o.hatOnde -> GelenYolu.EKRANI_AC
