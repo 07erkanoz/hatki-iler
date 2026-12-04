@@ -244,6 +244,7 @@ object Telefon {
             val kayitlar = runCatching { gecmisDilimOku(c, 600) }.getOrNull() ?: return
             if (kayitlar != _gecmis.value) {
                 _gecmis.value = kayitlar
+                runCatching { Kisayollar.guncelle(c, kayitlar) }
                 runCatching { Tercih.gecmisYaz(kayitlar) }
             }
         } finally {
@@ -751,6 +752,10 @@ object Telefon {
                 kira = kira)
         }
         yenileyiPlanla(gecmisYenileme)
+        // Paket dakikası uyarısı: giden görüşme bittiyse (arka planda).
+        if (giden && baglandi && bitenBilgi.hatKimligi.isNotBlank()) ctx?.let { x ->
+            isci.execute { runCatching { Istatistik.paketDenetle(x, bitenBilgi.hatKimligi) } }
+        }
     }
     internal fun degisti(c: Call) {
         if (oturumlar.kimlik(c) != null) {

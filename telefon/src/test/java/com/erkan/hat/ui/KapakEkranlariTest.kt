@@ -164,8 +164,25 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun istatistik() {
+        gorunumuHazirla()
+        val simdi = System.currentTimeMillis()
+        val ornek = Ornek.gecmis.mapIndexed { i, k ->
+            com.erkan.hat.Istatistik.Satir(k.numara, k.ad, k.tur, simdi - i * 3_600_000L, if (k.sure > 0) k.sure * 7 else 0, k.hat)
+        }
+        kural.cek("$on-istatistik") { IstatistikEkrani({}, ornek) }
+    }
+
+    @Test fun ayarlarYedek() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-yedek") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.YEDEK) { _, _, _ -> }
+        }
+    }
+
     @Test fun ayarlarEngel() {
         gorunumuHazirla()
+        com.erkan.hat.AramaKurallari.sessizSaat = true
         kural.cek("$on-ayarlar-engel") {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.ENGEL) { _, _, _ -> }
         }

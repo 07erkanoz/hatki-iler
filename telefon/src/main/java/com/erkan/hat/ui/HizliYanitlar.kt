@@ -61,6 +61,22 @@ object HizliYanitlar {
     }
 }
 
+/** O an süren takvim etkinliği (takvim izni yoksa ya da toplantı yoksa null); gelen arama açıkken bir kez okunur. */
+@Composable
+fun suAnkiEtkinlik(): com.erkan.hat.Takvim.Etkinlik? {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember { com.erkan.hat.Takvim.suAnki(ctx) }
+}
+
+/** Gelen aramada yanıtlar: toplantı sürüyorsa en üstte bitiş saatli yanıt, sonra kullanıcının listesi. */
+@Composable
+fun gelenHizliYanitlari(): List<String> {
+    val e = suAnkiEtkinlik()
+    val l = hizliYanitlar()
+    return if (e == null) l else listOf(androidx.compose.ui.res.stringResource(com.erkan.hat.R.string.takvim_yanit,
+        com.erkan.hat.Takvim.saat(e.bitis))) + l
+}
+
 /** Composable içinden: o anki liste (dil değişince varsayılanlar da değişir). */
 @Composable
 fun hizliYanitlar(): List<String> = HizliYanitlar.liste(androidx.compose.ui.platform.LocalContext.current)

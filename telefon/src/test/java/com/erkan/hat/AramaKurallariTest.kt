@@ -69,4 +69,30 @@ class AramaKurallariTest {
         assertFalse(ZilYardimcisi.yuzustuMu(0f, 0f, 9.8f))
         assertFalse(ZilYardimcisi.yuzustuMu(6f, 0f, -7f))
     }
+
+    @Test fun sessizSaatAraligi() {
+        val pzt23 = java.time.LocalDateTime.of(2026, 12, 7, 23, 30) // Pazartesi
+        val sal07 = java.time.LocalDateTime.of(2026, 12, 8, 7, 59)
+        val sal08 = java.time.LocalDateTime.of(2026, 12, 8, 8, 0)
+        assertTrue(AramaKurallari.sessizSaatte(pzt23, true, 23 * 60, 8 * 60, 127))
+        assertTrue(AramaKurallari.sessizSaatte(sal07, true, 23 * 60, 8 * 60, 127))
+        assertFalse(AramaKurallari.sessizSaatte(sal08, true, 23 * 60, 8 * 60, 127))
+        assertFalse(AramaKurallari.sessizSaatte(pzt23, false, 23 * 60, 8 * 60, 127))
+        // Yalnız Pazartesi seçili: Salı sabahı Pazartesi gecesinin devamı sayılır, Salı gecesi sayılmaz.
+        assertTrue(AramaKurallari.sessizSaatte(sal07, true, 23 * 60, 8 * 60, 1))
+        assertFalse(AramaKurallari.sessizSaatte(java.time.LocalDateTime.of(2026, 12, 8, 23, 30), true, 23 * 60, 8 * 60, 1))
+        // Gün içi aralık.
+        assertTrue(AramaKurallari.sessizSaatte(java.time.LocalDateTime.of(2026, 12, 7, 13, 0), true, 12 * 60, 14 * 60, 127))
+    }
+
+    @Test fun sessizSaatteKimlerCalar() {
+        val s = { r: Boolean, o: Boolean, k: Int -> AramaKurallari.karar("05324182290", false, r, null, simdi, Eylem.CALSIN, Eylem.CALSIN,
+            true, emptyList(), { false }, sessizSaatAktif = true, onemli = o, kimler = k) }
+        assertNull(s(true, true, 0)); assertEquals(Neden.SESSIZ_SAAT, s(true, false, 0)?.neden)
+        assertNull(s(true, false, 1)); assertEquals(Neden.SESSIZ_SAAT, s(false, false, 1)?.neden)
+        assertEquals(Neden.SESSIZ_SAAT, s(true, true, 2)?.neden)
+        // Tekrar arayan sessiz saatte de geçer.
+        assertNull(AramaKurallari.karar("05324182290", false, false, simdi - 30_000, simdi, Eylem.CALSIN, Eylem.CALSIN,
+            true, emptyList(), { false }, sessizSaatAktif = true, kimler = 2))
+    }
 }

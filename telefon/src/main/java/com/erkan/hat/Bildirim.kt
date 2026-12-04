@@ -281,6 +281,17 @@ object Bildirim {
         c.getSystemService(NotificationManager::class.java).notify(500_000 + hatirlatmaKodu(numara), n)
         HataKaydi.olay("hatırlatma gösterildi")
     }
+    /** Paket dakikasının %80'i geçildi (dönemde bir kez). */
+    fun paketUyarisi(c: Context, hat: String, dk: Int, paket: Int) {
+        val n = android.app.Notification.Builder(c, KANAL_HATIRLAT)
+            .setSmallIcon(R.drawable.ic_bildirim_hatirlat)
+            .setContentTitle(c.getString(R.string.paket_uyari_baslik, hat))
+            .setContentText(c.getString(R.string.paket_uyari_metin, dk, paket))
+            .setContentIntent(acilis(c))
+            .setAutoCancel(true)
+            .build()
+        runCatching { c.getSystemService(android.app.NotificationManager::class.java).notify(4712, n) }
+    }
 }
 
 /** Bildirimdeki Reddet ve Kapat düğmeleri (etkinlik açmadan) ve hatırlatma alarmı. */
@@ -294,4 +305,5 @@ class BildirimAlici : BroadcastReceiver() {
             CevapsizBildirim.EYLEM_OKUNDU -> CevapsizBildirim.hepsiniTemizle(c.applicationContext)
         }
     }
+
 }

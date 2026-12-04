@@ -313,7 +313,12 @@ fun AramalarEkrani(
     ), state = liste, contentPadding = PaddingValues(bottom = AltBosluk + 60.dp)) {
         item(key = "baslik") {
             // One UI: ekranın üst kısmında büyük başlık ve günün özeti; kaydırınca üst çubuğa küçülür.
-            BuyukBaslik(stringResource(R.string.sekme_aramalar), solma = baslikSolma, ust = { HatSatiri(hazir) }, ozet = {
+            BuyukBaslik(stringResource(R.string.sekme_aramalar), solma = baslikSolma, ust = { HatSatiri(hazir) }, sag = {
+                // İstatistik: dönem özeti, hat dakikaları, CSV.
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Renk.Kart)
+                    .basinca(0.9f, { com.erkan.hat.MainActivity.istatistikAcik.value = true }, stringResource(R.string.ist_baslik)),
+                    contentAlignment = Alignment.Center) { Ikon("M5 20V10 M12 20V4 M19 20v-7", Renk.Metin2, 19.dp, kalinlik = 2.4f) }
+            }, ozet = {
                 if (cevapsizSayi > 0) Text(stringResource(R.string.bugun_cevapsiz, cevapsizSayi), style = yazi(14.sp, 700, Renk.KirmiziAcik))
                 else Text(stringResource(R.string.bugun_cevapsiz_yok), style = yazi(14.sp, 600, Renk.Soluk))
             })

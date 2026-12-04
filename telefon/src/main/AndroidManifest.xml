@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- İsteğe bağlı: görüşmede Mesajlar sekmesi bu kişiyle SMS'leri gösterir (yalnız okur). -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- İsteğe bağlı: toplantıdayken hızlı yanıta bitiş saati. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -84,6 +86,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tel" />
             </intent-filter>
+            <!-- Hat yedeği (.hat): Dosyalar, Drive ya da WhatsApp'tan dokununca geri yükleme açılır. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/vnd.hat.yedek" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -130,6 +138,30 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Hızlı ayarlar düğmeleri. -->
+        <service
+            android:name=".CevapsizKutucugu"
+            android:exported="true"
+            android:icon="@drawable/ic_kutucuk_cevapsiz"
+            android:label="@string/kisayol_cevapsiza_don"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service
+            android:name=".SessizSaatKutucugu"
+            android:exported="true"
+            android:icon="@drawable/ic_kutucuk_sessiz"
+            android:label="@string/sessiz_saatler"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+
+        <service
+            android:name=".YedekIsi"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name=".GuncellemeAlici"
