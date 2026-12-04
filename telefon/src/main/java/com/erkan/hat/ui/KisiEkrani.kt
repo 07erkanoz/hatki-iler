@@ -153,9 +153,9 @@ fun KisiEkrani(
                 val fr by animateColorAsState(if (favori) Renk.Sari else Renk.Metin, label = "fav")
                 Eylem(Modifier.weight(1f), Simge.YILDIZ, stringResource(if (favori) R.string.favori else R.string.favorile),
                     yaziRengi = fr, dolu = favori, tikla = favoriDegistir)
-                // Rehberdeyse Google Kişiler'de düzenlenir; değilse yeni kişi olarak eklenir (hesap orada seçilir).
+                // Rehberdeyse Hat'ın düzenleme ekranında açılır; değilse yeni kişi olarak eklenir.
                 if (kisiId > 0) Eylem(Modifier.weight(1f), Simge.KALEM, stringResource(R.string.duzenle),
-                    tikla = { com.erkan.hat.Kisiler.duzenle(ctx, kisiId) })
+                    tikla = { com.erkan.hat.MainActivity.duzenlenecek.value = kisiId })
                 else Eylem(Modifier.weight(1f), Simge.KISI_EKLE, stringResource(R.string.kisi_ekle),
                     tikla = { com.erkan.hat.Kisiler.yeni(ctx, numara) })
             }
