@@ -118,6 +118,8 @@ fun GelenEkrani(
     hat: String = "",
     hatKimligi: String = "",
     mesajlaReddet: ((String) -> Unit)? = null,
+    /** Operatörün numara doğrulaması: 1 doğrulandı, 2 doğrulanamadı (yalnız rehberde olmayanlarda gösterilir). */
+    dogrulama: Int = 0,
     /** Yalnız ekran görüntüsü testleri: genel videonun kapağı yerine bu resimle çizilir. */
     genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
@@ -324,10 +326,15 @@ fun GelenEkrani(
                     val baslik = if (kisa) 28.sp else if (tamEkranGorsel) 42.sp else 36.sp
                     Text(ad, style = yazi(baslik, 900, Color.White, (-0.7).sp).copy(lineHeight = baslik * 1.08f),
                         textAlign = TextAlign.Center, maxLines = if (kisa) 1 else 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(numaraBicimi(numara), stringResource(R.string.mobil), "$kacinciArama.")
+                    val kayitsiz = remember(numara) { numara.isNotBlank() && com.erkan.hat.Telefon.kisiBul(numara) == null }
+                    val tur = if (kayitsiz) numaraBilgisiYazisi(numara).orEmpty() else stringResource(R.string.mobil)
+                    // Ad zaten numaraysa ikinci kez yazılmaz.
+                    val numaraYazisi = if (kayitsiz && com.erkan.hat.numaraAnahtari(ad) == com.erkan.hat.numaraAnahtari(numara)) "" else numaraBicimi(numara)
+                    Text(listOf(numaraYazisi, tur, if (kayitsiz) "" else "$kacinciArama.")
                         .filter(String::isNotBlank).joinToString(" · "),
                         style = yazi(14.sp, 650, Color(0xFFCEDBEA)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                    if (kayitsiz) KayitsizBilgisi(numara, dogrulama, kisa)
                     // Kilit açıkken: bu kişiyle açık görev ya da son not.
                     if (!kisa) gelenHatirlatma(numara)?.let { satir ->
                         Text(satir, style = yazi(12.5.sp, 650, Color(0xFFD8FBF3)), textAlign = TextAlign.Center,
@@ -757,4 +764,26 @@ private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, mod
             else -> Unit
         }
     }
+}
+
+/** Rehberde olmayan numara için: operatör doğrulaması, spam işareti ve daha önceki aramalar. */
+@Composable
+private fun KayitsizBilgisi(numara: String, dogrulama: Int, kisa: Boolean) {
+    val surum = com.erkan.hat.AramaKurallari.surum.collectAsState().value
+    val spam = remember(numara, surum) { com.erkan.hat.AramaKurallari.spamMi(numara) }
+    if (dogrulama == 1 || dogrulama == 2) Text(stringResource(if (dogrulama == 1) R.string.dogrulandi else R.string.dogrulanamadi),
+        style = yazi(13.sp, 700, if (dogrulama == 1) Renk.Nane else Renk.Sari), textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 8.dp))
+    if (spam) Text(stringResource(R.string.spam_isaretli), style = yazi(12.5.sp, 750, Renk.KirmiziAcik),
+        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Renk.Kirmizi.copy(alpha = 0.14f))
+            .padding(horizontal = 12.dp, vertical = 6.dp))
+    if (kisa) return
+    val gecmis by com.erkan.hat.Telefon.gecmis.collectAsState()
+    val onceki = remember(gecmis, numara) { gecmis.filter { com.erkan.hat.ayniNumara(it.numara, numara) } }
+    val son = onceki.firstOrNull() ?: return
+    val ek = if (son.tur == com.erkan.hat.KayitTuru.CEVAPSIZ) " · " + turAdi(son.tur).lowercase() else ""
+    Text(stringResource(R.string.daha_once_aradi, onceki.size, kisaZaman(son.zaman)) + ek,
+        style = yazi(12.5.sp, 650, Color(0xFFD8E4F0)), textAlign = TextAlign.Center, maxLines = 2,
+        modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 7.dp))
 }

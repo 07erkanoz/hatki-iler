@@ -191,7 +191,7 @@ object Telefon {
 
     private val gecmisAlanlari = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
         CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls._ID, CallLog.Calls.NUMBER_PRESENTATION,
-        CallLog.Calls.PHONE_ACCOUNT_ID)
+        CallLog.Calls.PHONE_ACCOUNT_ID, CallLog.Calls.CALL_SCREENING_APP_NAME)
 
     private fun Cursor.cagriKaydi(): Kayit {
         val tur = when (getInt(2)) {
@@ -203,7 +203,8 @@ object Telefon {
         }
         val gorunur = getInt(6) == CallLog.Calls.PRESENTATION_ALLOWED
         return Kayit(if (gorunur) getString(0).orEmpty() else "", if (gorunur) getString(1).orEmpty() else "",
-            tur, getLong(3), getInt(4), getLong(5), runCatching { getString(7) }.getOrNull()?.ifBlank { null })
+            tur, getLong(3), getInt(4), getLong(5), runCatching { getString(7) }.getOrNull()?.ifBlank { null },
+            if (tur == KayitTuru.ENGELLI) runCatching { getString(8) }.getOrNull()?.ifBlank { null } else null)
     }
 
     private fun gecmisDilimOku(
@@ -682,6 +683,7 @@ object Telefon {
         // Varsayılan telefon uygulaması zil susturmaya yetkilidir; değilse SecurityException yakalanır.
         @Suppress("MissingPermission")
         runCatching { ctx?.getSystemService(TelecomManager::class.java)?.silenceRinger() }
+        ZilYardimcisi.etkin?.sustur()
     }
 
     // --- Servisten gelenler ---
@@ -794,6 +796,11 @@ object Telefon {
             hat = hatEtiketiBul(c),
             konferans = ayrinti.hasProperty(Call.Details.PROPERTY_CONFERENCE),
             hatKimligi = ayrinti.accountHandle?.id.orEmpty(),
+            dogrulama = if (Build.VERSION.SDK_INT >= 30) when (ayrinti.callerNumberVerificationStatus) {
+                android.telecom.Connection.VERIFICATION_STATUS_PASSED -> 1
+                android.telecom.Connection.VERIFICATION_STATUS_FAILED -> 2
+                else -> 0
+            } else 0,
         )
     }
 

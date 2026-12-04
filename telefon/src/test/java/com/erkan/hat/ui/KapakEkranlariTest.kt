@@ -157,6 +157,20 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun gelenBilinmeyen() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-bilinmeyen") {
+            GelenEkrani("0850 222 33 44", "08502223344", 1, false, {}, {}, {}, {}, {}, {}, {}, dogrulama = 1)
+        }
+    }
+
+    @Test fun ayarlarEngel() {
+        gorunumuHazirla()
+        kural.cek("$on-ayarlar-engel") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.ENGEL) { _, _, _ -> }
+        }
+    }
+
     @Test fun gorusme() {
         gorunumuHazirla()
         kural.cek("$on-gorusme") {

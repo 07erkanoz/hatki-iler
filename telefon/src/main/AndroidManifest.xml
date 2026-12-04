@@ -109,6 +109,16 @@
             </intent-filter>
         </service>
 
+        <!-- Gelen arama kuralları (gizli, rehberde yok, ön ek, spam): varsayılan telefon uygulaması olarak sorulur. -->
+        <service
+            android:name=".HatAramaSuzgeci"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
         <!-- İsteğe bağlı: yalnız WhatsApp bildirimlerindeki mesajları Mesajlar sekmesi için saklar. -->
         <service
             android:name=".HatBildirimDinleyici"
