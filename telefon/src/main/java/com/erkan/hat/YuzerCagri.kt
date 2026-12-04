@@ -353,7 +353,9 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val kimlik = arama.kimlik ?: return
     if (arama.hal != AramaHali.CALIYOR) return
     val ctx = LocalContext.current
-    val ad = Telefon.kisiAdi(arama.numara) ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val kiraKartlari by KiraTakip.kartlar.collectAsStateWithLifecycle()
+    val kira = kiraKartlari[kimlik]
+    val ad = Telefon.kisiAdi(arama.numara) ?: kira?.ad?.takeIf { it.isNotBlank() } ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val renk = Renk.kisi(ad)
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
     val tema = remember(arama.numara) { Afisler.gelenAfisi(arama.numara)?.tema } ?: Gorunum.gelenArka
@@ -462,8 +464,13 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                                 .filter(String::isNotBlank).joinToString(" · ")
                             if (arama.numara.isNotBlank()) Text(alt, style = yazi(12.5.sp, 500, p.ikinci), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
+                            // Kira Takip kiracısı: tek satır, mülk ve geciken (kart yalnız kilit açıkken çıkar).
+                            if (kira != null) Text(listOf(stringResource(R.string.kira_kiraci), kira.mulk,
+                                kira.geciken.takeIf { it.isNotBlank() }?.let { stringResource(R.string.kira_geciken).lowercase() + " " + it }.orEmpty())
+                                .filter(String::isNotBlank).joinToString(" · "), style = yazi(11.5.sp, 750, Renk.Nane), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                             // Açık görev ya da son not (kart zaten yalnız kilit açıkken çıkar).
-                            com.erkan.hat.ui.gelenHatirlatma(arama.numara)?.let { satir ->
+                            else com.erkan.hat.ui.gelenHatirlatma(arama.numara)?.let { satir ->
                                 Text(satir, style = yazi(11.5.sp, 650, Renk.Nane), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 3.dp))
                             }

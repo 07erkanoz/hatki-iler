@@ -26,7 +26,9 @@ data class CagriSonu(val numara: String, val sureSn: Long = 0, val nedenKodu: In
     /** Başarısız giden aramada otomatik tekrar: kaçıncı deneme (1…), 0 ise yok. */
     val tekrarDenemesi: Int = 0, val tekrarSiniri: Int = 0,
     /** Aramanın yapıldığı hat (Telecom hesap kimliği); tekrar arama aynı hattan yapılır. */
-    val hatKimligi: String = "")
+    val hatKimligi: String = "",
+    /** Kira Takip aramasıysa kiracı, görüşme notu ve meta (yalnız bellekte). */
+    val kira: KiraSonu? = null)
 
 /**
  * Görüşmedeki ek durum: [beklemede] asıl arama bekletiliyor; [diger] ikinci aramanın numarası (bekleyen ya da süren);

@@ -705,7 +705,11 @@ object Telefon {
         durumYaz()
     }
 
-    internal fun eklendi(c: Call) { oturumlar.ekle(c); durumYaz(); hatSecimiDenetle() }
+    internal fun eklendi(c: Call) {
+        oturumlar.ekle(c); durumYaz(); hatSecimiDenetle()
+        val k = oturumlar.kimlik(c)
+        ctx?.let { x -> if (k != null) runCatching { KiraTakip.aramaEklendi(x, k, c) } }
+    }
     internal fun cikti(c: Call) {
         if (dtmfCagrisi === c) {
             ana.removeCallbacks(tonuBirak)
@@ -729,11 +733,22 @@ object Telefon {
         val sinir = com.erkan.hat.ui.Gorunum.otoTekrar
         val deneme = if (giden && basarisiz && sinir > 0 && anahtar.isNotBlank()) (tekrarSayaci[anahtar] ?: 0) + 1 else 0
         if (deneme in 1..sinir) tekrarSayaci[anahtar] = deneme else tekrarSayaci.remove(anahtar)
+        val kira = ctx?.let { x ->
+            kimlik?.let { k ->
+                runCatching {
+                    KiraTakip.aramaBitti(x, k, KiraMeta(sureSn, c.details.creationTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                        baglandi, if (giden) "giden" else "gelen", bitenBilgi.hat, KiraTakip.bitisAdi(nedenKodu, baglandi),
+                        if (deneme in 1..sinir) deneme else 0))
+                }.getOrNull()
+            }
+        }
         val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
-        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu)
+        // Kira aramasında özet her zaman çıkar (kendiliğinden kapanır; Kira notu isteğe bağlı tek satır).
+        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu) || kira != null
         if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
-                tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi)
+                tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi,
+                kira = kira)
         }
         yenileyiPlanla(gecmisYenileme)
     }
