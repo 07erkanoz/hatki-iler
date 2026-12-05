@@ -210,9 +210,9 @@ fun GelenEkrani(
     // Geniş ekranda afiş sol sütuna, yüz ortaya gelecek şekilde yerleşir.
     val yuzOdakli = stil != null && genis && com.erkan.hat.Afisler.yuzuOneAl
 
-    // Video oynarken (ya da testte örnek kapakla) düğmeler buzlu cam olur.
-    val cam = remember(video, foto, genelOrnek, renk, afisTonu) {
-        if (video != null || genelOrnek != null)
+    // Video oynarken (ya da testte örnek kapakla) ve kişiye özel resim/slayt afişinde düğmeler buzlu cam olur.
+    val cam = remember(video, foto, genelOrnek, renk, afisTonu, stil) {
+        if (video != null || genelOrnek != null || (stil != null && foto != null))
             VideoCami(foto, lerp(Color(0xFF0B0F15), afisTonu ?: renk, if (afisTonu != null) 0.30f else 0.16f).copy(alpha = 0.62f))
         else null
     }
@@ -221,7 +221,8 @@ fun GelenEkrani(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-            if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez)
+            if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez,
+            camliKarartma = stil != null && cam != null)
         if (yuzOdakli && foto != null) {
             // Video yalnız sol tarafta oynar; düğmelerin camı ekranı dolduran kapak resminden alınır.
             YuzOdakliAfis(foto, video, afis?.baslangicMs ?: 0, Modifier.fillMaxSize())

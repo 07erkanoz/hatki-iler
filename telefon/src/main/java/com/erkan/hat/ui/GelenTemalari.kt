@@ -64,6 +64,8 @@ internal fun GelenTemaZemini(
     /** Geniş ekranda (Fold iç ekran) temanın çizileceği alan (sol sütun) ve avatarın merkezi; null: bütün ekran. */
     odak: androidx.compose.ui.geometry.Rect? = null,
     odakMerkez: Offset? = null,
+    /** Düğmeler buzlu camken: fotoğrafın altı tamamen kararmaz, cam altındaki fotoğrafı gösterir (video afişindeki gibi). */
+    camliKarartma: Boolean = false,
 ) {
     val dalga = if (hareketli) {
         rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
@@ -161,7 +163,8 @@ internal fun GelenTemaZemini(
                 })
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = 0.64f), 0.22f to Color.Black.copy(alpha = 0.10f),
-                0.43f to Color.Transparent, 0.67f to Color(0xB008101D), 1f to Color(0xFF080E1B))))
+                0.43f to Color.Transparent, 0.67f to Color(if (camliKarartma) 0x9008101D else 0xB008101D),
+                1f to Color(if (camliKarartma) 0xB8080E1B else 0xFF080E1B))))
         }
     }
 }
