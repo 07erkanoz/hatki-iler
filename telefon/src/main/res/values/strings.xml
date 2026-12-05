@@ -72,6 +72,7 @@
 
     <string name="samsung_hatti">Samsung hattı</string>
     <string name="caliyor">çalıyor · %1$s</string>
+    <string name="araniyor_sure">aranıyor · %1$s</string>
     <string name="kaydir">Sağa kaydırarak cevapla, sola kaydırarak reddet</string>
     <string name="sessize_al">Sessize al</string>
     <string name="sessiz">Sessiz</string>

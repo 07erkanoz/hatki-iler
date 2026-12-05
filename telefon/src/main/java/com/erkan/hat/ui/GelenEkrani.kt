@@ -127,6 +127,11 @@ fun GelenEkrani(
     genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** Yalnız ekran görüntüsü testleri: kişiye özel resim afişi yerine bu resimle çizilir. */
     ozelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /**
+     * Giden arama (karşı taraf açana kadar): ekran gelen aramanın afiş düzeniyle çizilir, yalnız kabul et kaydırıcısı
+     * ve Mesaj/Sessize al/Hatırlat yerine bu görüşme düğmeleri gelir. Parametre geniş (iç ekran) düzende mi.
+     */
+    giden: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val renk = Renk.kisi(ad)
     val yogunluk = LocalDensity.current
@@ -270,7 +275,8 @@ fun GelenEkrani(
                 Spacer(Modifier.weight(1f))
                 if (onizlemedenCik != null) {
                     Cip(Simge.KAPAT, stringResource(R.string.kapat), Renk.Metin, onizlemedenCik)
-                } else Text(stringResource(R.string.caliyor, sure(gecen)), style = yazi(13.sp, 700, Color(0xFFDDE6F3)))
+                } else Text(stringResource(if (giden != null) R.string.araniyor_sure else R.string.caliyor, sure(gecen)),
+                    style = yazi(13.sp, 700, Color(0xFFDDE6F3)))
                 if (stil == com.erkan.hat.AfisEkrani.KENAR) {
                     Spacer(Modifier.width(8.dp))
                     ZilDalgasi(vurgu, hareketli)
@@ -363,11 +369,12 @@ fun GelenEkrani(
                     val tur = if (kayitsiz) numaraBilgisiYazisi(numara).orEmpty() else stringResource(R.string.mobil)
                     // Ad zaten numaraysa ikinci kez yazılmaz.
                     val numaraYazisi = if (kayitsiz && com.erkan.hat.numaraAnahtari(ad) == com.erkan.hat.numaraAnahtari(numara)) "" else numaraBicimi(numara)
-                    Text(listOf(numaraYazisi, tur, if (kayitsiz) "" else "$kacinciArama.")
+                    Text(listOf(numaraYazisi, tur, if (kayitsiz || giden != null) "" else "$kacinciArama.")
                         .filter(String::isNotBlank).joinToString(" · "),
                         style = yazi(14.sp, 650, Color(0xFFCEDBEA).afisTonuyla(afisTonu, 0.35f)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                    if (kayitsiz && kira == null) KayitsizBilgisi(numara, dogrulama, kisa)
+                    if (giden != null) CalmaCizgisi(hareketli, Modifier.padding(top = 12.dp))
+                    if (kayitsiz && kira == null && giden == null) KayitsizBilgisi(numara, dogrulama, kisa)
                     if (kira != null) KiraKartiGorunumu(kira, Modifier.padding(top = 12.dp).widthIn(max = 420.dp), kilitliMi(),
                         adGoster = kira.ad.isNotBlank() && kira.ad != ad)
                     // Kilit açıkken: bu kişiyle açık görev ya da son not.
@@ -383,7 +390,8 @@ fun GelenEkrani(
 
         }
         val altKontroller: @Composable () -> Unit = {
-            Column(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
+            if (giden != null) Box(Modifier.widthIn(max = 500.dp).fillMaxWidth()) { giden(genis) }
+            else Column(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

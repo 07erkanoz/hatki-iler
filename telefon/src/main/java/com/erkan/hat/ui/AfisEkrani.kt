@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +37,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -68,6 +70,9 @@ import kotlin.math.sin
  * Kişiye özel afişli (video, resim, slayt) gelen aramanın görünümü: Ayarlar > Arama görselleri > Afiş ekranı.
  * Genel videoyu, afişsiz kişileri ve Gelen arama temasının kendisini etkilemez.
  */
+
+/** Giden aramanın afişli ekranındaki görüşme düğmeleri: gelen aramadaki cam zeminle çizilir. */
+internal val LocalGidenAfis = staticCompositionLocalOf { false }
 
 /** "Afişin rengini kullan" açıkken afişin baskın rengi: düğmeler ve yazılar bu tonu alır. */
 internal val LocalAfisTonu = staticCompositionLocalOf<Color?> { null }
@@ -120,6 +125,30 @@ internal fun ZilDalgasi(renk: Color, hareketli: Boolean) {
             Box(Modifier.width(2.5.dp).fillMaxHeight(h).clip(RoundedCornerShape(2.dp)).background(renk))
         }
     }
+}
+
+/** Giden aramada numaranın altında, çalarken soldan sağa ilerleyen ince çizgi. */
+@Composable
+internal fun CalmaCizgisi(hareketli: Boolean, modifier: Modifier = Modifier) {
+    val ilerleme = if (hareketli) rememberInfiniteTransition(label = "çalma")
+        .animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "i") else null
+    Box(modifier.width(160.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.16f))
+        .drawWithCache {
+            val parca = size.width * 0.4f
+            onDrawBehind {
+                val x = size.width * (ilerleme?.value ?: 0.2f)
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Renk.Nane), x, x + parca), Offset(x, 0f), Size(parca, size.height))
+            }
+        })
+}
+
+/** Gelen aramadaki camla aynı zemin: video oynuyorsa buzlu cam, değilse yarı saydam yüzey (afiş tonuyla). */
+internal fun Modifier.afisCami(sekil: androidx.compose.ui.graphics.Shape): Modifier = composed {
+    val ton = LocalAfisTonu.current
+    if (LocalVideoCami.current != null) this.videoCami(sekil)
+        .border(1.dp, ton?.copy(alpha = 0.38f) ?: Color.White.copy(alpha = 0.16f), sekil)
+    else this.clip(sekil).background(Renk.Yuzey.copy(alpha = 0.85f).afisTonuyla(ton))
+        .border(1.dp, ton?.copy(alpha = 0.38f) ?: Renk.Cizgi, sekil)
 }
 
 /** "Halka adın yanında": temanın animasyonu adın üstünde küçük bir halkada; ortasında rehber fotoğrafı ya da harfler. */
