@@ -295,6 +295,29 @@ open class KapakEkranlariTest {
         }
     }
 
+    /** Giden arama, karşı taraf henüz açmadan (aranıyor). */
+    @Test fun gorusmeAraniyor() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-araniyor") {
+            GorusmeEkrani("AŞKIM", "05550000000", baglandi = false, baglanma = 0L,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL)
+        }
+    }
+
+    /** Giden arama, kişiye özel afişle: gelen aramanın afiş düzeni, görüşme düğmeleriyle. */
+    @Test fun gorusmeAraniyorAfis() {
+        gorunumuHazirla()
+        com.erkan.hat.Afisler.baslat(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        com.erkan.hat.Afisler.ekranStili = com.erkan.hat.AfisEkrani.KENAR
+        com.erkan.hat.Afisler.afisRengi = false
+        com.erkan.hat.Afisler.yuzuOneAl = true
+        val ornek = javaClass.getResourceAsStream("/portre-ornek.png")!!.use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap()
+        kural.cek("$on-gorusme-araniyor-afis") {
+            GorusmeEkrani("AŞKIM", "05550000000", baglandi = false, baglanma = 0L,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL, afisOrnek = ornek)
+        }
+    }
+
     @Test fun gorusmeTemaHalkalar() {
         gorunumuHazirla()
         kural.cek("$on-gorusme-tema-halkalar") {

@@ -70,6 +70,7 @@
 
     <string name="samsung_hatti">Samsung line</string>
     <string name="caliyor">ringing · %1$s</string>
+    <string name="araniyor_sure">calling · %1$s</string>
     <string name="kaydir">Swipe right to answer or left to decline</string>
     <string name="sessize_al">Silence</string>
     <string name="sessiz">Silenced</string>
