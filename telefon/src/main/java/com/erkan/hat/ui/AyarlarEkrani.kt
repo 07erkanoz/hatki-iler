@@ -5,6 +5,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.Image
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -307,7 +313,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                             com.erkan.hat.Afisler.pilde) { com.erkan.hat.Afisler.pilde = it }
                     }
                 },
-                { GorselKisileri(afisler) },
+                { AfisEkraniSecimi(); GorselKisileri(afisler) },
             )
             AyarBolumu.GORUSME -> listOf(
                 {
@@ -604,40 +610,121 @@ private fun IzinSeridi(e: EksikIzin?, ac: () -> Unit) {
     }
 }
 
-/** Ayarlar > Arama görselleri: görsel seçilmiş kişiler; dokununca kişinin sayfası açılır. */
+/** Ayarlar > Arama görselleri > Afiş ekranı: kişiye özel afişli gelen aramanın görünümü. Genel videoyu etkilemez. */
+@Composable
+private fun AfisEkraniSecimi() {
+    val a = com.erkan.hat.Afisler
+    Baslik(stringResource(R.string.afis_ekrani))
+    Grup {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.erkan.hat.AfisEkrani.entries.forEach { st ->
+                val secili = st == a.ekranStili
+                val sekil = RoundedCornerShape(16.dp)
+                Row(Modifier.fillMaxWidth().clip(sekil).background(if (secili) Renk.Yuzey2 else Renk.Yuzey)
+                    .border(1.dp, if (secili) Renk.Nane else Renk.Cizgi, sekil)
+                    .selectable(selected = secili, role = Role.RadioButton) { a.ekranStili = st }.padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AfisEkraniKucuk(st)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(st.ad), style = yazi(14.sp, 800))
+                        Text(stringResource(st.aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
+                    }
+                    if (secili) Ikon(Simge.TAMAM, Renk.Nane, 18.dp, kalinlik = 3f)
+                }
+            }
+        }
+        Anahtar(stringResource(R.string.afis_rengi), stringResource(R.string.afis_rengi_aciklama), a.afisRengi) { a.afisRengi = it }
+        Anahtar(stringResource(R.string.afis_yuzu_one_al), stringResource(R.string.afis_yuzu_one_al_aciklama), a.yuzuOneAl) { a.yuzuOneAl = it }
+        Text(stringResource(R.string.afis_ekrani_not), style = yazi(11.5.sp, 500, Renk.Soluk).copy(lineHeight = 16.sp))
+    }
+}
+
+/** Seçeneğin küçük resmi: afişli dikey ekran; kenar ışığı, adın üstünde halka ya da üstte halka. */
+@Composable
+private fun AfisEkraniKucuk(st: com.erkan.hat.AfisEkrani) {
+    val sekil = RoundedCornerShape(10.dp)
+    Box(Modifier.size(40.dp, 66.dp).clip(sekil)
+        .background(Brush.linearGradient(listOf(Color(0xFFE8A66A), Color(0xFF3E8F88), Color(0xFF14212B))))
+        .then(if (st == com.erkan.hat.AfisEkrani.KENAR) Modifier.border(1.5.dp, Renk.Nane, sekil) else Modifier)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6080E1B))))
+        if (st == com.erkan.hat.AfisEkrani.KENAR) Box(Modifier.fillMaxSize().drawBehind {
+            val k = 7.dp.toPx()
+            drawRect(Brush.verticalGradient(listOf(Renk.Nane.copy(alpha = 0.45f), Color.Transparent), 0f, k))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Renk.Nane.copy(alpha = 0.45f)), size.height - k, size.height))
+        })
+        val halka = when (st) {
+            com.erkan.hat.AfisEkrani.HALKA -> 33.dp to 12.dp
+            com.erkan.hat.AfisEkrani.KLASIK -> 9.dp to 20.dp
+            else -> null
+        }
+        if (halka != null) Box(Modifier.align(Alignment.TopCenter).padding(top = halka.first).size(halka.second)
+            .border(1.5.dp, Color(0xFF9CC8FF), CircleShape))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 13.dp).size(20.dp, 3.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(28.dp, 5.dp).clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.3f)))
+    }
+}
+
+/** Ayarlar > Arama görselleri: görsel seçilmiş kişiler afiş kutuları olarak. Dokununca önizleme, basılı tutunca kişinin sayfası. */
 @Composable
 private fun GorselKisileri(afisler: List<com.erkan.hat.Afis>) {
     Baslik(stringResource(R.string.gorsel_kisiler))
     Kart {
-        Column {
-            if (afisler.isEmpty()) Text(stringResource(R.string.gorsel_kisi_yok), style = yazi(13.sp, 550, Renk.Soluk).copy(lineHeight = 18.sp),
-                modifier = Modifier.padding(16.dp))
-            afisler.forEachIndexed { i, a ->
-                if (i > 0) Ayrac()
-                val ad = Telefon.kisiAdi(a.numara) ?: numaraBicimi(a.numara)
-                val tur = when (a.tur) {
-                    com.erkan.hat.AfisTuru.FOTO -> stringResource(R.string.afis_fotograf)
-                    com.erkan.hat.AfisTuru.RESIM -> stringResource(R.string.afis_resim)
-                    com.erkan.hat.AfisTuru.RENK -> stringResource(R.string.afis_renk)
-                    com.erkan.hat.AfisTuru.SLAYT -> stringResource(R.string.afis_slayt_ozet, a.adet)
-                    com.erkan.hat.AfisTuru.VIDEO -> stringResource(R.string.afis_video)
-                }
-                Row(Modifier.fillMaxWidth().basinca(0.98f, { com.erkan.hat.MainActivity.acilacakKisi.value = a.numara }, ad)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(ad, 36.dp, sekil = RoundedCornerShape(11.dp), numara = a.numara)
-                    Column(Modifier.weight(1f)) {
-                        Text(ad, style = yazi(14.sp, 750, Renk.Metin), maxLines = 1)
-                        Text(tur, style = yazi(12.sp, 550, Renk.Soluk))
+        if (afisler.isEmpty()) Text(stringResource(R.string.gorsel_kisi_yok), style = yazi(13.sp, 550, Renk.Soluk).copy(lineHeight = 18.sp),
+            modifier = Modifier.padding(16.dp))
+        else BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
+            val sutun = ((maxWidth + 10.dp) / 106.dp).toInt().coerceIn(3, 6)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                afisler.chunked(sutun).forEach { sira ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        sira.forEach { AfisKutusu(it, Modifier.weight(1f)) }
+                        repeat(sutun - sira.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    Ikon("M9 5l7 7-7 7", Renk.Soluk2, 16.dp, kalinlik = 2f)
                 }
             }
         }
     }
+    if (afisler.isNotEmpty()) Text(stringResource(R.string.afis_vitrin_ipucu), style = yazi(12.sp, 550, Renk.Soluk),
+        modifier = Modifier.padding(top = 10.dp, start = 6.dp))
     val alan = remember(afisler) { com.erkan.hat.Afisler.kullanilanAlan() }
     if (alan > 0) Text(stringResource(R.string.gorsel_alan, android.text.format.Formatter.formatShortFileSize(LocalContext.current, alan)),
-        style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 10.dp, start = 6.dp))
+        style = yazi(12.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 4.dp, start = 6.dp))
+}
+
+/** Tek kişinin afiş kutusu: 9:16, kapak resmi, türü ve adı. */
+@Composable
+private fun AfisKutusu(a: com.erkan.hat.Afis, modifier: Modifier) {
+    val ad = Telefon.kisiAdi(a.numara) ?: numaraBicimi(a.numara)
+    val surum = com.erkan.hat.Afisler.surum.collectAsState().value
+    val gorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, a, surum) {
+        value = com.erkan.hat.Afisler.gorsel(a.numara, a)?.asImageBitmap()
+    }
+    val tur = when (a.tur) {
+        com.erkan.hat.AfisTuru.FOTO -> stringResource(R.string.afis_fotograf)
+        com.erkan.hat.AfisTuru.RESIM -> stringResource(R.string.afis_resim)
+        com.erkan.hat.AfisTuru.RENK -> stringResource(R.string.afis_renk)
+        com.erkan.hat.AfisTuru.SLAYT -> stringResource(R.string.afis_slayt_ozet, a.adet)
+        com.erkan.hat.AfisTuru.VIDEO -> stringResource(R.string.afis_video)
+    }
+    val sekil = RoundedCornerShape(14.dp)
+    Box(modifier.aspectRatio(9f / 16f).clip(sekil).background(Renk.Yuzey2).border(1.dp, Renk.Cizgi3, sekil)
+        .combinedClickable(onClickLabel = ad,
+            onLongClick = { com.erkan.hat.MainActivity.acilacakKisi.value = a.numara },
+            onClick = { com.erkan.hat.MainActivity.afisOnizlemesi.value = a.numara })) {
+        val g = gorsel
+        if (g != null) Image(g, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Avatar(ad, 48.dp, numara = a.numara) }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xC8000000))))
+        Row(Modifier.padding(6.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha = 0.55f))
+            .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (a.tur == com.erkan.hat.AfisTuru.VIDEO) Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFEF5350)))
+            Text(tur.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
+                style = yazi(9.sp, 800, Color.White), maxLines = 1)
+        }
+        Text(ad, style = yazi(12.5.sp, 800, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+    }
 }
 
 /** Ayarlar > Engelleme ve filtre > Sessiz saatler: saat, günler ve bu saatlerde kimlerin çalacağı. */

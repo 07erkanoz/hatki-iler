@@ -98,13 +98,21 @@ internal fun slaytSirasi(adet: Int, calis: Boolean = true): Int {
  */
 @Composable
 internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs: Long = 0,
-                         ilerleme: androidx.compose.runtime.MutableFloatState? = null, cam: VideoCami? = null) {
+                         ilerleme: androidx.compose.runtime.MutableFloatState? = null, cam: VideoCami? = null,
+                         /** Kırpınca görünür kalacak nokta (0..1); null: ortadan kırpar. */
+                         odak: androidx.compose.ui.geometry.Offset? = null) {
     var hazir by remember(dosya) { mutableStateOf(false) }
     var dokuGorunumu by remember(dosya) { mutableStateOf<TextureView?>(null) }
     VideoKaresiAl(cam, { dokuGorunumu }, hazir)
     val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(450), label = "video")
     var oynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
     val bas by androidx.compose.runtime.rememberUpdatedState(baslangicMs)
+    val guncelOdak by androidx.compose.runtime.rememberUpdatedState(odak)
+    LaunchedEffect(odak, hazir) {
+        val mp = oynatici ?: return@LaunchedEffect
+        val tv = dokuGorunumu ?: return@LaunchedEffect
+        if (hazir) runCatching { kirp(tv, mp.videoWidth, mp.videoHeight, odak) }
+    }
     LaunchedEffect(oynatici, baslangicMs) {
         val mp = oynatici ?: return@LaunchedEffect
         runCatching { if (hazir) mp.seekTo(baslangicMs, MediaPlayer.SEEK_CLOSEST) }
@@ -134,7 +142,7 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
                         // Döngüyü biz kurarız: sona gelince seçili bölümün başına döner.
                         mp.setOnCompletionListener { p -> runCatching { p.seekTo(bas, MediaPlayer.SEEK_CLOSEST); p.start() } }
                         mp.setOnPreparedListener { p ->
-                            kirp(gorunum, p.videoWidth, p.videoHeight)
+                            kirp(gorunum, p.videoWidth, p.videoHeight, guncelOdak)
                             if (bas > 0) p.seekTo(bas, MediaPlayer.SEEK_CLOSEST)
                             p.start()
                             hazir = true
@@ -145,7 +153,7 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
                     }
                 }
                 override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, en: Int, boy: Int) {
-                    oynatici?.let { runCatching { kirp(this@apply, it.videoWidth, it.videoHeight) } }
+                    oynatici?.let { runCatching { kirp(this@apply, it.videoWidth, it.videoHeight, guncelOdak) } }
                 }
                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                     oynatici?.let { runCatching { it.release() } }
@@ -158,13 +166,18 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
     }, modifier = modifier.graphicsLayer { alpha = gorunurluk })
 }
 
-/** Videoyu ortadan kırparak görünümü doldurur (ContentScale.Crop gibi). */
-private fun kirp(v: TextureView, vEn: Int, vBoy: Int) {
+/** Videoyu kırparak görünümü doldurur (ContentScale.Crop gibi); [odak] verilirse o nokta görünür kalacak şekilde kaydırır. */
+private fun kirp(v: TextureView, vEn: Int, vBoy: Int, odak: androidx.compose.ui.geometry.Offset? = null) {
     if (vEn <= 0 || vBoy <= 0 || v.width <= 0 || v.height <= 0) return
     val en = v.width.toFloat(); val boy = v.height.toFloat()
     val olcek = maxOf(en / vEn, boy / vBoy)
     val m = Matrix()
     m.setScale(vEn * olcek / en, vBoy * olcek / boy, en / 2f, boy / 2f)
+    if (odak != null) {
+        val h = kirpmaHizasi(vEn.toFloat(), vBoy.toFloat(), en, boy, odak)
+        // Ortalanmış hale göre kayma: hiza -1 sol/üst kenar, 1 sağ/alt kenar görünür.
+        m.postTranslate(-h.x * (vEn * olcek - en) / 2f, -h.y * (vBoy * olcek - boy) / 2f)
+    }
     v.setTransform(m)
 }
 
