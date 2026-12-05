@@ -21,6 +21,16 @@ import java.io.File
  */
 enum class AfisTuru { FOTO, RESIM, RENK, SLAYT, VIDEO }
 
+/** Kişiye özel afişli gelen aramada temanın animasyonu nerede durur. Sıra numarası saklanır: sona ekle. */
+enum class AfisEkrani(@param:androidx.annotation.StringRes val ad: Int, @param:androidx.annotation.StringRes val aciklama: Int) {
+    /** Ekranın kenarı tema renginde ışıldar; yüz açık kalır. */
+    KENAR(R.string.afis_ekrani_kenar, R.string.afis_ekrani_kenar_aciklama),
+    /** Temanın animasyonu adın üstünde küçük bir halkada, ortasında rehber fotoğrafı. */
+    HALKA(R.string.afis_ekrani_halka, R.string.afis_ekrani_halka_aciklama),
+    /** Eski görünüm: animasyon ekranın üst üçte birinde. */
+    KLASIK(R.string.afis_ekrani_klasik, R.string.afis_ekrani_klasik_aciklama),
+}
+
 /**
  * Kişiye özel gelen arama görünümü. [tema] null ise Ayarlar'daki gelen arama teması oynar.
  * Afişi olmayan kişiler eskisi gibi Ayarlar'daki temayla açılır.
@@ -222,6 +232,17 @@ object Afisler {
     private val _pilde by lazy { bayrak("pilde", false) }
     private val _genelKayitsiz by lazy { bayrak("genel_kayitsiz", false) }
     private val _sure by lazy { androidx.compose.runtime.mutableIntStateOf(if (::ctx.isInitialized) ayar.getInt("sure", 1) else 1) }
+    private val _ekranStili by lazy { androidx.compose.runtime.mutableIntStateOf(if (::ctx.isInitialized) ayar.getInt("ekran_stili", 0) else 0) }
+    private val _afisRengi by lazy { bayrak("afis_rengi", false) }
+    private val _yuzuOneAl by lazy { bayrak("yuzu_one_al", true) }
+    /** Kişiye özel afişli gelen aramanın görünümü (genel videoyu etkilemez). */
+    var ekranStili: AfisEkrani
+        get() = AfisEkrani.entries.getOrElse(_ekranStili.intValue) { AfisEkrani.KENAR }
+        set(v) { _ekranStili.intValue = v.ordinal; ayar.edit().putInt("ekran_stili", v.ordinal).apply() }
+    /** Ad ve düğmeler afişin baskın rengini alsın mı. */
+    var afisRengi: Boolean get() = _afisRengi.value; set(v) { _afisRengi.value = v; ayar.edit().putBoolean("afis_rengi", v).apply() }
+    /** Geniş ekranda afiş, yüz sol sütunda kalacak şekilde kaysın mı. */
+    var yuzuOneAl: Boolean get() = _yuzuOneAl.value; set(v) { _yuzuOneAl.value = v; ayar.edit().putBoolean("yuzu_one_al", v).apply() }
     /** Arama görselleri (afişler) kullanılsın mı; kapalıysa her kişi Ayarlar'daki temayla açılır. */
     var kullan: Boolean get() = _kullan.value; set(v) { _kullan.value = v; ayar.edit().putBoolean("kullan", v).apply() }
     /** Genel video rehberde kayıtlı olmayan numaralar arayınca da oynasın mı. */

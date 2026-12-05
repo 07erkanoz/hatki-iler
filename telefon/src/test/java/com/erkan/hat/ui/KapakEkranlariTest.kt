@@ -127,6 +127,25 @@ open class KapakEkranlariTest {
         }
     }
 
+    /** Kişiye özel resim afişi (uydurma portre) ve Ayarlar > Arama görselleri > Afiş ekranı seçimi. */
+    private fun ozelAfis(ad: String, stil: com.erkan.hat.AfisEkrani, renk: Boolean = false, arka: GelenArka = GelenArka.HALKA) {
+        gorunumuHazirla()
+        com.erkan.hat.Afisler.baslat(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        com.erkan.hat.Afisler.ekranStili = stil
+        com.erkan.hat.Afisler.afisRengi = renk
+        com.erkan.hat.Afisler.yuzuOneAl = true
+        val ornek = javaClass.getResourceAsStream("/portre-ornek.png")!!.use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap()
+        kural.cek("$on-gelen-afis-$ad") {
+            GelenEkrani("AŞKIM", "05550000000", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = arka, ozelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenAfisKenar() = ozelAfis("kenar", com.erkan.hat.AfisEkrani.KENAR)
+    @Test fun gelenAfisHalka() = ozelAfis("halka", com.erkan.hat.AfisEkrani.HALKA)
+    @Test fun gelenAfisHalkaSade() = ozelAfis("halka-sade", com.erkan.hat.AfisEkrani.HALKA, arka = GelenArka.SADE)
+    @Test fun gelenAfisKlasik() = ozelAfis("klasik", com.erkan.hat.AfisEkrani.KLASIK)
+    @Test fun gelenAfisRenk() = ozelAfis("renk", com.erkan.hat.AfisEkrani.KENAR, renk = true)
+
     /** Genel videonun kapağı yerine: mor-mavi ışıklı örnek resim (video testte oynamaz). */
     private fun genelOrnek(): androidx.compose.ui.graphics.ImageBitmap {
         val b = android.graphics.Bitmap.createBitmap(270, 585, android.graphics.Bitmap.Config.ARGB_8888)
@@ -238,6 +257,19 @@ open class KapakEkranlariTest {
                 }
             }
         } finally { KisiSilme.ornek(null) }
+    }
+
+    /** Arama görselleri: afiş kutuları (renk afişi kendi görseliyle, dosyası olmayanlar harf avatarıyla). */
+    @Test fun ayarlarAfisVitrini() {
+        gorunumuHazirla()
+        val a = com.erkan.hat.Afisler
+        a.baslat(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        a.yaz("05550000001", com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, palet = 1, numara = "05550000001"))
+        a.yaz("05550000002", com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, numara = "05550000002"))
+        a.yaz("05550000003", com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RENK, palet = 3, numara = "05550000003"))
+        kural.cek("$on-ayarlar-afis-vitrini", ms = 1500) {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GORSELLER) { _, _, _ -> }
+        }
     }
 
     @Test fun ayarlarYedek() {

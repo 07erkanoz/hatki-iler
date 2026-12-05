@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
@@ -124,6 +125,8 @@ fun GelenEkrani(
     kira: com.erkan.hat.KiraKarti? = null,
     /** Yalnız ekran görüntüsü testleri: genel videonun kapağı yerine bu resimle çizilir. */
     genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** Yalnız ekran görüntüsü testleri: kişiye özel resim afişi yerine bu resimle çizilir. */
+    ozelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     val renk = Renk.kisi(ad)
     val yogunluk = LocalDensity.current
@@ -172,6 +175,7 @@ fun GelenEkrani(
     // Kişiye özel arama afişi: varsa onun görseli tam ekran gösterilir (rehber fotoğrafı, seçilen resim ya da renk).
     // Slayt: resimler Ayarlar'daki süreyle sırayla değişir. Video: kapak resmi altta, video hazır olunca üstünde oynar.
     val afis = if (genelOrnek != null) com.erkan.hat.Afis(com.erkan.hat.AfisTuru.VIDEO, numara = com.erkan.hat.Afisler.GENEL)
+        else if (ozelOrnek != null) com.erkan.hat.Afis(com.erkan.hat.AfisTuru.RESIM, numara = numara)
         else gelenAfisi(numara)
     // Genel video herkes için aynı: arkada oynar, önde kişinin fotoğrafı ve temanın avatar animasyonu durur.
     // Kişiye özel görselde ise görsel tam ekrandır, isim alta iner.
@@ -179,7 +183,7 @@ fun GelenEkrani(
     // Genel videoda dosyalar "_genel" adıyla durur; kişinin kendi afişinde kişinin numarasıyla.
     val afisKaynagi = if (afis?.numara == com.erkan.hat.Afisler.GENEL) com.erkan.hat.Afisler.GENEL else numara
     val afisGorsel by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, afisKaynagi, afis) {
-        value = genelOrnek ?: afis?.let { com.erkan.hat.Afisler.gorsel(afisKaynagi, it)?.asImageBitmap() }
+        value = genelOrnek ?: ozelOrnek ?: afis?.let { com.erkan.hat.Afisler.gorsel(afisKaynagi, it)?.asImageBitmap() }
     }
     val slayt = slaytResimleri(numara, afis)
     val slaytSira = slaytSirasi(slayt.size)
@@ -190,25 +194,43 @@ fun GelenEkrani(
             com.erkan.hat.Afisler.videoDosyasi(afisKaynagi).takeIf { it.exists() } else null
     }
 
+    // Kişiye özel afiş (genel video değil): görünümü Ayarlar > Arama görselleri > Afiş ekranı belirler.
+    val stil = if (afis != null && !genelMi && foto != null) com.erkan.hat.Afisler.ekranStili else null
+    val afisTonu = if (stil != null && com.erkan.hat.Afisler.afisRengi) remember(foto) { foto?.let(::baskinRenk) } else null
+    val vurgu = afisTonu ?: temaVurgusu(arka, renk)
+    // Fold açık iç ekran / geniş pencere: sol yarı kişi ve temanın animasyonu, sağ yarı karar alanı (son aramalar,
+    // not, hızlı yanıt ve cevaplama). Dar ekranda eskisi gibi tek sütun.
+    val yapilandirma = androidx.compose.ui.platform.LocalConfiguration.current
+    val genis = yapilandirma.screenWidthDp >= 600 && yapilandirma.screenHeightDp >= 460 && onizlemedenCik == null
+    // Geniş ekranda afiş sol sütuna, yüz ortaya gelecek şekilde yerleşir.
+    val yuzOdakli = stil != null && genis && com.erkan.hat.Afisler.yuzuOneAl
+
     // Video oynarken (ya da testte örnek kapakla) düğmeler buzlu cam olur.
-    val cam = remember(video, foto, genelOrnek, renk) {
-        if (video != null || genelOrnek != null) VideoCami(foto, lerp(Color(0xFF0B0F15), renk, 0.16f).copy(alpha = 0.62f)) else null
+    val cam = remember(video, foto, genelOrnek, renk, afisTonu) {
+        if (video != null || genelOrnek != null)
+            VideoCami(foto, lerp(Color(0xFF0B0F15), afisTonu ?: renk, if (afisTonu != null) 0.30f else 0.16f).copy(alpha = 0.62f))
+        else null
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalVideoCami provides cam) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalVideoCami provides cam, LocalAfisTonu provides afisTonu) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { ekranKoord = it; cam?.ekran = it }.background(Renk.Sayfa).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-            foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez)
-        if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0, cam = cam)
+            if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez)
+        if (yuzOdakli && foto != null) {
+            // Video yalnız sol tarafta oynar; düğmelerin camı ekranı dolduran kapak resminden alınır.
+            YuzOdakliAfis(foto, video, afis?.baslangicMs ?: 0, Modifier.fillMaxSize())
+            AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
+        } else if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0, cam = cam)
         if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true, cam = cam != null)
-        else if (video != null) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
+        else if (video != null && !yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter). Genel videoda
         // avatar ortada durduğu için temanın kendi çizimi (yörünge, hat çizgisi, ışık) zeminsiz olarak, normal
         // temadaki yerinde çizilir; halka ve nabız avatarın çevresinde zaten çizilir.
         if (genelMi && foto != null) GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             null, Modifier.fillMaxSize(), yalnizCizim = true, odak = odak, odakMerkez = odakMerkez)
-        else if (afis != null && foto != null) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
+        else if (stil == com.erkan.hat.AfisEkrani.KLASIK) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
+        else if (stil == com.erkan.hat.AfisEkrani.KENAR) KenarIsigi(vurgu, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {
             val evre = flas.value
             val parlama = when {
@@ -220,17 +242,14 @@ fun GelenEkrani(
         })
         Box(Modifier.fillMaxSize().background(yon.copy(alpha = 0.08f * k)))
 
-        if (hareketli && Gorunum.akanYazi && arka == GelenArka.HALKA) {
+        // Yeni afiş görünümlerinde yüzün üstünden akan büyük yazılar da kalkar.
+        if (hareketli && Gorunum.akanYazi && arka == GelenArka.HALKA && (stil == null || stil == com.erkan.hat.AfisEkrani.KLASIK)) {
             AkanYazi((ad.uppercase() + " · ").repeat(2), renk.copy(alpha = 0.16f), 16_000, ters = false,
                 Modifier.offset(y = 118.dp))
             AkanYazi((stringResource(R.string.ariyor) + " · ").repeat(3), Renk.Nane.copy(alpha = 0.12f), 22_000, ters = true,
                 Modifier.offset(y = 452.dp))
         }
 
-        // Fold açık iç ekran / geniş pencere: sol yarı kişi ve temanın animasyonu, sağ yarı karar alanı (son aramalar,
-        // not, hızlı yanıt ve cevaplama). Dar ekranda eskisi gibi tek sütun.
-        val yapilandirma = androidx.compose.ui.platform.LocalConfiguration.current
-        val genis = yapilandirma.screenWidthDp >= 600 && yapilandirma.screenHeightDp >= 460 && onizlemedenCik == null
         // Kapak ekranına geçince tema yine bütün ekrana göre çizilir.
         LaunchedEffect(genis) { if (!genis) { odak = null; odakMerkez = null } }
         val ustSatir: @Composable () -> Unit = {
@@ -252,6 +271,10 @@ fun GelenEkrani(
                 if (onizlemedenCik != null) {
                     Cip(Simge.KAPAT, stringResource(R.string.kapat), Renk.Metin, onizlemedenCik)
                 } else Text(stringResource(R.string.caliyor, sure(gecen)), style = yazi(13.sp, 700, Color(0xFFDDE6F3)))
+                if (stil == com.erkan.hat.AfisEkrani.KENAR) {
+                    Spacer(Modifier.width(8.dp))
+                    ZilDalgasi(vurgu, hareketli)
+                }
             }
 
         }
@@ -325,8 +348,16 @@ fun GelenEkrani(
                             }
                         }
                     }
+                    if (stil == com.erkan.hat.AfisEkrani.HALKA && !kisa) {
+                        AfisMiniHalka(arka, renk, vurgu, hareketli, 92.dp) {
+                            SadeCagriAvatari(ad, numara, renk, 55.dp, fotoGoster = true)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
                     val baslik = if (kisa) 28.sp else if (tamEkranGorsel) 42.sp else 36.sp
-                    Text(ad, style = yazi(baslik, 900, Color.White, (-0.7).sp).copy(lineHeight = baslik * 1.08f),
+                    val adGolgesi = afisTonu?.let { androidx.compose.ui.graphics.Shadow(it.copy(alpha = 0.6f), Offset.Zero, 28f) }
+                    Text(ad, style = yazi(baslik, 900, if (afisTonu != null) lerp(Color.White, afisTonu, 0.16f) else Color.White, (-0.7).sp)
+                        .copy(lineHeight = baslik * 1.08f, shadow = adGolgesi),
                         textAlign = TextAlign.Center, maxLines = if (kisa) 1 else 2, overflow = TextOverflow.Ellipsis)
                     val kayitsiz = remember(numara) { numara.isNotBlank() && com.erkan.hat.Telefon.kisiBul(numara) == null }
                     val tur = if (kayitsiz) numaraBilgisiYazisi(numara).orEmpty() else stringResource(R.string.mobil)
@@ -334,7 +365,7 @@ fun GelenEkrani(
                     val numaraYazisi = if (kayitsiz && com.erkan.hat.numaraAnahtari(ad) == com.erkan.hat.numaraAnahtari(numara)) "" else numaraBicimi(numara)
                     Text(listOf(numaraYazisi, tur, if (kayitsiz) "" else "$kacinciArama.")
                         .filter(String::isNotBlank).joinToString(" · "),
-                        style = yazi(14.sp, 650, Color(0xFFCEDBEA)), textAlign = TextAlign.Center,
+                        style = yazi(14.sp, 650, Color(0xFFCEDBEA).afisTonuyla(afisTonu, 0.35f)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                     if (kayitsiz && kira == null) KayitsizBilgisi(numara, dogrulama, kisa)
                     if (kira != null) KiraKartiGorunumu(kira, Modifier.padding(top = 12.dp).widthIn(max = 420.dp), kilitliMi(),
@@ -526,7 +557,7 @@ private fun GenisDugmeler(cevapla: () -> Unit, reddet: () -> Unit) {
 
 /** Sade arka plan: kişi renginde, avatarın çevresinden dışa yayılan iki halka. */
 @Composable
-private fun Nabiz(renk: Color, hareketli: Boolean) {
+internal fun Nabiz(renk: Color, hareketli: Boolean) {
     val a = if (hareketli) rememberInfiniteTransition(label = "nabiz")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "a") else null
     Canvas(Modifier.fillMaxSize()) {
@@ -572,7 +603,7 @@ private fun IkiDugme(hareketli: Boolean, cevapla: () -> Unit, reddet: () -> Unit
 
 /** 64 çubuk; her biri halkada kendi açısında, dalga gibi sırayla uzayıp kısalır. */
 @Composable
-private fun SesHalkasi(modifier: Modifier) {
+internal fun SesHalkasi(modifier: Modifier) {
     var zaman by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val bas = withFrameMillis { it }
@@ -621,9 +652,10 @@ private fun AkanYazi(metin: String, renk: Color, sureMs: Int, ters: Boolean, mod
 private fun Cip(simge: String, ad: String, renk: Color, tikla: () -> Unit) {
     Row(
         Modifier.height(40.dp).then(if (LocalVideoCami.current != null) Modifier.videoCami(RoundedCornerShape(20.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-        else Modifier.clip(RoundedCornerShape(20.dp)).background(Renk.Yuzey.copy(alpha = 0.85f)))
-            .then(if (LocalVideoCami.current != null) Modifier else Modifier.border(1.dp, Renk.Cizgi, RoundedCornerShape(20.dp)))
+            .border(1.dp, (LocalAfisTonu.current?.copy(alpha = 0.38f) ?: Color.White.copy(alpha = 0.16f)), RoundedCornerShape(20.dp))
+        else Modifier.clip(RoundedCornerShape(20.dp)).background(Renk.Yuzey.copy(alpha = 0.85f).afisTonuyla(LocalAfisTonu.current)))
+            .then(if (LocalVideoCami.current != null) Modifier
+                else Modifier.border(1.dp, LocalAfisTonu.current?.copy(alpha = 0.38f) ?: Renk.Cizgi, RoundedCornerShape(20.dp)))
             .basinca(0.95f, tikla).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -650,8 +682,9 @@ private fun Kaydirici(
     BoxWithConstraints(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp)
             .then(if (LocalVideoCami.current != null) Modifier.videoCami(sekil)
-                .border(1.dp, if (gecti) cerceve else Color.White.copy(alpha = 0.16f), sekil)
-            else Modifier.clip(sekil).background(Renk.Kart.copy(alpha = 0.92f)).border(1.dp, cerceve, sekil))
+                .border(1.dp, if (gecti) cerceve else LocalAfisTonu.current?.copy(alpha = 0.42f) ?: Color.White.copy(alpha = 0.16f), sekil)
+            else Modifier.clip(sekil).background(Renk.Kart.copy(alpha = 0.92f).afisTonuyla(LocalAfisTonu.current, 0.26f))
+                .border(1.dp, if (gecti) cerceve else LocalAfisTonu.current?.copy(alpha = 0.42f) ?: cerceve, sekil))
     ) {
         val yarim = constraints.maxWidth / 2f
         // Işık izi: merkezden topuza doğru koyulaşan iz ve topuzun çevresinde yumuşak, yuvarlak parıltı.

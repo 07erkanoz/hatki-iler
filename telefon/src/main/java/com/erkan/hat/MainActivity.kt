@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 import com.erkan.hat.ui.sure
+import com.erkan.hat.ui.numaraBicimi
 import com.erkan.hat.ui.BirakmaKatmani
 import com.erkan.hat.ui.numaraBirakmaAlani
 import com.erkan.hat.ui.yazi
@@ -212,6 +213,8 @@ class MainActivity : ComponentActivity() {
         /** Widget'tan: bu numaranın kişi sayfasını aç. */
         internal const val EYLEM_KISI_AC = "com.erkan.hat.KISI_AC"
         internal val acilacakKisi = mutableStateOf<String?>(null)
+        /** Ayarlar > Arama görselleri'nde dokunulan kişinin afişli gelen arama önizlemesi (numarası). */
+        internal val afisOnizlemesi = mutableStateOf<String?>(null)
         /** Hat'ın kendi kaydet ekranı istendi (numara, boş olabilir); [com.erkan.hat.Kisiler.yeni]. */
         internal val kaydedilecek = mutableStateOf<String?>(null)
         /** Kişi sayfasındaki Düzenle: Hat'ın düzenleme ekranında açılacak kişi kimliği. */
@@ -351,6 +354,8 @@ private fun Uygulama() {
         aramaEkle = false
     }
 
+    val afisOnizlemesi = MainActivity.afisOnizlemesi.value
+    BackHandler(afisOnizlemesi != null) { MainActivity.afisOnizlemesi.value = null }
     BackHandler(onizleme != 0 || kisi != null || tuslar || ayarlar || yeniKisi != null || duzenleId != 0L) {
         when {
             duzenleId != 0L -> duzenleCikis = true
@@ -500,6 +505,14 @@ private fun Uygulama() {
                     ek = com.erkan.hat.Ek(beklemede = ornekBekle, bekletilebilir = true),
                     beklet = { ornekBekle = !ornekBekle }, aramaEkle = {})
             }
+        }
+        // Kişinin kendi afişiyle (seçili afiş ekranı görünümünde) örnek gelen arama.
+        if (afisOnizlemesi != null && !aramaEkle) {
+            var sessiz by remember { mutableStateOf(false) }
+            val kapat = { MainActivity.afisOnizlemesi.value = null }
+            GelenEkrani(ad = Telefon.kisiAdi(afisOnizlemesi) ?: numaraBicimi(afisOnizlemesi), numara = afisOnizlemesi,
+                kacinciArama = 1, sessiz = sessiz, sessizDegistir = { sessiz = !sessiz }, mesaj = null, hatirlat = {},
+                cevapla = {}, reddet = {}, gorusmeyeGec = kapat, kapandi = kapat, onizlemedenCik = kapat)
         }
     }
     // Görüşme kartı görünürken alttaki yüzen düğmeler (Yeni kişi, Bitti) kart kadar yukarı kalkar.
