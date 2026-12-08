@@ -230,6 +230,8 @@ fun GelenEkrani(
         } else if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0, cam = cam)
         if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true, cam = cam != null)
         else if (video != null && !yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
+        // Atmosfer "Afiş ve videoda da": afişin ya da videonun üstüne yalnız saatin ışığı (video ayrı katmanda oynar).
+        if (foto != null && Gorunum.atmosfer && Gorunum.atmosferAfis) AtmosferIsigi(Modifier.fillMaxSize())
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter). Genel videoda
         // avatar ortada durduğu için temanın kendi çizimi (yörünge, hat çizgisi, ışık) zeminsiz olarak, normal
         // temadaki yerinde çizilir; halka ve nabız avatarın çevresinde zaten çizilir.

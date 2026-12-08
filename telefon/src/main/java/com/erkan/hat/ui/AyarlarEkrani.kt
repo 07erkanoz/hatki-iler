@@ -226,6 +226,9 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                             if (Gorunum.tamEkran) 1 else 0) { Gorunum.tamEkran = it == 1 }
                         Anahtar(stringResource(R.string.gelen_hareket), null, Gorunum.gelenHareket) { Gorunum.gelenHareket = it }
                         Anahtar(stringResource(R.string.secim_akan_yazi), null, Gorunum.akanYazi) { Gorunum.akanYazi = it }
+                        Anahtar(stringResource(R.string.atmosfer), stringResource(R.string.atmosfer_aciklama), Gorunum.atmosfer) { Gorunum.atmosfer = it }
+                        if (Gorunum.atmosfer) Anahtar(stringResource(R.string.atmosfer_afis), stringResource(R.string.atmosfer_afis_aciklama),
+                            Gorunum.atmosferAfis) { Gorunum.atmosferAfis = it }
                         @Suppress("UNUSED_VARIABLE") val zilSurum = com.erkan.hat.ZilAyarlari.surum.collectAsState().value
                         Anahtar(stringResource(R.string.ters_sus), stringResource(R.string.ters_sus_aciklama),
                             com.erkan.hat.ZilAyarlari.tersSus) { com.erkan.hat.ZilAyarlari.tersSus = it }

@@ -975,4 +975,8 @@
     <string name="serit_onceki">%d days after the previous call</string>
     <string name="serit_gunun_notu">Note from that day</string>
     <string name="serit_ayni_hafta">Same week</string>
+    <string name="atmosfer">Light by time of day</string>
+    <string name="atmosfer_aciklama">The theme background becomes the sky of the hour: morning, sunset, night</string>
+    <string name="atmosfer_afis">On posters and videos too</string>
+    <string name="atmosfer_afis_aciklama">Only the light of the hour falls on the poster or video</string>
 </resources>
