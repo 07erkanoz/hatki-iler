@@ -70,6 +70,60 @@ open class KapakEkranlariTest {
         }
     }
 
+    /** İlişki şeridi için örnek geçmiş: 2023 Mart'tan bugüne, 2024 baharında 4 aylık sessizlik, notlar ve doğum günü. */
+    private fun seritOrnegi(): Pair<List<com.erkan.hat.Kayit>, SeritVerisi> {
+        val bolge = java.time.ZoneId.systemDefault()
+        val r = java.util.Random(7)
+        val bas = java.time.LocalDateTime.of(2023, 3, 12, 19, 5).atZone(bolge).toInstant().toEpochMilli()
+        val simdi = System.currentTimeMillis()
+        val sessiz = java.time.LocalDate.of(2024, 3, 10).atStartOfDay(bolge).toInstant().toEpochMilli() ..
+            java.time.LocalDate.of(2024, 7, 18).atStartOfDay(bolge).toInstant().toEpochMilli()
+        val l = mutableListOf<com.erkan.hat.Kayit>()
+        var z = bas
+        while (z < simdi) {
+            if (z !in sessiz) {
+                val t = r.nextFloat()
+                val tur = if (t < 0.12f) com.erkan.hat.KayitTuru.CEVAPSIZ else if (t < 0.55f) com.erkan.hat.KayitTuru.GELEN else com.erkan.hat.KayitTuru.GIDEN
+                val sure = if (tur == com.erkan.hat.KayitTuru.CEVAPSIZ) 0 else 20 + (r.nextFloat() * r.nextFloat() * 1500).toInt()
+                l += com.erkan.hat.Kayit("05447428205", "Murat Altınel", tur, z, sure)
+            }
+            z += ((2 + r.nextInt(9)) * 86_400_000L) + r.nextInt(36_000_000)
+        }
+        l += com.erkan.hat.Kayit("05447428205", "Murat Altınel", com.erkan.hat.KayitTuru.GELEN,
+            java.time.LocalDateTime.of(2024, 8, 14, 22, 41).atZone(bolge).toInstant().toEpochMilli(), 4328)
+        val notlar = listOf(
+            com.erkan.hat.Not(java.time.LocalDateTime.of(2024, 8, 14, 23, 55).atZone(bolge).toInstant().toEpochMilli(), "Taşınma işi konuşuldu, eylül sonu yardım edeceğim."),
+            com.erkan.hat.Not(java.time.LocalDateTime.of(2023, 11, 2, 18, 0).atZone(bolge).toInstant().toEpochMilli(), "Kira sözleşmesini gönderecek."),
+            com.erkan.hat.Not(java.time.LocalDateTime.of(2025, 4, 20, 12, 0).atZone(bolge).toInstant().toEpochMilli(), "Bayramda ziyaret."))
+        val liste = l.sortedByDescending { it.zaman }
+        return liste to seritHesapla(liste, notlar, "--06-20", simdi)!!
+    }
+
+    @Test fun kisiSeridi() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        Gorunum.iliskiSeridi = true
+        val (l, v) = seritOrnegi()
+        kural.cek("$on-kisi-serit", ms = 1500) {
+            KisiEkrani("Murat Altınel", "05447428205", l, false, geri = {}, ara = {}, mesaj = {}, favoriDegistir = {}, seritOrnek = v)
+        }
+    }
+
+    @Test fun kisiSeritSayfasi() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        val (_, v) = seritOrnegi()
+        kural.cek("$on-kisi-serit-sayfa") { SeritSayfasi("Murat Altınel", v, {}) {} }
+    }
+
+    @Test fun kisiSeritGunu() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        val (_, v) = seritOrnegi()
+        kural.cek("$on-kisi-serit-gun") {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(Renk.Yuzey2)) {
+                GunKarti("Murat Altınel", v.enUzun!!, v) {}
+            }
+        }
+    }
+
     @Test fun kisiMica() {
         gorunumuHazirla(ArkaPlan.MICA)
         kural.cek("$on-kisi-mica") {

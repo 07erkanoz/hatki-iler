@@ -79,6 +79,8 @@ private val tarihSaat = DateTimeFormatter.ofPattern("d MMMM HH:mm")
 fun KisiEkrani(
     ad: String, numara: String, kayitlar: List<Kayit>, favori: Boolean,
     geri: () -> Unit, ara: () -> Unit, mesaj: (() -> Unit)?, favoriDegistir: () -> Unit,
+    /** Yalnız ekran görüntüsü testleri: ilişki şeridinin hazır verisi. */
+    seritOrnek: SeritVerisi? = null,
 ) {
     val ctx = LocalContext.current
     val renk = Renk.kisi(ad)
@@ -196,6 +198,7 @@ fun KisiEkrani(
                 Box(Modifier.size(1.dp, 74.dp).background(Renk.Cizgi3))
                 Sayi(Modifier.weight(1f), "$cevapsiz", stringResource(R.string.cevapsiz).lowercase(), Renk.KirmiziAcik)
             }
+            if (Gorunum.iliskiSeridi) IliskiSeridi(ad, numara, kisiId, kayitlar, ara, seritOrnek)
             AramaGrafigi(kayitlar)
             // Görevler, notlar ve son aramalar tek akışta (notlar burada silinir).
             KisiZamanCizelgesi(numara, kayitlar)

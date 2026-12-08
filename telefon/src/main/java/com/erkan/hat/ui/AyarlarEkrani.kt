@@ -268,6 +268,11 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             )
             AyarBolumu.KAYIT -> listOf(
                 {
+                    Baslik(stringResource(R.string.ayar_kisi_sayfasi))
+                    Grup {
+                        Anahtar(stringResource(R.string.iliski_seridi), stringResource(R.string.iliski_seridi_aciklama),
+                            Gorunum.iliskiSeridi) { Gorunum.iliskiSeridi = it }
+                    }
                     Baslik(stringResource(R.string.kayit_varsayilan_yer))
                     Kart {
                         Column {

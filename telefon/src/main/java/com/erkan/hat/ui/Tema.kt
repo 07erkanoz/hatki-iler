@@ -98,6 +98,7 @@ object Gorunum {
     private val _kumDakika = mutableIntStateOf(10)
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
+    private val _iliskiSeridi = mutableStateOf(false)
     private val _tamEkran = mutableStateOf(false)
     private val _vurgu = mutableIntStateOf(0)
     private val _duvarVurgu = mutableStateOf(false)
@@ -139,6 +140,7 @@ object Gorunum {
         _kumDakika.intValue = Tercih.sayi("kum_dakika", 10).coerceIn(1, 120)
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
+        _iliskiSeridi.value = Tercih.sayi("iliski_seridi", 0) == 1
         // Telefon kullanılırken gelen arama: One UI gibi varsayılan yüzen pencere. Eski "tam_ekran" tercihi varsayılanı
         // tam ekrandı ve çoğu kullanıcı hiç değiştirmedi; yeni anahtarla herkes yüzen pencereden başlar.
         _tamEkran.value = Tercih.sayi("kullanirken_tam_ekran", 0) == 1
@@ -305,6 +307,11 @@ object Gorunum {
     var buyukAvatar: Boolean
         get() = _buyukAvatar.value
         set(v) { _buyukAvatar.value = v; Tercih.sayiYaz("buyuk_avatar", if (v) 1 else 0) }
+
+    /** Kişi sayfasında ilişki şeridi (varsayılan kapalı). */
+    var iliskiSeridi: Boolean
+        get() = _iliskiSeridi.value
+        set(v) { _iliskiSeridi.value = v; Tercih.sayiYaz("iliski_seridi", if (v) 1 else 0) }
 }
 
 enum class ArkaPlan { DUZ, DUVAR, BULANIK, MICA }
