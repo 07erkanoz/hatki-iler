@@ -1,5 +1,7 @@
 package com.erkan.hat.ui
 
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.erkan.hat.EkranDurusu
@@ -31,6 +33,20 @@ open class KapakEkranlariTest {
     private fun aramalar(ad: String) = kural.cek("$on-$ad") {
         AramalarEkrani(Ornek.gecmis, Ornek.rehber, hazir = true, eksikIzin = false, sadeceCevapsiz = false,
             filtreDegistir = {}, arama = "", aramaDegistir = {}, kisiAc = {}, ayarlarAc = {})
+    }
+
+    /** Liste kaydırılınca beliren küçük başlık çubuğu, Mica'da. */
+    @Test fun aramalarMicaKaydirilmis() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        kural.mainClock.autoAdvance = false
+        kural.setContent { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().arkaPlanZemini()) {
+            AramalarEkrani(Ornek.gecmis, Ornek.rehber, hazir = true, eksikIzin = false, sadeceCevapsiz = false,
+                filtreDegistir = {}, arama = "", aramaDegistir = {}, kisiAc = {}, ayarlarAc = {})
+        } }
+        kural.mainClock.advanceTimeBy(900)
+        kural.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
+        kural.mainClock.advanceTimeBy(1500)
+        kural.onRoot().captureRoboImage("build/ekranlar/$on-aramalar-mica-kaydirilmis.png")
     }
 
     @Test fun rehber() { gorunumuHazirla(); kural.cek("$on-rehber") { RehberEkrani(Ornek.rehber, {}, {}) } }

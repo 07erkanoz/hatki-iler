@@ -22,6 +22,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.unit.toSize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +88,14 @@ fun BuyukBaslik(
 fun KucukBaslik(gorunur: Boolean, baslik: String, modifier: Modifier = Modifier, sag: (@Composable () -> Unit)? = null) {
     AnimatedVisibility(gorunur, modifier, enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 3 },
         exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 3 }) {
-        Column(Modifier.fillMaxWidth().background(Renk.Cubuk)) {
+        // Mica'da çubuk, arkadaki Mica'nın kendi parçasını çizer: liste altında kaybolur, ayrı koyu bir şerit görünmez.
+        var konum by remember { mutableStateOf(Offset.Zero) }
+        var kok by remember { mutableStateOf(Size.Zero) }
+        val mica = Gorunum.saydam && Gorunum.arkaPlan == ArkaPlan.MICA
+        Column(Modifier.fillMaxWidth().then(if (mica) Modifier.clipToBounds()
+            .onGloballyPositioned { c -> konum = c.positionInRoot(); kok = c.findRootCoordinates().size.toSize() }
+            .drawBehind { if (kok != Size.Zero) translate(-konum.x, -konum.y) { micaCiz(Gorunum.koyuluk / 100f, kok) } }
+            else Modifier.background(Renk.Cubuk))) {
             Row(Modifier.statusBarsPadding().height(54.dp).fillMaxWidth().padding(start = 24.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(baslik, style = yazi(20.sp, 800, Renk.Metin, (-0.4).sp), maxLines = 1, modifier = Modifier.weight(1f))
