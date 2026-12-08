@@ -99,6 +99,7 @@ object Gorunum {
     private val _yuvarlak = mutableStateOf(true)
     private val _buyukAvatar = mutableStateOf(true)
     private val _iliskiSeridi = mutableStateOf(false)
+    private val _avatarIzi = mutableStateOf(false)
     private val _tamEkran = mutableStateOf(false)
     private val _vurgu = mutableIntStateOf(0)
     private val _duvarVurgu = mutableStateOf(false)
@@ -141,6 +142,7 @@ object Gorunum {
         _yuvarlak.value = Tercih.sayi("yuvarlak", 1) == 1
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
         _iliskiSeridi.value = Tercih.sayi("iliski_seridi", 0) == 1
+        _avatarIzi.value = Tercih.sayi("avatar_izi", 0) == 1
         // Telefon kullanılırken gelen arama: One UI gibi varsayılan yüzen pencere. Eski "tam_ekran" tercihi varsayılanı
         // tam ekrandı ve çoğu kullanıcı hiç değiştirmedi; yeni anahtarla herkes yüzen pencereden başlar.
         _tamEkran.value = Tercih.sayi("kullanirken_tam_ekran", 0) == 1
@@ -312,6 +314,10 @@ object Gorunum {
     var iliskiSeridi: Boolean
         get() = _iliskiSeridi.value
         set(v) { _iliskiSeridi.value = v; Tercih.sayiYaz("iliski_seridi", if (v) 1 else 0) }
+    /** Fotoğrafı olmayan kişinin avatarında baş harfler yerine kişinin Hat izi ([HatIzi]). Varsayılan kapalı. */
+    var avatarIzi: Boolean
+        get() = _avatarIzi.value
+        set(v) { _avatarIzi.value = v; Tercih.sayiYaz("avatar_izi", if (v) 1 else 0) }
 }
 
 enum class ArkaPlan { DUZ, DUVAR, BULANIK, MICA }
@@ -465,6 +471,8 @@ fun Avatar(ad: String, boyut: Dp, sekil: Shape = CircleShape, yaziBoyutu: TextUn
     val foto = kisiFotosu(ad, numara)
     val harfler = bashHarfler(ad)
     val adsiz = harfler == "#"
+    // Hat izi açıksa fotoğrafsız (adı olan) kişide harfler yerine kişinin izi; numara verilmemişse rehberdeki numarası.
+    val iz = if (foto == null && !adsiz && Gorunum.avatarIzi) izAnahtari(ad, numara) else null
     // Fotoğrafsız kişi: kendi renginde yumuşak degrade, baş harfler aynı tonun koyusuyla. Adsız numara: kişi silueti.
     val renk = if (adsiz) Color(0xFF8E9AAF) else Renk.kisi(ad)
     val on = if (yaziRengi != Color.Unspecified) yaziRengi else androidx.compose.ui.graphics.lerp(renk, Color.Black, 0.68f)
@@ -472,20 +480,29 @@ fun Avatar(ad: String, boyut: Dp, sekil: Shape = CircleShape, yaziBoyutu: TextUn
         modifier
             .size(boyut)
             .clip(sekil)
-            .background(Brush.linearGradient(listOf(
+            .then(if (iz != null) Modifier.background(izZemini(iz)) else Modifier.background(Brush.linearGradient(listOf(
                 androidx.compose.ui.graphics.lerp(renk, Color.White, 0.18f),
                 androidx.compose.ui.graphics.lerp(renk, Color.Black, 0.12f),
-            ))),
+            )))),
         contentAlignment = Alignment.Center
     ) {
         when {
             foto != null -> androidx.compose.foundation.Image(foto, null, Modifier.matchParentSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            iz != null -> IzAvatarIci(iz, boyut, Modifier.matchParentSize())
             adsiz -> Ikon(Simge.KISI_DOLU, on, boyut * 0.56f, dolu = true)
             else -> androidx.compose.material3.Text(harfler, style = yazi(yaziBoyutu, kalinlik, on))
         }
-        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.14f), sekil))
+        Box(Modifier.matchParentSize().border(1.dp, if (iz != null) HatIzi.renk(iz).copy(alpha = 0.33f) else Color.White.copy(alpha = 0.14f), sekil))
     }
+}
+
+/** İzin anahtarı: verilen numara, yoksa addan bulunan kişinin numarası, o da yoksa ad. */
+@Composable
+internal fun izAnahtari(ad: String, numara: String?): String {
+    if (!numara.isNullOrBlank()) return numara
+    val rehber by com.erkan.hat.Telefon.rehber.collectAsState()
+    return remember(ad, rehber) { com.erkan.hat.Telefon.kisiAdla(ad)?.numara ?: ad }
 }
 
 @Composable

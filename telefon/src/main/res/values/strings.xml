@@ -321,6 +321,13 @@
     <string name="engelli_aradi">Engelli aradı</string>
     <string name="arka_hat">Hat çizgisi</string>
     <string name="arka_hat_aciklama">Görüşme ekranındaki çizgi zil gibi atar.</string>
+    <string name="arka_iz">Hat izi</string>
+    <string name="arka_iz_aciklama">Arayanın kendi çizgisi ve rengi ekranı keser, zil gibi atar.</string>
+    <string name="kisi_gorseli">Kişi görseli</string>
+    <string name="secim_fotosuz">Fotoğrafsız kişi</string>
+    <string name="fotosuz_harf">Baş harfler</string>
+    <string name="fotosuz_iz">Hat izi</string>
+    <string name="fotosuz_aciklama">Hat izi: her numaradan hep aynı çıkan, kişiye özel bir çizgi ve renk. Rehber, geçmiş, kişi sayfası ve arama ekranlarında harflerin yerine geçer; fotoğrafı olan kişi fotoğrafla kalır.</string>
     <string name="son_30_gun_baslik">Son 30 gün</string>
     <string name="grafik_alt">%1$d görüşme · %2$d cevapsız</string>
     <string name="ortalama">Ortalama</string>

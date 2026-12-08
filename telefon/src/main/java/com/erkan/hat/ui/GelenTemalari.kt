@@ -44,6 +44,8 @@ enum class GelenArka(@param:StringRes val ad: Int, @param:StringRes val aciklama
     ISIK(R.string.arka_isik, R.string.arka_isik_aciklama),
     /** Görüşme ekranındaki boydan boya çizgi gelen aramada zil gibi atar. Sona eklendi: sıra numaraları korunur. */
     HAT(R.string.arka_hat, R.string.arka_hat_aciklama),
+    /** Arayan kişinin kendi Hat izi ([HatIzi]) ve rengi ekranı boydan boya keser, zil ritmiyle atar. */
+    IZ(R.string.arka_iz, R.string.arka_iz_aciklama),
 }
 
 enum class GelenCevaplama(@param:StringRes val ad: Int) {
@@ -51,6 +53,9 @@ enum class GelenCevaplama(@param:StringRes val ad: Int) {
     YUVARLAK(R.string.cevap_dugme),
     GENIS(R.string.cevap_genis),
 }
+
+/** Önizlemelerde (numara yokken) çizilen örnek iz. */
+internal const val ORNEK_IZ = "05323979400"
 
 @Composable
 internal fun GelenTemaZemini(
@@ -66,6 +71,8 @@ internal fun GelenTemaZemini(
     odakMerkez: Offset? = null,
     /** Düğmeler buzlu camken: fotoğrafın altı tamamen kararmaz, cam altındaki fotoğrafı gösterir (video afişindeki gibi). */
     camliKarartma: Boolean = false,
+    /** Hat izi temasında izi çizilecek numara; yoksa (ör. Ayarlar'daki küçük önizleme) örnek bir iz. */
+    iz: String? = null,
 ) {
     val dalga = if (hareketli) {
         rememberInfiniteTransition(label = "çağrı teması").animateFloat(0f, 1f,
@@ -76,10 +83,11 @@ internal fun GelenTemaZemini(
     val temaRengi = when (tema) {
         GelenArka.YORUNGE -> Color(0xFF849BCF)
         GelenArka.ISIK -> Color(0xFF548F88)
+        GelenArka.IZ -> if (iz == null) HatIzi.renk(ORNEK_IZ) else renk
         else -> renk
     }
     // Hat çizgisi için kesintisiz zaman (12 sn'lik evre her turda başa sardığından çizgi zıplardı).
-    val hatZamani = if (tema == GelenArka.HAT) {
+    val hatZamani = if (tema == GelenArka.HAT || tema == GelenArka.IZ) {
         val z = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         LaunchedEffect(hareketli) {
             if (!hareketli) return@LaunchedEffect
@@ -145,6 +153,14 @@ internal fun GelenTemaZemini(
                     drawLine(Renk.Nane.copy(alpha = 0.14f), Offset(alan.left, merkez.y), Offset(alan.right, merkez.y), 1.dp.toPx())
                     drawPath(yol, Renk.Nane.copy(alpha = 0.2f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
                     drawPath(yol, Renk.Nane, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                GelenArka.IZ -> {
+                    drawCircle(isik, yaricap, merkez)
+                    val t = hatZamani?.floatValue ?: 0f
+                    val zil = if (hareketli) 0.45f + 0.55f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.8f
+                    val numara = iz ?: ORNEK_IZ
+                    izCiz(numara, alan.left, alan.width, merkez.y, minOf(150.dp.toPx() * 0.5f, alan.height * 0.2f) * zil,
+                        kalinlik = minOf(2.6.dp.toPx(), alan.height * 0.03f), t = if (hareketli) t else 0f, renk = temaRengi)
                 }
                 else -> drawCircle(isik, yaricap, merkez)
             }
