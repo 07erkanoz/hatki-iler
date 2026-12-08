@@ -100,6 +100,8 @@ object Gorunum {
     private val _buyukAvatar = mutableStateOf(true)
     private val _iliskiSeridi = mutableStateOf(false)
     private val _avatarIzi = mutableStateOf(false)
+    private val _atmosfer = mutableStateOf(false)
+    private val _atmosferAfis = mutableStateOf(false)
     private val _tamEkran = mutableStateOf(false)
     private val _vurgu = mutableIntStateOf(0)
     private val _duvarVurgu = mutableStateOf(false)
@@ -143,6 +145,8 @@ object Gorunum {
         _buyukAvatar.value = Tercih.sayi("buyuk_avatar", 1) == 1
         _iliskiSeridi.value = Tercih.sayi("iliski_seridi", 0) == 1
         _avatarIzi.value = Tercih.sayi("avatar_izi", 0) == 1
+        _atmosfer.value = Tercih.sayi("atmosfer", 0) == 1
+        _atmosferAfis.value = Tercih.sayi("atmosfer_afis", 0) == 1
         // Telefon kullanılırken gelen arama: One UI gibi varsayılan yüzen pencere. Eski "tam_ekran" tercihi varsayılanı
         // tam ekrandı ve çoğu kullanıcı hiç değiştirmedi; yeni anahtarla herkes yüzen pencereden başlar.
         _tamEkran.value = Tercih.sayi("kullanirken_tam_ekran", 0) == 1
@@ -318,6 +322,14 @@ object Gorunum {
     var avatarIzi: Boolean
         get() = _avatarIzi.value
         set(v) { _avatarIzi.value = v; Tercih.sayiYaz("avatar_izi", if (v) 1 else 0) }
+    /** Atmosfer: gelen aramada temanın zemini günün saatine göre gökyüzü olur. */
+    var atmosfer: Boolean
+        get() = _atmosfer.value
+        set(v) { _atmosfer.value = v; Tercih.sayiYaz("atmosfer", if (v) 1 else 0) }
+    /** Atmosfer açıkken afişin ve videonun üstüne de saatin ışığı düşer. */
+    var atmosferAfis: Boolean
+        get() = _atmosferAfis.value
+        set(v) { _atmosferAfis.value = v; Tercih.sayiYaz("atmosfer_afis", if (v) 1 else 0) }
 }
 
 enum class ArkaPlan { DUZ, DUVAR, BULANIK, MICA }

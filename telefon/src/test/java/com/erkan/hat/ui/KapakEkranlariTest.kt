@@ -620,6 +620,60 @@ open class KapakEkranlariTest {
             AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.HAKKINDA) { _, _, _ -> }
         }
     }
+
+    /** Atmosfer: saat sabitlenir (İstanbul), ayar açılır; test bitince eski hâline döner. */
+    private fun atmosferli(an: String, afis: Boolean = false, cek: () -> Unit) {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").apply { timeZone = java.util.TimeZone.getTimeZone("Europe/Istanbul") }
+        Atmosfer.sabitZaman = f.parse(an)!!.time
+        Atmosfer.sabitDilim = java.util.TimeZone.getTimeZone("Europe/Istanbul")
+        Gorunum.atmosfer = true
+        Gorunum.atmosferAfis = afis
+        try { cek() } finally {
+            Gorunum.atmosfer = false; Gorunum.atmosferAfis = false
+            Atmosfer.sabitZaman = null; Atmosfer.sabitDilim = null
+        }
+    }
+
+    private fun atmosferGelen(ad: String, an: String, arka: GelenArka = GelenArka.HALKA, mica: Boolean = false) {
+        gorunumuHazirla(if (mica) ArkaPlan.MICA else ArkaPlan.DUZ)
+        atmosferli(an) { kural.cek("$on-atmosfer-$ad") {
+            GelenEkrani("AŞKIM", "05550000000", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = arka)
+        } }
+    }
+
+    @Test fun atmosferSabah() = atmosferGelen("sabah", "2026-11-20 08:00")
+    @Test fun atmosferOgle() = atmosferGelen("ogle", "2026-11-20 13:10")
+    @Test fun atmosferAksam() = atmosferGelen("aksam", "2026-11-20 17:25")
+    @Test fun atmosferGece() = atmosferGelen("gece", "2026-11-14 19:40")
+    @Test fun atmosferGeceDolunay() = atmosferGelen("gece-ay", "2026-11-22 02:15")
+    @Test fun atmosferAksamMica() = atmosferGelen("aksam-mica", "2026-11-20 17:25", mica = true)
+    @Test fun atmosferIzGece() = atmosferGelen("iz-gece", "2026-11-14 19:40", arka = GelenArka.IZ)
+
+    private fun atmosferAfis(ad: String, an: String, genel: Boolean) {
+        gorunumuHazirla()
+        com.erkan.hat.Afisler.baslat(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        com.erkan.hat.Afisler.ekranStili = com.erkan.hat.AfisEkrani.KENAR
+        com.erkan.hat.Afisler.afisRengi = false
+        val ornek = if (genel) genelOrnek()
+            else javaClass.getResourceAsStream("/portre-ornek.png")!!.use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap()
+        atmosferli(an, afis = true) { kural.cek("$on-atmosfer-afis-$ad") {
+            if (genel) GelenEkrani("AŞKIM", "05550000000", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HALKA, genelOrnek = ornek)
+            else GelenEkrani("AŞKIM", "05550000000", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.HALKA, ozelOrnek = ornek)
+        } }
+    }
+
+    @Test fun ayarlarGelenAtmosfer() {
+        gorunumuHazirla()
+        atmosferli("2026-11-20 17:25") { kural.cek("$on-ayarlar-gelen-atmosfer") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.GELEN) { _, _, _ -> }
+        } }
+    }
+
+    @Test fun atmosferAfisSabah() = atmosferAfis("sabah", "2026-11-20 08:00", genel = false)
+    @Test fun atmosferAfisAksam() = atmosferAfis("aksam", "2026-11-20 17:25", genel = false)
+    @Test fun atmosferAfisGece() = atmosferAfis("gece", "2026-11-14 19:40", genel = false)
+    @Test fun atmosferGenelGece() = atmosferAfis("genel-gece", "2026-11-14 19:40", genel = true)
+    @Test fun atmosferGenelOgle() = atmosferAfis("genel-ogle", "2026-11-20 13:10", genel = true)
 }
 
 /** Fold iç ekran (geniş) boyutu: aynı ekranlar. */

@@ -977,4 +977,8 @@
     <string name="serit_onceki">Bir önceki görüşmeden %d gün sonra</string>
     <string name="serit_gunun_notu">O günün notu</string>
     <string name="serit_ayni_hafta">Aynı hafta</string>
+    <string name="atmosfer">Saate göre ışık</string>
+    <string name="atmosfer_aciklama">Temanın zemini günün saatine göre gökyüzü olur: sabah, gün batımı, gece</string>
+    <string name="atmosfer_afis">Afiş ve videoda da</string>
+    <string name="atmosfer_afis_aciklama">Afişin ya da videonun üstüne yalnız saatin ışığı düşer</string>
 </resources>

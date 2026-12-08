@@ -96,7 +96,10 @@ internal fun GelenTemaZemini(
         }
         z
     } else null
-    Box((if (yalnizCizim) modifier else modifier.background(zemin)).drawWithCache {
+    // Atmosfer: zemin, saatin gökyüzü olur; temanın kendi çizimi (ışık, halka, iz) onun üstünde oynar.
+    val gok = if (Gorunum.atmosfer && !yalnizCizim) rememberGok() else null
+    Box((if (yalnizCizim) modifier else modifier.background(zemin))
+        .then(if (gok != null) Modifier.atmosferGoku(gok, if (Gorunum.saydam) 0.62f else 1f) else Modifier).drawWithCache {
         val alan = odak ?: androidx.compose.ui.geometry.Rect(Offset.Zero, size)
         val merkez = odakMerkez ?: Offset(alan.left + alan.width * 0.5f, alan.top + alan.height * 0.40f)
         val yaricap = (alan.minDimension * 0.82f).coerceAtLeast(1f)
@@ -112,7 +115,7 @@ internal fun GelenTemaZemini(
         onDrawBehind {
             val konum = dalga?.value ?: 0.14f
             val evre = konum * (2 * PI).toFloat()
-            if (!yalnizCizim) drawRect(altZemin)
+            if (!yalnizCizim && gok == null) drawRect(altZemin)
             when (tema) {
                 GelenArka.YORUNGE -> {
                     drawCircle(isik, yaricap, merkez)
