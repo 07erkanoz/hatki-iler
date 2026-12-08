@@ -37,10 +37,10 @@ fun Modifier.arkaPlanZemini(): Modifier = drawBehind {
 }
 
 /** Mica: temanın zemini üstünde duvar kâğıdı renklerinden yumuşak lekeler ve koyuluk katmanı. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.micaCiz(koyu: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.micaCiz(koyu: Float, size: androidx.compose.ui.geometry.Size = this.size) {
     val r = Gorunum.duvarRenkleri.ifEmpty { listOf(Renk.Nane, Renk.Bebek) }
         .map { lerp(it, Color.Black, 0.35f) }
-    drawRect(Renk.Zemin)
+    drawRect(Renk.Zemin, size = size)
     // Renkler ekranın köşelerinden yayılan büyük, yumuşak lekeler; desen değil yalnız renk havası.
     val boyut = size.maxDimension
     val merkezler = listOf(Offset(size.width * 0.15f, size.height * 0.1f), Offset(size.width * 0.95f, size.height * 0.45f),
@@ -49,7 +49,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.micaCiz(koyu: Float
         val c = merkezler[i]
         drawCircle(Brush.radialGradient(listOf(renk.copy(alpha = 0.95f), renk.copy(alpha = 0f)), c, boyut * 0.75f), boyut * 0.75f, c)
     }
-    drawRect(Color.Black.copy(alpha = (koyu * 0.9f).coerceIn(0f, 0.92f)))
+    drawRect(Color.Black.copy(alpha = (koyu * 0.9f).coerceIn(0f, 0.92f)), size = size)
 }
 
 /**
