@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1361,7 +1362,16 @@ private fun GuncellemeAyari() {
 private fun Hakkinda(surum: String, guncelleme: () -> Unit) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_on), null, Modifier.size(112.dp))
+        // Simgenin iki katmanı: nane zemin (başlatıcıdaki gibi, burada daire) ve ön katman. Daire görünür alanın
+        // boyunda: 108'lik tuvalin ortadaki 72'si.
+        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(112.dp * 72f / 108f).clip(CircleShape), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_arka), null,
+                    Modifier.requiredSize(112.dp))
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_on), null,
+                    Modifier.requiredSize(112.dp))
+            }
+        }
         Text(stringResource(R.string.app_name), style = yazi(26.sp, 800))
         Text(stringResource(R.string.surum, surum) + " · " + com.erkan.hat.BuildConfig.DERLEME,
             style = yazi(13.5.sp, 550, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))

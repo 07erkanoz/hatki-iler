@@ -442,10 +442,16 @@ private fun Uygulama() {
             val n = kisi ?: return@AnimatedVisibility
             val k = numaraAnahtari(n)
             @Suppress("UNUSED_EXPRESSION") favoriSurum
+            // Düzenleme ekranı kişi sayfasının üstünde açılır; saydam arka planda (Mica / duvar kâğıdı) iki sayfa üst üste
+            // binmesin diye düzenleme açıkken kişi sayfası gizlenir.
+            val kisiGorunurluk by androidx.compose.animation.core.animateFloatAsState(
+                if (duzenleId != 0L) 0f else 1f, tween(220), label = "kisi")
             CompositionLocalProvider(LocalAcilis provides remember(n) { SystemClock.uptimeMillis() }) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = kisiGorunurluk }) {
             KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) && !com.erkan.hat.ui.KayitSilme.gizliMi(it) }, Telefon.favoriMi(n),
                 geri = { kisi = null }, ara = { ara(n) }, mesaj = { mesajGonder(ctx, n) },
                 favoriDegistir = { Telefon.favoriDegistir(n); favoriSurum++ })
+            }
             }
         }
 
