@@ -181,6 +181,49 @@ open class KapakEkranlariTest {
         }
     }
 
+    @Test fun gelenTemaIz() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-tema-iz") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.IZ)
+        }
+    }
+
+    @Test fun gelenTemaIzMica() {
+        gorunumuHazirla(ArkaPlan.MICA)
+        kural.cek("$on-gelen-tema-iz-mica") {
+            GelenEkrani("Murat Altınel", "05447428205", 1, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.IZ)
+        }
+    }
+
+    /** Hat izi avatarları: fotoğrafsız kişilerde harf yerine iz. */
+    @Test fun rehberIz() {
+        gorunumuHazirla()
+        izli { kural.cek("$on-rehber-iz") { RehberEkrani(Ornek.rehber, {}, {}) } }
+    }
+
+    @Test fun aramalarIz() { gorunumuHazirla(); izli { aramalar("aramalar-iz") } }
+
+    /** Tercih testler arasında kalıcı: açılan ayar öteki ekranlara sızmasın. */
+    private fun izli(cek: () -> Unit) {
+        Gorunum.avatarIzi = true
+        try { cek() } finally { Gorunum.avatarIzi = false }
+    }
+
+    @Test fun kisiIz() {
+        gorunumuHazirla()
+        izli { kural.cek("$on-kisi-iz") {
+            KisiEkrani("Murat Altınel", "05447428205", Ornek.gecmis.filter { it.ad == "Murat Altınel" }, false,
+                geri = {}, ara = {}, mesaj = {}, favoriDegistir = {})
+        } }
+    }
+
+    @Test fun ayarlarTemaIz() {
+        gorunumuHazirla()
+        izli { kural.cek("$on-ayarlar-tema-iz") {
+            AyarlarEkrani("0.3.2", onizlemeAcik = false, kapat = {}, ilkBolum = AyarBolumu.TEMA) { _, _, _ -> }
+        } }
+    }
+
     /** Kişiye özel resim afişi (uydurma portre) ve Ayarlar > Arama görselleri > Afiş ekranı seçimi. */
     private fun ozelAfis(ad: String, stil: com.erkan.hat.AfisEkrani, renk: Boolean = false, arka: GelenArka = GelenArka.HALKA) {
         gorunumuHazirla()

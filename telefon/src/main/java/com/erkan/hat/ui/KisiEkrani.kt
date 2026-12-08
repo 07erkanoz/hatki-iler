@@ -134,8 +134,16 @@ fun KisiEkrani(
         Column(Modifier.fillMaxSize().verticalScroll(kaydirma).statusBarsPadding().padding(top = 8.dp, bottom = 110.dp)) {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Hat izi açık ve fotoğraf yoksa: kişinin izi avatarın arkasından sayfayı boydan boya, soluk geçer.
+                val sayfaIzi = foto == null && Gorunum.avatarIzi && bashHarfler(ad) != "#"
+                val ekranEni = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
                 Avatar(ad, 128.dp, CircleShape, 44.sp, Color(0xFF0A1A24), 800,
                     Modifier.kaydirmayla().graphicsLayer { alpha = pop.value.coerceAtMost(1f); val s = 0.82f + 0.18f * pop.value; scaleX = s; scaleY = s }
+                        .then(if (sayfaIzi) Modifier.drawBehind {
+                            val en = ekranEni.toPx()
+                            izCiz(numara, size.width / 2 - en / 2, en, size.height / 2, 52.dp.toPx(), 2.6.dp.toPx(),
+                                isik = false, saydamlik = 0.4f)
+                        } else Modifier)
                         .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black), numara = numara)
                 Spacer(Modifier.height(16.dp))
                 Text(ad, style = yazi(30.sp, 800, Renk.Metin, (-0.9).sp), textAlign = TextAlign.Center,

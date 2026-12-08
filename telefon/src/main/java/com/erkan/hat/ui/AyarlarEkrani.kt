@@ -386,6 +386,12 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                         Text(stringResource(R.string.vurgu_aciklama), style = yazi(12.sp, 500, Renk.Soluk).copy(lineHeight = 17.sp))
                         DuvarVurgusuSatiri()
                     }
+                    Baslik(stringResource(R.string.kisi_gorseli))
+                    Grup {
+                        Secim(stringResource(R.string.secim_fotosuz), listOf(R.string.fotosuz_harf, R.string.fotosuz_iz),
+                            if (Gorunum.avatarIzi) 1 else 0, aciklama = stringResource(R.string.fotosuz_aciklama)) { Gorunum.avatarIzi = it == 1 }
+                        if (Gorunum.avatarIzi) IzOrnekleri()
+                    }
                 },
                 { ArkaPlanAyarlari() },
                 {
@@ -1710,4 +1716,17 @@ private fun YedekAyarlari() {
         }
     }
     geriKaynak?.let { GeriYuklemeSayfasi(it, { geriKaynak = null }) }
+}
+
+/** Hat izi seçiliyken birkaç örnek numaranın izi: seçeneğin neye benzediği görünsün. */
+@Composable
+private fun IzOrnekleri() {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        listOf("05323979400", "05447428205", "05368608991", "05321112233", "05301112233").forEach { n ->
+            Box(Modifier.size(46.dp).clip(CircleShape).background(izZemini(n))
+                .border(1.dp, HatIzi.renk(n).copy(alpha = 0.33f), CircleShape)) {
+                IzAvatarIci(n, 46.dp, Modifier.matchParentSize())
+            }
+        }
+    }
 }

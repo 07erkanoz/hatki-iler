@@ -319,6 +319,13 @@
     <string name="engelli_aradi">Blocked call</string>
     <string name="arka_hat">Hat line</string>
     <string name="arka_hat_aciklama">The call screen line pulses like a ringtone.</string>
+    <string name="arka_iz">Hat trace</string>
+    <string name="arka_iz_aciklama">The caller\'s own line and colour cross the screen and pulse like a ringtone.</string>
+    <string name="kisi_gorseli">Contact picture</string>
+    <string name="secim_fotosuz">Contacts without a photo</string>
+    <string name="fotosuz_harf">Initials</string>
+    <string name="fotosuz_iz">Hat trace</string>
+    <string name="fotosuz_aciklama">Hat trace: a line and colour made from each number, always the same for that number. It replaces initials in contacts, history, the contact page and call screens; contacts with a photo keep their photo.</string>
     <string name="son_30_gun_baslik">Last 30 days</string>
     <string name="grafik_alt">%1$d calls · %2$d missed</string>
     <string name="ortalama">Average</string>

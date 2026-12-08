@@ -133,7 +133,7 @@ fun GelenEkrani(
      */
     giden: (@Composable (Boolean) -> Unit)? = null,
 ) {
-    val renk = Renk.kisi(ad)
+    val renk = if (arka == GelenArka.IZ) HatIzi.renk(numara) else Renk.kisi(ad)
     val yogunluk = LocalDensity.current
     val dokunma = LocalHapticFeedback.current
     val gorunum = LocalView.current
@@ -222,7 +222,7 @@ fun GelenEkrani(
     )) {
         GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
             if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez,
-            camliKarartma = stil != null && cam != null)
+            camliKarartma = stil != null && cam != null, iz = numara)
         if (yuzOdakli && foto != null) {
             // Video yalnız sol tarafta oynar; düğmelerin camı ekranı dolduran kapak resminden alınır.
             YuzOdakliAfis(foto, video, afis?.baslangicMs ?: 0, Modifier.fillMaxSize())
@@ -234,8 +234,8 @@ fun GelenEkrani(
         // avatar ortada durduğu için temanın kendi çizimi (yörünge, hat çizgisi, ışık) zeminsiz olarak, normal
         // temadaki yerinde çizilir; halka ve nabız avatarın çevresinde zaten çizilir.
         if (genelMi && foto != null) GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-            null, Modifier.fillMaxSize(), yalnizCizim = true, odak = odak, odakMerkez = odakMerkez)
-        else if (stil == com.erkan.hat.AfisEkrani.KLASIK) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize())
+            null, Modifier.fillMaxSize(), yalnizCizim = true, odak = odak, odakMerkez = odakMerkez, iz = numara)
+        else if (stil == com.erkan.hat.AfisEkrani.KLASIK) AfisAnimasyonu(arka, renk, hareketli, Modifier.fillMaxSize(), numara)
         else if (stil == com.erkan.hat.AfisEkrani.KENAR) KenarIsigi(vurgu, hareketli, Modifier.fillMaxSize())
         if (flas != null) Box(Modifier.fillMaxSize().drawBehind {
             val evre = flas.value
@@ -293,7 +293,9 @@ fun GelenEkrani(
                 val kisa = maxHeight < 238.dp
                 val gorselBoyut = minOf(300.dp, maxWidth, maxHeight * 0.66f)
                 val avatarGoster = !tamEkranGorsel && maxHeight >= 140.dp
-                val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK || arka == GelenArka.HAT
+                val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK || arka == GelenArka.HAT || arka == GelenArka.IZ
+                // Hat izi temasında fotoğrafsız kişinin avatarı yok: ekranı boydan boya kesen iz onun yerini alır.
+                val izYalniz = arka == GelenArka.IZ && kisiFotosu(ad, numara) == null
                 Column(Modifier.padding(bottom = if (tamEkranGorsel) 24.dp else 8.dp).widthIn(max = 580.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (avatarGoster) {
@@ -341,7 +343,7 @@ fun GelenEkrani(
                                 durationMillis = 1200
                                 1f at 0; 1.025f at 200; 1f at 625; 1f at 1200
                             }), label = "vurus")
-                            Box(
+                            if (!izYalniz) Box(
                                 Modifier.size(avatarBoyut).graphicsLayer {
                                     val olcek = vurus?.value ?: 1f
                                     scaleX = olcek
@@ -533,10 +535,12 @@ private fun SadeCagriAvatari(ad: String, numara: String, renk: Color, boyut: and
     val foto = if (fotoGoster) kisiFotosu(ad, numara) else null
     val onRenk = lerp(renk, Color.White, 0.78f)
     val harfler = bashHarfler(ad)
-    Box(Modifier.fillMaxSize().clip(CircleShape).background(lerp(Color(0xFF161C29), renk, 0.17f))
-        .border(1.dp, onRenk.copy(alpha = 0.20f), CircleShape), contentAlignment = Alignment.Center) {
+    val iz = foto == null && harfler != "#" && Gorunum.avatarIzi
+    Box(Modifier.fillMaxSize().clip(CircleShape).background(if (iz) izZemini(numara) else lerp(Color(0xFF161C29), renk, 0.17f))
+        .border(1.dp, (if (iz) HatIzi.renk(numara) else onRenk).copy(alpha = 0.20f), CircleShape), contentAlignment = Alignment.Center) {
         when {
             foto != null -> Image(foto, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            iz -> IzAvatarIci(numara, boyut, Modifier.fillMaxSize())
             harfler == "#" -> Ikon(Simge.KISI_DOLU, onRenk, boyut * 0.38f, dolu = true)
             else -> Text(harfler, style = yazi((boyut.value * 0.32f).sp, 650, onRenk))
         }
@@ -778,7 +782,7 @@ private fun CagriSonucu(cevap: Boolean) {
  * Hat'ın çizgisi. Açık renkli görsellerde de görünsün diye arkasında yumuşak koyu bir hale vardır.
  */
 @Composable
-private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, modifier: Modifier) {
+private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, modifier: Modifier, numara: String = "") {
     BoxWithConstraints(modifier) {
         val merkezY = maxHeight * 0.30f
         when (tema) {
@@ -792,7 +796,7 @@ private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, mod
                 if (tema == GelenArka.HALKA) { if (hareketli) SesHalkasi(Modifier.fillMaxSize()) }
                 else Nabiz(renk, hareketli)
             }
-            GelenArka.HAT -> {
+            GelenArka.HAT, GelenArka.IZ -> {
                 var t by remember { mutableFloatStateOf(0.6f) }
                 LaunchedEffect(hareketli) {
                     if (!hareketli) return@LaunchedEffect
@@ -802,6 +806,13 @@ private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, mod
                 Canvas(Modifier.fillMaxWidth().height(160.dp).align(Alignment.TopCenter).offset(y = merkezY - 80.dp)) {
                     val orta = size.height / 2
                     val zil = if (hareketli) 0.35f + 0.65f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.7f
+                    if (tema == GelenArka.IZ) {
+                        val o = HatIzi.ozellik(numara)
+                        val izYolu = HatIzi.yol(o, 0f, size.width, orta, orta * 0.62f * zil, t = if (hareketli) t else 0f)
+                        drawPath(izYolu, Color.Black.copy(alpha = 0.25f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(izYolu, HatIzi.renk(numara), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                        return@Canvas
+                    }
                     val yol = androidx.compose.ui.graphics.Path()
                     for (i in 0..220) {
                         val u = i / 220f

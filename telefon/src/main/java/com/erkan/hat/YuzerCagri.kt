@@ -356,9 +356,9 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val kiraKartlari by KiraTakip.kartlar.collectAsStateWithLifecycle()
     val kira = kiraKartlari[kimlik]
     val ad = Telefon.kisiAdi(arama.numara) ?: kira?.ad?.takeIf { it.isNotBlank() } ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
-    val renk = Renk.kisi(ad)
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
     val tema = remember(arama.numara) { Afisler.gelenAfisi(arama.numara)?.tema } ?: Gorunum.gelenArka
+    val renk = if (tema == GelenArka.IZ) com.erkan.hat.ui.HatIzi.renk(arama.numara) else Renk.kisi(ad)
     val hareketli = Gorunum.gelenHareket
     var kucuk by remember(kimlik) { mutableStateOf(false) }
     var yanitlar by remember(kimlik) { mutableStateOf(false) }
@@ -572,7 +572,7 @@ private fun TemaHalkasi(tema: GelenArka, renk: Color, t: Float, modifier: Modifi
                 drawCircle(renk.copy(alpha = 0.55f * (1f - q)), avR + 4.dp.toPx() + 13.dp.toPx() * q, m,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
             }
-            GelenArka.YORUNGE, GelenArka.ISIK, GelenArka.HAT -> {
+            GelenArka.YORUNGE, GelenArka.ISIK, GelenArka.HAT, GelenArka.IZ -> {
                 val tc = temaRengi(tema, renk)
                 val r = avR + 10.dp.toPx()
                 drawCircle(tc.copy(alpha = 0.4f), r, m, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
