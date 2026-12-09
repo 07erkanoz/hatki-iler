@@ -61,4 +61,21 @@ class KiraTusIstegiTest {
         assertEquals(12, KiraTakip.ekstralardan(b)!!.kid)
         assertNull(KiraTakip.aramaEkstrasi("05324182218"))
     }
+
+    @Test fun kiraciYokkenDurumMetni() {
+        val simdi = 10L * 24 * 3600_000
+        assertEquals("Kira ayarları: bilgi açık, not açık, günlük kapalı · oturum var · özette 152 kiracı, 3 sa önce yenilendi (numara özette yok)",
+            KiraTakip.durumMetni(true, true, false, true, 152, simdi - 3 * 3600_000, "", 0, simdi))
+        assertEquals("Kira ayarları: bilgi kapalı, not açık, günlük kapalı · oturum yok (Kira'da giriş gerekli) · özet hiç yazılmamış (Kira'yı açın)" +
+            " · son yenileme hatası 5 dk önce: ApiException: 401",
+            KiraTakip.durumMetni(false, true, false, false, -1, 0, "ApiException: 401", simdi - 5 * 60_000, simdi))
+        assertEquals("Kira ayarları: bilgi kapalı, not kapalı, günlük kapalı · üçü de kapalı, Kira hiçbir şey vermez · oturum var · özet boş, 0 kiracı, 4 gün önce",
+            KiraTakip.durumMetni(false, false, false, true, 0, simdi - 4 * 24 * 3600_000, "", 0, simdi))
+    }
+
+    @Test fun eskiKiradaDurumBilinmez() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Sağlayıcı yok: sorgu null döner.
+        assertEquals("Kira cevap vermedi", KiraTakip.durum(c))
+    }
 }

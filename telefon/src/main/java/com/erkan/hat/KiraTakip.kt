@@ -136,7 +136,7 @@ object KiraTakip {
         isci.execute {
             val k = sorgula(c, listOf(numara))[numara]
             // Kişisel veri yazılmaz: yalnız sonuç.
-            HataKaydi.olay("kira: numara sorgusu " + if (k != null) "kiracı bulundu" else "kiracı yok (Kira'da ayar kapalı ya da özet boş)")
+            HataKaydi.olay("kira: numara sorgusu " + if (k != null) "kiracı bulundu" else "kiracı yok · " + durum(c))
             if (k == null) return@execute
             ana.post { if (Telefon.cagri(kimlik) != null) kartKoy(kimlik, k, baslangic) }
         }
@@ -303,6 +303,44 @@ object KiraTakip {
             }.onFailure { HataKaydi.olay("kira: sorgu hatası " + it.javaClass.simpleName) }
         }
         return sonuc
+    }
+
+    /**
+     * Kiracı bulunamayınca nedeni: Kira'nın ayarları, oturumu, özetin kiracı sayısı ve yaşı, son yenileme hatası.
+     * Kişisel veri yok. Eski Kira sürümü bu sorguyu bilmez; o zaman yalnız bu söylenir.
+     */
+    internal fun durum(c: Context, simdi: Long = System.currentTimeMillis()): String = runCatching {
+        c.contentResolver.query(Uri.parse("content://$AUTHORITY/durum"), null, null, null, null)?.use { k ->
+            if (k.getColumnIndex("OZET_ADET") < 0 || !k.moveToFirst()) return@use "Kira eski sürüm, durum bilinmiyor"
+            fun n(ad: String) = k.getColumnIndex(ad).takeIf { it >= 0 }?.let { k.getLong(it) } ?: 0L
+            fun s(ad: String) = k.getColumnIndex(ad).takeIf { it >= 0 }?.let { k.getString(it) }.orEmpty()
+            durumMetni(n("BILGI") == 1L, n("TASLAK") == 1L, n("GUNLUK") == 1L, n("OTURUM") == 1L, n("OZET_ADET").toInt(),
+                n("OZET_MS").takeIf { it > 0 } ?: n("YAZILDI_MS"), s("HATA"), n("HATA_MS"), simdi)
+        } ?: "Kira cevap vermedi"
+    }.getOrElse { "durum sorulamadı (" + it.javaClass.simpleName + ")" }
+
+    internal fun durumMetni(bilgi: Boolean, taslak: Boolean, gunluk: Boolean, oturum: Boolean, adet: Int, ozetMs: Long,
+                            hata: String, hataMs: Long, simdi: Long): String {
+        fun once(ms: Long): String {
+            val dk = ((simdi - ms) / 60_000).coerceAtLeast(0)
+            return when {
+                dk < 60 -> "$dk dk önce"
+                dk < 48 * 60 -> "${dk / 60} sa önce"
+                else -> "${dk / (24 * 60)} gün önce"
+            }
+        }
+        fun ac(b: Boolean) = if (b) "açık" else "kapalı"
+        val parca = mutableListOf<String>()
+        parca += "Kira ayarları: bilgi ${ac(bilgi)}, not ${ac(taslak)}, günlük ${ac(gunluk)}"
+        if (!bilgi && !taslak && !gunluk) parca += "üçü de kapalı, Kira hiçbir şey vermez"
+        parca += if (oturum) "oturum var" else "oturum yok (Kira'da giriş gerekli)"
+        parca += when {
+            adet < 0 -> "özet hiç yazılmamış (Kira'yı açın)"
+            adet == 0 -> "özet boş, 0 kiracı" + (if (ozetMs > 0) ", " + once(ozetMs) else "")
+            else -> "özette $adet kiracı, " + (if (ozetMs > 0) once(ozetMs) + " yenilendi" else "yenilenme zamanı yok") + " (numara özette yok)"
+        }
+        if (hata.isNotBlank()) parca += "son yenileme hatası " + (if (hataMs > 0) once(hataMs) + ": " else ": ") + hata
+        return parca.joinToString(" · ")
     }
 
     /** Aramalar listesi: rehberde olmayan numaraları (daha önce sorulmamışsa) topluca sorar. */
