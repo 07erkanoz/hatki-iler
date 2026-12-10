@@ -355,7 +355,10 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val ctx = LocalContext.current
     val kiraKartlari by KiraTakip.kartlar.collectAsStateWithLifecycle()
     val kira = kiraKartlari[kimlik]
-    val ad = Telefon.kisiAdi(arama.numara) ?: kira?.ad?.takeIf { it.isNotBlank() } ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
+    val folioKartlari by FolioBaglantisi.kartlar.collectAsStateWithLifecycle()
+    val folio = folioKartlari[kimlik]
+    val ad = Telefon.kisiAdi(arama.numara) ?: kira?.ad?.takeIf { it.isNotBlank() } ?: folio?.ad?.takeIf { it.isNotBlank() }
+        ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
     val tema = remember(arama.numara) { Afisler.gelenAfisi(arama.numara)?.tema } ?: Gorunum.gelenArka
     val renk = if (tema == GelenArka.IZ) com.erkan.hat.ui.HatIzi.renk(arama.numara) else Renk.kisi(ad)
@@ -468,6 +471,11 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                             if (kira != null) Text(listOf(stringResource(R.string.kira_kiraci), kira.mulk,
                                 kira.geciken.takeIf { it.isNotBlank() }?.let { stringResource(R.string.kira_geciken).lowercase() + " " + it }.orEmpty())
                                 .filter(String::isNotBlank).joinToString(" · "), style = yazi(11.5.sp, 750, Renk.Nane), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                            // Folio müvekkili: tek satır, dosya sayısı (ayrıntı yalnız tam ekranda).
+                            if (folio != null) Text("⚖ " + listOf(stringResource(R.string.folio_muvekkil),
+                                stringResource(R.string.folio_dosya_sayisi, folio.dosya)).joinToString(" · "),
+                                style = yazi(11.5.sp, 750, com.erkan.hat.ui.FolioRenk), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                             // Açık görev ya da son not (kart zaten yalnız kilit açıkken çıkar).
                             else com.erkan.hat.ui.gelenHatirlatma(arama.numara)?.let { satir ->

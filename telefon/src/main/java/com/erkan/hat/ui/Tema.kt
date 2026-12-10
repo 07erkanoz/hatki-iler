@@ -161,6 +161,7 @@ object Gorunum {
         _bulaniklik.intValue = Tercih.sayi("arka_bulaniklik", 1).coerceIn(0, 2)
         rehberListesi.value = ListeGorunumu.oku(ListeTuru.REHBER)
         aramalarListesi.value = ListeGorunumu.oku(ListeTuru.ARAMALAR)
+        FolioAyar.baslat()
     }
 
     private fun listeDurumu(tur: ListeTuru) = when (tur) {

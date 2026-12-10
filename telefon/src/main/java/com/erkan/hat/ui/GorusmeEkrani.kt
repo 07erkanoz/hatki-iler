@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -134,6 +135,13 @@ internal fun GorusmeEkrani(
     kira: com.erkan.hat.KiraKarti? = null,
     kiraNot: com.erkan.hat.KiraNotu? = null,
     kiraNotDegis: ((com.erkan.hat.KiraNotu) -> Unit)? = null,
+    /** Folio müvekkiliyse kart, ayrıntı ve görüşme notu (yalnız o zaman çizilir; yoksa ekran aynen kalır). */
+    folio: com.erkan.hat.FolioKarti? = null,
+    folioAyrinti: com.erkan.hat.FolioAyrinti? = null,
+    folioNot: com.erkan.hat.FolioNotu? = null,
+    folioNotDegis: ((com.erkan.hat.FolioNotu) -> Unit)? = null,
+    /** Testler için: müvekkil sayfası açık başlasın (1 sayfa, 2 görüşme notu). */
+    folioSayfaOrnek: Int = 0,
     /** Testler için: kişinin afişi yerine bu resim (giden aramanın afişli ekranı). */
     afisOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
@@ -155,6 +163,9 @@ internal fun GorusmeEkrani(
     var basilan by rememberSaveable { mutableStateOf("") }
     var konferansSayfasi by remember { mutableStateOf(false) }
     var kiraNotAcik by remember { mutableStateOf(false) }
+    // Folio müvekkil sayfası: 0 kapalı, 1 sekmeler, 2 görüşme notu.
+    var folioSayfa by remember { mutableIntStateOf(folioSayfaOrnek) }
+    BackHandler(folioSayfa != 0) { folioSayfa = 0 }
     LaunchedEffect(tusIstegi) {
         if (tusIstegi != 0) {
             tuslar = true
@@ -348,9 +359,23 @@ internal fun GorusmeEkrani(
         // Kira Takip kartı: yalnız kiracı aramasında; "Görüşme notu" formu görüşmeden çıkmadan açar.
         val kiraKilitli = kilitliMi()
         val kiraNotuAcilir = kira != null && kiraNot != null && kiraNotDegis != null
+        val folioAcilir = folio != null && folioAyrinti != null
+        val folioGorunumu = folio?.let { FolioAyar.gorunum(it.mid) }
         val kiraKarti: @Composable (Modifier) -> Unit = { m ->
             if (kira != null) KiraKartiGorunumu(kira, m, kiraKilitli, adGoster = kira.ad.isNotBlank() && kira.ad != ad,
-                notAc = if (kiraNotuAcilir) ({ kiraNotAcik = true; tuslar = false; notAcik = false }) else null)
+                notAc = if (kiraNotuAcilir) ({ kiraNotAcik = true; folioSayfa = 0; tuslar = false; notAcik = false }) else null)
+            if (folio != null && folioGorunumu != null) FolioKartiGorunumu(folio, folioAyrinti, folioGorunumu,
+                if (kira != null) m.padding(top = 6.dp) else m, kiraKilitli,
+                adGoster = folio.ad.isNotBlank() && folio.ad != ad && kira == null,
+                // Telefonda görüşme ekranı bozulmasın: kısa kart, dokununca müvekkil sayfası alttan açılır.
+                kisa = kira != null || !ciftBolme,
+                notAc = if (folioAcilir && folioNot != null && folioNotDegis != null) ({ folioSayfa = 2; kiraNotAcik = false; tuslar = false; notAcik = false }) else null,
+                ac = if (folioAcilir) ({ folioSayfa = 1; kiraNotAcik = false; tuslar = false; notAcik = false }) else null)
+        }
+        val folioSayfasi: @Composable (Modifier) -> Unit = { m ->
+            if (folio != null && folioAyrinti != null && folioGorunumu != null) FolioMuvekkilSayfasi(folio, folioAyrinti, folioGorunumu,
+                folioNot, folioNotDegis, if (baglandi) sure(gecen) else stringResource(R.string.araniyor), { folioSayfa = 0 }, m,
+                notIle = folioSayfa == 2)
         }
 
         // İki arama varken: konuşulan ve bekleyen birlikte, altlarında Değiştir / Birleştir. Konferansta kişiler listesi.
@@ -450,7 +475,8 @@ internal fun GorusmeEkrani(
                     }
                     val bolmeBoyu = maxHeight
                     val alcak = bolmeBoyu < 560.dp
-                    val avatarBoyu = (bolmeBoyu * if (kira != null) 0.15f else 0.24f).coerceIn(if (kira != null) 72.dp else 96.dp, 188.dp)
+                    val kartli = kira != null || folio != null
+                    val avatarBoyu = (bolmeBoyu * if (kartli) 0.15f else 0.24f).coerceIn(if (kartli) 72.dp else 96.dp, 188.dp)
                     val halkaBoyu = avatarBoyu * 1.42f
                     if (yeniTema) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp)) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { genisEtiket() }
@@ -514,7 +540,7 @@ internal fun GorusmeEkrani(
                             modifier = Modifier.padding(top = 4.dp, start = 28.dp, end = 28.dp).yuksel(160, 18.dp, 550))
                         if (numaraBicimi(numara) != ad) Text(numaraBicimi(numara), style = yazi(15.sp, 500, Renk.Metin2, 0.3.sp),
                             modifier = Modifier.padding(top = 6.dp).yuksel(210))
-                        if (kira == null) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
+                        if (kira == null && folio == null) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
                             val orta = size.height / 2
                             val g = genlik.value
                             val t = zaman.floatValue
@@ -537,7 +563,7 @@ internal fun GorusmeEkrani(
                         androidx.compose.animation.AnimatedContent(baglandi, label = "sure",
                             transitionSpec = { (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(420), 0.92f)) togetherWith fadeOut(tween(160)) }) { b ->
                             Text(if (b) sure(gecen) else stringResource(R.string.araniyor),
-                                style = yazi(if (b) (if (kira != null) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
+                                style = yazi(if (b) (if (kira != null || folio != null) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
                                     if (beklemede) Renk.Sari else if (b) Renk.Metin else Renk.Soluk, (-2).sp)
                                     .copy(fontFeatureSettings = "tnum"), maxLines = 1)
                         }
@@ -551,13 +577,15 @@ internal fun GorusmeEkrani(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     digerAramaKarti()
-                    androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else if (kiraNotAcik && kiraNotuAcilir) 3 else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
+                    androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else if (kiraNotAcik && kiraNotuAcilir) 3
+                        else if (folioSayfa != 0 && folioAcilir) 3 + folioSayfa else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
                         transitionSpec = {
                             (fadeIn(tween(260, 60)) + androidx.compose.animation.scaleIn(tween(360), 0.94f)) togetherWith
                                 (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), 0.97f))
                         }) { t ->
                         when (t) {
                             1 -> tusTakimiPaneli(Modifier.fillMaxSize())
+                            4, 5 -> folioSayfasi(Modifier.fillMaxSize())
                             3 -> if (kiraNot != null && kiraNotDegis != null) KiraNotSayfasi(kiraNot, kiraNotDegis,
                                 if (baglandi) sure(gecen) else stringResource(R.string.araniyor), { kiraNotAcik = false }, Modifier.fillMaxSize())
                             2 -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
@@ -683,7 +711,7 @@ internal fun GorusmeEkrani(
             it.tur == com.erkan.hat.AfisTuru.VIDEO || it.tur == com.erkan.hat.AfisTuru.RESIM || it.tur == com.erkan.hat.AfisTuru.SLAYT
         }
         val gidenGoster = (gidenAfisi != null || afisOrnek != null) && !baglandi && !masaustu && !konferans &&
-            ek.diger == null && bekleyenGelen == null && !tuslar && !notAcik && !kiraNotAcik
+            ek.diger == null && bekleyenGelen == null && !tuslar && !notAcik && !kiraNotAcik && folioSayfa == 0
         AnimatedVisibility(gidenGoster, enter = fadeIn(tween(200)), exit = fadeOut(tween(420))) {
             val ctx = LocalContext.current
             androidx.compose.runtime.CompositionLocalProvider(LocalGidenAfis provides true) {
@@ -780,6 +808,17 @@ internal fun GorusmeEkrani(
                     kapatVeCevapla = kapatVeCevapla,
                     reddet = bekleyenReddet,
                 )
+            }
+        }
+
+        if (folioSayfa != 0 && folioAcilir && !ciftBolme) {
+            ModalBottomSheet(
+                onDismissRequest = { folioSayfa = 0 },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Renk.KartOpak,
+                contentColor = Renk.Metin,
+            ) {
+                folioSayfasi(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
             }
         }
 

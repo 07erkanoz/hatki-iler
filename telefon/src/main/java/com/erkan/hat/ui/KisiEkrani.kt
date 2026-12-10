@@ -81,6 +81,8 @@ fun KisiEkrani(
     geri: () -> Unit, ara: () -> Unit, mesaj: (() -> Unit)?, favoriDegistir: () -> Unit,
     /** Yalnız ekran görüntüsü testleri: ilişki şeridinin hazır verisi. */
     seritOrnek: SeritVerisi? = null,
+    /** Yalnız ekran görüntüsü testleri: Folio müvekkili. */
+    folioOrnek: Pair<com.erkan.hat.FolioKarti, com.erkan.hat.FolioAyrinti>? = null,
 ) {
     val ctx = LocalContext.current
     val renk = Renk.kisi(ad)
@@ -211,6 +213,11 @@ fun KisiEkrani(
             // Görevler, notlar ve son aramalar tek akışta (notlar burada silinir).
             KisiZamanCizelgesi(numara, kayitlar)
             AfisBolumu(ad, numara)
+            // Folio müvekkiliyse: bu kişide Folio kartının görünümü (genel / özel / gösterme).
+            FolioKisiBolumu(remember(rehber, numara, kisiId) {
+                (listOf(numara) + if (kisiId != 0L) rehber.filter { it.kisiId == kisiId }.map { it.numara } else emptyList())
+                    .filter { it.isNotBlank() }.distinctBy { com.erkan.hat.numaraAnahtari(it) }
+            }, folioOrnek)
             ZilBolumu(numara, kisiId)
             if (kayitlar.isNotEmpty()) {
                 Text(stringResource(R.string.arama_gecmisi).uppercase(), style = BolumBasligi,

@@ -545,6 +545,7 @@ object Telefon {
     internal fun sonBiteniTemizle() {
         // Kira taslağı varsa ve Kaydet / Atla ile işlenmediyse tamamlandı bildirilir (Kira kaydeder).
         _sonBiten.value?.kira?.let { k -> ctx?.let { KiraTakip.ozetKapandi(it, k) } }
+        _sonBiten.value?.folio?.let { f -> ctx?.let { FolioBaglantisi.ozetKapandi(it, f) } }
         _sonBiten.value = null
     }
 
@@ -745,6 +746,7 @@ object Telefon {
         oturumlar.ekle(c); durumYaz(); hatSecimiDenetle()
         val k = oturumlar.kimlik(c)
         ctx?.let { x -> if (k != null) runCatching { KiraTakip.aramaEklendi(x, k, c) } }
+        ctx?.let { x -> if (k != null) runCatching { FolioBaglantisi.aramaEklendi(x, k, c) } }
     }
     internal fun cikti(c: Call) {
         if (dtmfCagrisi === c) {
@@ -778,13 +780,21 @@ object Telefon {
                 }.getOrNull()
             }
         }
+        val folio = ctx?.let { x ->
+            kimlik?.let { k ->
+                runCatching {
+                    FolioBaglantisi.aramaBitti(x, k, KiraMeta(sureSn, c.details.creationTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                        baglandi, if (giden) "giden" else "gelen", bitenBilgi.hat, KiraTakip.bitisAdi(nedenKodu, baglandi), 0))
+                }.getOrNull()
+            }
+        }
         val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
-        // Kira aramasında özet her zaman çıkar (kendiliğinden kapanır; Kira notu isteğe bağlı tek satır).
-        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu) || kira != null
+        // Kira ya da Folio aramasında özet her zaman çıkar (kendiliğinden kapanır; not isteğe bağlı tek satır).
+        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu) || kira != null || folio != null
         if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
                 tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi,
-                kira = kira)
+                kira = kira, folio = folio)
         }
         yenileyiPlanla(gecmisYenileme)
         // Paket dakikası uyarısı: giden görüşme bittiyse (arka planda).

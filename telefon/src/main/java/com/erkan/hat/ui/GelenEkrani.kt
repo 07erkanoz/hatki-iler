@@ -123,6 +123,9 @@ fun GelenEkrani(
     dogrulama: Int = 0,
     /** Kira Takip kiracısıysa kart (kilitliyken tutarlar gizli). */
     kira: com.erkan.hat.KiraKarti? = null,
+    /** Folio müvekkiliyse kart ve ayrıntı (kilitliyken ayara göre yalnız "Folio · müvekkil"). */
+    folio: com.erkan.hat.FolioKarti? = null,
+    folioAyrinti: com.erkan.hat.FolioAyrinti? = null,
     /** Yalnız ekran görüntüsü testleri: genel videonun kapağı yerine bu resimle çizilir. */
     genelOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** Yalnız ekran görüntüsü testleri: kişiye özel resim afişi yerine bu resimle çizilir. */
@@ -293,7 +296,9 @@ fun GelenEkrani(
             BoxWithConstraints(m.fillMaxWidth().padding(horizontal = 16.dp),
                 contentAlignment = if (tamEkranGorsel) Alignment.BottomCenter else Alignment.Center) {
                 val kisa = maxHeight < 238.dp
-                val gorselBoyut = minOf(300.dp, maxWidth, maxHeight * 0.66f)
+                // Folio kartı varken avatar küçülür: kartın duruşma, iş ve süre satırlarına yer kalsın.
+                val gorselBoyut = minOf(if (folio != null) 170.dp else 300.dp, maxWidth, maxHeight * if (folio != null) 0.28f else 0.66f)
+                val alanBoyu = maxHeight
                 val avatarGoster = !tamEkranGorsel && maxHeight >= 140.dp
                 val sadeAvatar = arka == GelenArka.FOTO || arka == GelenArka.YORUNGE || arka == GelenArka.ISIK || arka == GelenArka.HAT || arka == GelenArka.IZ
                 // Hat izi temasında fotoğrafsız kişinin avatarı yok: ekranı boydan boya kesen iz onun yerini alır.
@@ -379,9 +384,13 @@ fun GelenEkrani(
                         style = yazi(14.sp, 650, Color(0xFFCEDBEA).afisTonuyla(afisTonu, 0.35f)), textAlign = TextAlign.Center,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                     if (giden != null) CalmaCizgisi(hareketli, Modifier.padding(top = 12.dp))
-                    if (kayitsiz && kira == null && giden == null) KayitsizBilgisi(numara, dogrulama, kisa)
+                    if (kayitsiz && kira == null && folio == null && giden == null) KayitsizBilgisi(numara, dogrulama, kisa)
                     if (kira != null) KiraKartiGorunumu(kira, Modifier.padding(top = 12.dp).widthIn(max = 420.dp), kilitliMi(),
                         adGoster = kira.ad.isNotBlank() && kira.ad != ad)
+                    if (folio != null) FolioKartiGorunumu(folio, folioAyrinti, FolioAyar.gorunum(folio.mid),
+                        Modifier.padding(top = if (kira != null) 8.dp else 12.dp).widthIn(max = 420.dp), kilitliMi(),
+                        enCokBoy = alanBoyu * if (kira != null) 0.30f else 0.52f,
+                        adGoster = folio.ad.isNotBlank() && folio.ad != ad && kira == null, kisa = kira != null || kisa)
                     // Kilit açıkken: bu kişiyle açık görev ya da son not.
                     if (!kisa) gelenHatirlatma(numara)?.let { satir ->
                         Text(satir, style = yazi(12.5.sp, 650, Color(0xFFD8FBF3)), textAlign = TextAlign.Center,
