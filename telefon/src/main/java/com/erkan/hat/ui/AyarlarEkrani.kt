@@ -203,6 +203,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
             AyarBolumu.ENGEL -> if (engelli.isEmpty()) null else stringResource(R.string.engelli_sayisi, engelli.size)
             AyarBolumu.GORSELLER -> if (afisler.isEmpty()) stringResource(R.string.ayar_gorseller_bos)
                 else stringResource(R.string.ayar_gorseller_ozet, afisler.size)
+            AyarBolumu.FOLIO -> if (FolioAyar.kartGoster) stringResource(R.string.folio_ayar_ozet) else stringResource(R.string.folio_kapali)
             AyarBolumu.TEMA -> stringResource(R.string.ayar_tema_ozet)
             AyarBolumu.LISTE -> stringResource(R.string.ayar_liste_ozet)
             AyarBolumu.IZIN -> if (eksik > 0) stringResource(R.string.izin_eksik_sayisi, eksik) else stringResource(R.string.izinler_tamam)
@@ -303,6 +304,7 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                     }
                 },
             )
+            AyarBolumu.FOLIO -> folioAyarBloklari()
             AyarBolumu.GORSELLER -> listOf(
                 {
                     Spacer(Modifier.height(12.dp))
@@ -483,13 +485,14 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val genis = maxWidth >= 600.dp
         BackHandler(!genis && bolum != null && !onizlemeAcik) { bolum = null }
+        val folioVar = remember { com.erkan.hat.FolioBaglantisi.yuklu(ctx) || ilkBolum == AyarBolumu.FOLIO }
         val bolumListesi: @Composable (AyarBolumu?) -> Unit = { secili ->
             if (eksik > 0) IzinSeridi(eksikIzin(ctx)) { bolum = AyarBolumu.IZIN }
             AyarGrubu.entries.forEach { g ->
                 Baslik(stringResource(g.baslik))
                 Kart {
                     Column {
-                        AyarBolumu.entries.filter { it.grup == g }.forEachIndexed { i, b ->
+                        AyarBolumu.entries.filter { it.grup == g && (it != AyarBolumu.FOLIO || folioVar) }.forEachIndexed { i, b ->
                             if (i > 0) Ayrac()
                             AyarBolumSatiri(b, ozet(b), secili == b) { bolum = b }
                         }
@@ -573,6 +576,8 @@ internal enum class AyarBolumu(val baslik: Int, val simge: String, val grup: Aya
     HESAPLAR(R.string.ayar_rehber_hesaplari, "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M6.5 18a6 6 0 0 1 11 0", AyarGrubu.KISILER),
     KAYIT(R.string.ayar_kisi_kaydetme, Simge.KISI_EKLE, AyarGrubu.KISILER),
     GORSELLER(R.string.ayar_gorseller, "M4 5h16v14H4z M4 15l4-4 5 5 3-3 4 4 M15 9h.01", AyarGrubu.KISILER),
+    /** Bağlı uygulama: Folio müvekkil kartı (yalnız Folio yüklüyse listelenir). */
+    FOLIO(R.string.folio_baslik, "M12 3v18 M5 21h14 M6 7h12 M6 7l-3 7a3 3 0 0 0 6 0z M18 7l-3 7a3 3 0 0 0 6 0z", AyarGrubu.KISILER),
     TEMA(R.string.ayar_tema_renkler, "M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22z M7.5 10.5h.01 M12 7.5h.01 M16.5 10.5h.01", AyarGrubu.GORUNUM),
     LISTE(R.string.ayar_listeler, "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", AyarGrubu.GORUNUM),
     IZIN(R.string.ayar_izinler_bildirimler, "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", AyarGrubu.SISTEM),

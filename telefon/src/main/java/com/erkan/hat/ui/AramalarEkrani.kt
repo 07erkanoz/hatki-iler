@@ -217,7 +217,10 @@ fun AramalarEkrani(
     val kiraCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(gecmis) {
         val numaralar = gecmis.asSequence().take(300).map { it.numara }.filter { it.isNotBlank() }.toList()
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.erkan.hat.KiraTakip.adlariSor(kiraCtx, numaralar) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.erkan.hat.KiraTakip.adlariSor(kiraCtx, numaralar)
+            com.erkan.hat.FolioBaglantisi.adlariSor(kiraCtx, numaralar)
+        }
     }
     val cevapsizSayi = remember(gecmis) {
         val bugun = LocalDate.now()
@@ -447,10 +450,12 @@ private fun AramaSatiri(
     val dokunma = androidx.compose.ui.platform.LocalHapticFeedback.current
     val kiraAdlari by com.erkan.hat.KiraTakip.adlar.collectAsStateWithLifecycle()
     val kiraKarti = if (k.ad.isBlank() && k.numara.isNotBlank()) kiraAdlari[com.erkan.hat.numaraAnahtari(k.numara)] else null
+    val folioAdlari by com.erkan.hat.FolioBaglantisi.adlar.collectAsStateWithLifecycle()
+    val folioKarti = if (k.ad.isBlank() && k.numara.isNotBlank() && kiraKarti == null) folioAdlari[com.erkan.hat.numaraAnahtari(k.numara)] else null
     // Rehber değişince (ör. numara yeni kaydedildi) satır da yenilensin: ad rehber akışına bağlı okunur.
     val rehber by com.erkan.hat.Telefon.rehber.collectAsStateWithLifecycle()
     val kayitliAd = remember(rehber, k.numara) { if (k.numara.isBlank()) null else com.erkan.hat.Telefon.kisiAdi(k.numara) }
-    val ad = k.ad.ifBlank { kayitliAd ?: kiraKarti?.ad?.takeIf { it.isNotBlank() }
+    val ad = k.ad.ifBlank { kayitliAd ?: kiraKarti?.ad?.takeIf { it.isNotBlank() } ?: folioKarti?.ad?.takeIf { it.isNotBlank() }
         ?: k.numara.ifBlank { stringResource(R.string.bilinmeyen) } }
     val cevapsizVar = uyeler.any { com.erkan.hat.donulmemisCevapsiz(it, temaslar) }
     val tekTur = uyeler.all { it.tur == k.tur }
@@ -458,7 +463,9 @@ private fun AramaSatiri(
     // Tek arama: "Giden · 7 sn"; hepsi aynı tür: "Cevapsız · 2 kez"; karışık: "3 arama · 12 dk".
     val kayitsiz = k.ad.isBlank() && k.numara.isNotBlank() && kayitliAd == null
     val onEtiket = listOfNotNull(kayitEtiketi(k),
-        if (kiraKarti != null) stringResource(R.string.kira_kiraci) else if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
+        if (kiraKarti != null) stringResource(R.string.kira_kiraci)
+        else if (folioKarti != null && kayitliAd == null) stringResource(R.string.folio_muvekkil)
+        else if (kayitsiz) numaraBilgisiYazisi(k.numara) else null)
     val tumMeta = when {
         uyeler.size == 1 -> turAdi(k.tur) + (if (k.tur != KayitTuru.CEVAPSIZ && k.sure > 0) " · " + sureMetni(k.sure) else "")
         tekTur -> turAdi(k.tur) + " · " + stringResource(R.string.kez, uyeler.size) +

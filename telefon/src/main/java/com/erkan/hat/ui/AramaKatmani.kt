@@ -126,8 +126,13 @@ internal fun AramaKatmani(
         val kiraKartlari by com.erkan.hat.KiraTakip.kartlar.collectAsStateWithLifecycle()
         val kiraNotlari by com.erkan.hat.KiraTakip.notlar.collectAsStateWithLifecycle()
         val kira = kimlik?.let { kiraKartlari[it] }
-        // Rehberde yoksa kiracının adı Kira Takip'ten gelir.
-        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: kira?.ad?.takeIf { it.isNotBlank() } ?: numara.ifBlank { bilinmeyen }
+        val folioKartlari by com.erkan.hat.FolioBaglantisi.kartlar.collectAsStateWithLifecycle()
+        val folioAyrintilari by com.erkan.hat.FolioBaglantisi.ayrintilar.collectAsStateWithLifecycle()
+        val folioNotlari by com.erkan.hat.FolioBaglantisi.notlar.collectAsStateWithLifecycle()
+        val folio = kimlik?.let { folioKartlari[it] }
+        // Rehberde yoksa kiracının ya da müvekkilin adı Kira Takip'ten / Folio'dan gelir.
+        val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: kira?.ad?.takeIf { it.isNotBlank() }
+            ?: folio?.ad?.takeIf { it.isNotBlank() } ?: numara.ifBlank { bilinmeyen }
         when (ekran.hal) {
             AramaHali.CALIYOR -> {
                 var zilSessiz by remember { mutableStateOf(false) }
@@ -153,6 +158,7 @@ internal fun AramaKatmani(
                     mesaj = if (numara.isBlank()) null else ({ mesajGonder(ctx, numara) }),
                     dogrulama = ekran.dogrulama,
                     kira = kira,
+                    folio = folio, folioAyrinti = kimlik?.let { folioAyrintilari[it] },
                     mesajlaReddet = if (numara.isBlank()) null else ({ metin ->
                         if (Telefon.reddetMesajla(kimlik, metin)) {
                             sonGelen = ekran
@@ -187,6 +193,8 @@ internal fun AramaKatmani(
                     bekleyenMesajla = bekleyenGelen?.let { g -> g.kimlik?.takeIf { g.numara.isNotBlank() }?.let { gid -> { m: String -> Telefon.reddetMesajla(gid, m); Unit } } },
                     kira = kira, kiraNot = kimlik?.let { kiraNotlari[it] },
                     kiraNotDegis = kimlik?.let { k -> { n: com.erkan.hat.KiraNotu -> com.erkan.hat.KiraTakip.notDegisti(ctx, k, n) } },
+                    folio = folio, folioAyrinti = kimlik?.let { folioAyrintilari[it] }, folioNot = kimlik?.let { folioNotlari[it] },
+                    folioNotDegis = kimlik?.let { k -> { n: com.erkan.hat.FolioNotu -> com.erkan.hat.FolioBaglantisi.notDegisti(ctx, k, n) } },
                     numaraBirak = if (ek.diger == null && ek.eklenebilir && ekran.hal == AramaHali.GORUSMEDE) ({ n -> Telefon.ara(n) }) else null,
                     digerKapat = ek.digerKimlik?.let { did -> { Telefon.cagriEylemi(did, CagriEylemi.KAPAT) } },
                     konferansAyir = Telefon::konferanstanAyir,
@@ -262,7 +270,7 @@ private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
 @Composable
 internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.kira?.kart?.ad?.takeIf { it.isNotBlank() }
+    val ad = Telefon.kisiAdi(sonu.numara) ?: sonu.kira?.kart?.ad?.takeIf { it.isNotBlank() } ?: sonu.folio?.kart?.ad?.takeIf { it.isNotBlank() }
         ?: sonu.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val basarisiz = sonu.sureSn == 0L && sonu.nedenKodu in setOf(DisconnectCause.BUSY, DisconnectCause.MISSED,
         DisconnectCause.REJECTED, DisconnectCause.ERROR, DisconnectCause.RESTRICTED)
@@ -353,6 +361,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             if (sonu.numara.isNotBlank()) GeriAraSecimi(sonu.numara, { notMetni }) { tutuldu = true; Telefon.tekrardanVazgec(sonu.numara) }
             // Kira Takip: isteğe bağlı tek satır; dokunulmazsa kart bugünkü gibi kendiliğinden kapanır.
             sonu.kira?.let { k -> KiraOzetBolumu(k, tutuldu = { tutuldu = true }, bitti = kapat) }
+            sonu.folio?.let { f -> FolioOzetBolumu(f, tutuldu = { tutuldu = true }, bitti = kapat) }
             androidx.compose.animation.AnimatedVisibility(notAcik) {
                 Column(Modifier.padding(top = 14.dp)) {
                     androidx.compose.foundation.text.BasicTextField(notMetni, { notMetni = it },
