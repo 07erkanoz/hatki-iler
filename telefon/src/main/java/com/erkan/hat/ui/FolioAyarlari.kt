@@ -143,6 +143,22 @@ internal fun folioAyarBloklari(): List<@Composable () -> Unit> = listOf(
         val var_ = remember { com.erkan.hat.FolioBaglantisi.yuklu(ctx) }
         if (!var_) Text(stringResource(R.string.folio_ayar_yok), style = yazi(12.5.sp, 600, Renk.Sari),
             modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp))
+        if (var_) {
+            FBaslik(stringResource(R.string.folio_eslestir_baslik))
+            Row(Modifier.fillMaxWidth().clip(Yuvarlak22).background(Renk.Kart).border(1.dp, FolioRenk.copy(alpha = 0.3f), Yuvarlak22)
+                .basinca(0.98f, { com.erkan.hat.MainActivity.folioEslestirme.value = true }, stringResource(R.string.folio_eslestir_satir))
+                .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(FolioRenk.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Text("⚖", style = yazi(15.sp, 700, FolioRenk))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.folio_eslestir_satir), style = yazi(14.5.sp, 700, Renk.Metin))
+                    Text(stringResource(R.string.folio_eslestir_satir_alt), style = yazi(12.sp, 500, Renk.Soluk))
+                }
+                Ikon(Simge.SAG_OK, Renk.Soluk, 16.dp)
+            }
+        }
         FBaslik(stringResource(R.string.folio_gelen_aramada))
         FGrup {
             Anahtar(stringResource(R.string.folio_kart_goster), stringResource(R.string.folio_kart_goster_alt), FolioAyar.kartGoster) { FolioAyar.kartGoster = it }

@@ -337,6 +337,9 @@ object FolioBaglantisi {
         }
     }
 
+    /** Bir numara Folio'da eşleştirilince: Aramalar listesindeki adlar yeniden sorulur. */
+    fun adlariUnut() { synchronized(sorulanlar) { sorulanlar.clear() } }
+
     // --- Testler ---
 
     /** Yalnız ekran görüntüsü testleri: bir aramaya örnek kart ve ayrıntı. */

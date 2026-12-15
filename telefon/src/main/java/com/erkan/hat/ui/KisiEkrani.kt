@@ -171,6 +171,8 @@ fun KisiEkrani(
                 else Eylem(Modifier.weight(1f), Simge.KISI_EKLE, stringResource(R.string.kisi_ekle),
                     tikla = { com.erkan.hat.Kisiler.yeni(ctx, numara) })
             }
+            // Folio'da numarası olmayan bir müvekkilin adı bu kişiyle güçlü tutuyorsa: "AYLA TAŞ mı?"
+            FolioIpucu(kisiId)
             // Numara kartı: dokununca kopyalanır, sağda mesaj.
             Row(Modifier.padding(top = 20.dp, start = 18.dp, end = 18.dp).fillMaxWidth().yuksel(190).clip(Yuvarlak22)
                 .background(Renk.Kart).border(1.dp, Renk.Cizgi3, Yuvarlak22)

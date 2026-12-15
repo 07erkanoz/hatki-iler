@@ -1106,4 +1106,37 @@
     <string name="folio_secilenler">Chosen</string>
     <string name="folio_n_dosya_daha">+ %d cases</string>
     <string name="folio_kisi_not">Something off in Folio (e.g. money) does not come even if it is on here.</string>
+    <string name="yukleniyor">Loading…</string>
+    <string name="folio_eslestir_baslik">Match with contacts</string>
+    <string name="folio_eslestir_satir">Match with contacts</string>
+    <string name="folio_eslestir_satir_alt">UYAP gives no client phones; suggestions from contact names, the confirmed number is written to Folio</string>
+    <string name="folio_eslestir_numarasiz">no number</string>
+    <string name="folio_eslestir_guclu">strong match</string>
+    <string name="folio_eslestir_eslesmis">matched</string>
+    <string name="folio_eslestir_gozden">Review %d strong matches</string>
+    <string name="folio_eslestir_hepsi">Show all</string>
+    <string name="folio_eslestir_liste_baslik">Without a number · by number of cases</string>
+    <string name="folio_eslestir_bos">No clients to match. Needs Folio 1.8.10.56 or newer, with \"Give client details to Hat\" on.</string>
+    <string name="folio_eslestir_kurum">Organisation</string>
+    <string name="folio_eslestir_acik">%d open</string>
+    <string name="folio_eslestir_durusma">hearing %s</string>
+    <string name="folio_eslestir_benzer_yok">No similar name in contacts</string>
+    <string name="folio_eslestir_diger">Other suggestions (%d)</string>
+    <string name="folio_eslestir_ara">Search contacts</string>
+    <string name="folio_eslestir_yok_say">Ignore</string>
+    <string name="folio_eslestir_rozet_guclu">STRONG</string>
+    <string name="folio_eslestir_rozet_ad">FIRST NAME</string>
+    <string name="folio_eslestir_arandi">called %d times</string>
+    <string name="folio_eslestir_dugme">Match</string>
+    <string name="folio_eslestir_soru">%1$s = %2$s?</string>
+    <string name="folio_eslestir_aciklama">The number you choose is written to the client\'s card in Folio. When it calls, the client card shows.</string>
+    <string name="folio_eslestir_yazilacak">Number to write to Folio</string>
+    <string name="folio_eslestir_ad_kalir">The contact stays named \"%s\"; it is not changed.</string>
+    <string name="folio_eslestir_tamam">%s matched</string>
+    <string name="folio_eslestir_hata">Could not write to Folio</string>
+    <string name="folio_eslestir_ara_ipucu">Search a contact or number</string>
+    <string name="folio_ipucu_baslik">Folio · possible client</string>
+    <string name="folio_ipucu_soru">Is this %s?</string>
+    <string name="folio_ipucu_evet">Yes, match</string>
+    <string name="folio_ipucu_hayir">No</string>
 </resources>

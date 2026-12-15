@@ -162,3 +162,12 @@ Ayrı dal + PR (`07erkanoz/hatki-iler`). Telefonda deneme: arama sürmüyorken k
 
 - **Folio oturumu** (`~/Projeler/Folio`): "`docs/HAT-ENTEGRASYONU.md`'deki A bölümünü yap. Mockuplar `docs/hat-mockup/`. Bitince sözleşme, imza SHA-256 ve PR'ı raporla; birleştirme."
 - **Hat oturumu** (`~/Projeler/Hat/hatki-iler`): "`docs/FOLIO-ENTEGRASYONU.md`'deki B bölümünü yap. Mockuplar `docs/folio-mockup/`. Folio sözleşmesi kesinleşene kadar belgedeki öneriyi kullan; birleştirme."
+
+## Rehberle eşleştirme (mockup 79)
+
+UYAP müvekkil telefonu vermez; Folio müvekkilleri numarasız gelir ve numara eşleşmesi hiç tutmaz. Folio 1.8.10.56'dan
+itibaren sağlayıcı `muvekkil/eslesmemis` (MID, AD, KURUM, DOSYA, ACIK, DURUSMA_MS) ve `numara` insert'i (MID, NUMARA) verir.
+Hat (`FolioEslestirme.kt`, `ui/FolioEslestirmeEkrani.kt`): Ayarlar › Folio › Rehberle eşleştir listesi, onay sayfası, kişi
+sayfasında "AYLA TAŞ mı?" ipucu. Öneri: ad+soyad tutuyor ya da rehberdeki ad UYAP adını içeriyor → güçlü; yalnız ad → zayıf
+("Tersane", "Usta" gibi rehberde çok geçen sözcükler soyad sayılmaz). Hiçbir şey kendiliğinden eşleşmez; reddedilenler ve
+yok sayılanlar yalnız bu telefonda (katlanmış ada göre) tutulur. Onaylanan numara hemen geçerli, Folio açılınca kartına yazılır.
