@@ -1141,4 +1141,13 @@
     <string name="folio_ipucu_soru">%s mı?</string>
     <string name="folio_ipucu_evet">Evet, eşleştir</string>
     <string name="folio_ipucu_hayir">Hayır</string>
+    <string name="folio_eslestir_sekme_bekleyen">Numarası yok (%d)</string>
+    <string name="folio_eslestir_sekme_eslesmis">Eşleşmiş (%d)</string>
+    <string name="folio_eslestir_eslesmis_bos">Henüz eşleşmiş müvekkil yok.</string>
+    <string name="folio_eslestir_rehberde_yok">Rehberde yok</string>
+    <string name="folio_eslestir_bekliyor">Folio açılınca karta yazılacak</string>
+    <string name="folio_ayir">Ayır</string>
+    <string name="folio_ayir_soru">%1$s, %2$s müvekkilinden ayrılsın mı?</string>
+    <string name="folio_ayir_aciklama">Bu numara arayınca müvekkil kartı gelmez. Numara Folio\'da müvekkilin kartından da silinir; rehberdeki kişiye dokunulmaz.</string>
+    <string name="folio_ayir_tamam">%s ile eşleşme ayrıldı</string>
 </resources>

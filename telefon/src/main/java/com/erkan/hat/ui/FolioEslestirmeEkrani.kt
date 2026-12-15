@@ -64,6 +64,7 @@ internal class EslestirmeVerisi(
     val muvekkiller: List<Pair<Eslesmemis, List<Oneri>>>,
     val eslesmis: Int,
     val kisiler: List<RehberKisisi>,
+    val eslesmisler: List<com.erkan.hat.Eslesmis> = emptyList(),
 )
 
 /** Arama geçmişinde kişinin numaralarının kaydı. */
@@ -72,19 +73,27 @@ private fun aramaSayilari(): (RehberKisisi) -> Int {
     return { k -> k.numaralar.sumOf { sayac[numaraAnahtari(it.numara)] ?: 0 } }
 }
 
-private fun veriOku(ctx: android.content.Context): EslestirmeVerisi {
+/** Okuma hiçbir durumda ekranı çökertmez: hata kaydına düşer, ekran boş liste gösterir. */
+private fun veriOku(ctx: android.content.Context): EslestirmeVerisi = runCatching { oku(ctx) }.getOrElse {
+    com.erkan.hat.HataKaydi.olay("folio: eşleştirme verisi okunamadı " + it.javaClass.simpleName + " " + it.stackTrace.firstOrNull())
+    EslestirmeVerisi(emptyList(), 0, emptyList())
+}
+
+private fun oku(ctx: android.content.Context): EslestirmeVerisi {
     val kisiler = FolioEslestirme.kisilereTopla(Telefon.rehber.value)
-    val bagli = FolioEslestirme.eslesmisNumaralar(ctx, kisiler)
-    val bos = kisiler.filter { k -> k.numaralar.none { numaraAnahtari(it.numara) in bagli } }
+    // Bir kişi birden çok müvekkile bağlanabilir (hem kendisi hem şirketi): eşleşmiş kişiler de öneri olur.
+    val bos = kisiler
     val etiket = FolioEslestirme.etiketler(kisiler)
     val yok = FolioEslestirme.yokSayilanlar(ctx)
     val red = FolioEslestirme.reddedilenler(ctx)
     val arama = aramaSayilari()
-    val liste = FolioEslestirme.eslesmemisler(ctx).filter { FolioEslestirme.katla(it.ad) !in yok }
+    val liste = FolioEslestirme.eslesmemisler(ctx).distinctBy { it.mid }.filter { FolioEslestirme.katla(it.ad) !in yok }
         .map { m -> m to FolioEslestirme.oneriler(m, bos, etiket, red[FolioEslestirme.katla(m.ad)].orEmpty(), arama) }
         .sortedWith(compareByDescending<Pair<Eslesmemis, List<Oneri>>> { it.second.firstOrNull()?.guc == OneriGucu.GUCLU }
             .thenByDescending { it.first.dosya }.thenBy { it.first.ad })
-    return EslestirmeVerisi(liste, FolioEslestirme.eslesmisAdet(ctx), kisiler)
+    val eslesmisler = FolioEslestirme.eslesmisler(ctx).distinctBy { it.mid + "|" + numaraAnahtari(it.numara) }
+    val adet = eslesmisler.map { it.mid }.distinct().size.takeIf { it > 0 } ?: FolioEslestirme.eslesmisAdet(ctx)
+    return EslestirmeVerisi(liste, adet, kisiler, eslesmisler)
 }
 
 /** Ayarlar › Folio › Rehberle eşleştir (mockup 79, 1). Saydam temada alttaki sayfalar gizlenir. */
@@ -98,6 +107,9 @@ internal fun FolioEslestirmeEkrani(kapat: () -> Unit, ornek: EslestirmeVerisi? =
     var onay by remember { mutableStateOf<Pair<Eslesmemis, RehberKisisi>?>(null) }
     var arama by remember { mutableStateOf<Eslesmemis?>(null) }
     var acikDiger by remember { mutableStateOf(setOf<String>()) }
+    var sekme by remember { mutableIntStateOf(0) }
+    var ayrilacak by remember { mutableStateOf<com.erkan.hat.Eslesmis?>(null) }
+    val kapsam = rememberCoroutineScope()
 
     Box(Modifier.fillMaxSize().background(Renk.Sayfa).clickable(interactionSource = null, indication = null, onClick = {})) {
         val v = veri
@@ -118,6 +130,11 @@ internal fun FolioEslestirmeEkrani(kapat: () -> Unit, ornek: EslestirmeVerisi? =
                             Sayac(guclu.toString(), stringResource(R.string.folio_eslestir_guclu), GucluRenk, Modifier.weight(1f))
                             Sayac(v.eslesmis.toString(), stringResource(R.string.folio_eslestir_eslesmis), Renk.Metin, Modifier.weight(1f))
                         }
+                        Sekmeler(listOf(stringResource(R.string.folio_eslestir_sekme_bekleyen, v.muvekkiller.size),
+                            stringResource(R.string.folio_eslestir_sekme_eslesmis, v.eslesmis)), sekme) { sekme = it }
+                    }
+                    if (v != null && sekme == 0) {
+                        val guclu = v.muvekkiller.count { it.second.firstOrNull()?.guc == OneriGucu.GUCLU }
                         if (guclu > 0 || yalnizGuclu) Box(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp))
                             .background(if (yalnizGuclu) Renk.Kart else FolioRenk)
                             .basinca(0.97f, { yalnizGuclu = !yalnizGuclu }), contentAlignment = Alignment.Center) {
@@ -128,10 +145,18 @@ internal fun FolioEslestirmeEkrani(kapat: () -> Unit, ornek: EslestirmeVerisi? =
                             style = yazi(11.sp, 800, FolioRenk, 1.3.sp), modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 6.dp))
                         if (v.muvekkiller.isEmpty()) Text(stringResource(R.string.folio_eslestir_bos), style = yazi(13.sp, 500, Renk.Soluk),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp))
-                    } else Text(stringResource(R.string.yukleniyor), style = yazi(13.sp, 500, Renk.Soluk), modifier = Modifier.padding(6.dp))
+                    } else if (v == null) Text(stringResource(R.string.yukleniyor), style = yazi(13.sp, 500, Renk.Soluk), modifier = Modifier.padding(6.dp))
+                    else if (v.eslesmisler.isEmpty()) Text(stringResource(R.string.folio_eslestir_eslesmis_bos), style = yazi(13.sp, 500, Renk.Soluk),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp))
                 }
             }
-            val gorunen = v?.muvekkiller.orEmpty().filter { !yalnizGuclu || it.second.firstOrNull()?.guc == OneriGucu.GUCLU }
+            if (sekme == 1) {
+                val gruplar = v?.eslesmisler.orEmpty().groupBy { it.mid }.toList()
+                items(gruplar, key = { "e|" + it.first }) { (_, l) ->
+                    EslesmisKarti(l) { ayrilacak = it }
+                }
+            }
+            val gorunen = if (sekme != 0) emptyList() else v?.muvekkiller.orEmpty().filter { !yalnizGuclu || it.second.firstOrNull()?.guc == OneriGucu.GUCLU }
             items(gorunen, key = { it.first.mid }) { (m, oneriler) ->
                 val hepsiAcik = m.mid in acikDiger
                 val gosterilen = if (yalnizGuclu || hepsiAcik) oneriler.filter { !yalnizGuclu || it.guc == OneriGucu.GUCLU }
@@ -151,6 +176,81 @@ internal fun FolioEslestirmeEkrani(kapat: () -> Unit, ornek: EslestirmeVerisi? =
     }
     arama?.let { m ->
         RehberdeAra(veri?.kisiler.orEmpty(), kapat = { arama = null }) { k -> arama = null; onay = m to k }
+    }
+    ayrilacak?.let { e ->
+        AyirOnayi(e, kapat = { ayrilacak = null }) {
+            ayrilacak = null
+            kapsam.launch {
+                val oldu = withContext(Dispatchers.IO) { FolioEslestirme.ayir(ctx, e.mid, e.numara) }
+                android.widget.Toast.makeText(ctx, if (oldu) ctx.getString(R.string.folio_ayir_tamam, e.ad)
+                    else ctx.getString(R.string.folio_eslestir_hata), android.widget.Toast.LENGTH_SHORT).show()
+                if (oldu) surum++
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sekmeler(adlar: List<String>, secili: Int, sec: (Int) -> Unit) {
+    val sekil = RoundedCornerShape(16.dp)
+    Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(sekil).background(Renk.Kart).border(1.dp, Renk.Cizgi3, sekil).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        adlar.forEachIndexed { i, ad ->
+            val on = i == secili
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) FolioRenk.copy(alpha = 0.18f) else Color.Transparent)
+                .basinca(0.96f, { sec(i) }, ad).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Text(ad, style = yazi(13.5.sp, 800, if (on) FolioRenk else Renk.Metin2), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Eşleşmiş müvekkil: numaraları, rehberdeki adları ve her numarada "Ayır". */
+@Composable
+private fun EslesmisKarti(l: List<com.erkan.hat.Eslesmis>, ayir: (com.erkan.hat.Eslesmis) -> Unit) {
+    val m = l.first()
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(bottom = 9.dp).clip(Yuvarlak18).background(Renk.Kart)
+        .border(1.dp, Renk.Cizgi3, Yuvarlak18).padding(horizontal = 12.dp, vertical = 11.dp)) {
+        Text(m.ad, style = yazi(14.5.sp, 800, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        l.forEach { e ->
+            val rehberde = Telefon.kisiAdi(e.numara)
+            Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Avatar(rehberde ?: e.numara, 32.dp, numara = e.numara)
+                Column(Modifier.weight(1f)) {
+                    Text(rehberde ?: stringResource(R.string.folio_eslestir_rehberde_yok), style = yazi(13.5.sp, 700,
+                        if (rehberde != null) Renk.Metin else Renk.Soluk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(numaraBicimi(e.numara), if (e.bekliyor) stringResource(R.string.folio_eslestir_bekliyor) else null)
+                        .joinToString(" · "), style = yazi(11.5.sp, 500, Renk.Soluk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(stringResource(R.string.folio_ayir), style = yazi(12.sp, 800, Renk.KirmiziAcik),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, Renk.KirmiziAcik.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .basinca(0.95f, { ayir(e) }).padding(horizontal = 11.dp, vertical = 6.dp))
+            }
+        }
+    }
+}
+
+/** "Ayır" onayı: numara Folio'daki müvekkil kartından da silinir. */
+@Composable
+private fun AyirOnayi(e: com.erkan.hat.Eslesmis, kapat: () -> Unit, ayir: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = null, indication = null, onClick = kapat),
+        contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(24.dp).widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Renk.KartOpak)
+            .clickable(interactionSource = null, indication = null, onClick = {}).padding(20.dp)) {
+            Text(stringResource(R.string.folio_ayir_soru, numaraBicimi(e.numara), e.ad), style = yazi(17.sp, 800, Renk.Metin))
+            Text(stringResource(R.string.folio_ayir_aciklama), style = yazi(12.5.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey)
+                    .basinca(0.97f, kapat), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.vazgec), style = yazi(13.5.sp, 800, Renk.Metin))
+                }
+                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(Renk.Kirmizi)
+                    .basinca(0.97f, ayir), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.folio_ayir), style = yazi(13.5.sp, 800, Color.White))
+                }
+            }
+        }
     }
 }
 
@@ -348,7 +448,6 @@ internal fun FolioIpucu(kisiId: Long, ornek: Pair<Eslesmemis, RehberKisisi>? = n
             runCatching {
                 val hepsi = FolioEslestirme.kisilereTopla(Telefon.rehber.value)
                 val k = hepsi.firstOrNull { it.kisiId == kisiId } ?: return@runCatching null
-                if (FolioEslestirme.eslesmisNumaralar(ctx, listOf(k)).isNotEmpty()) return@runCatching null
                 FolioEslestirme.kisiIcin(ctx, k, hepsi)?.let { it to k }
             }.getOrNull()
         }

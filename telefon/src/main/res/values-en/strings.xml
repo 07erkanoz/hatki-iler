@@ -1139,4 +1139,13 @@
     <string name="folio_ipucu_soru">Is this %s?</string>
     <string name="folio_ipucu_evet">Yes, match</string>
     <string name="folio_ipucu_hayir">No</string>
+    <string name="folio_eslestir_sekme_bekleyen">No number (%d)</string>
+    <string name="folio_eslestir_sekme_eslesmis">Matched (%d)</string>
+    <string name="folio_eslestir_eslesmis_bos">No matched clients yet.</string>
+    <string name="folio_eslestir_rehberde_yok">Not in contacts</string>
+    <string name="folio_eslestir_bekliyor">Written to the card when Folio opens</string>
+    <string name="folio_ayir">Unmatch</string>
+    <string name="folio_ayir_soru">Unmatch %1$s from %2$s?</string>
+    <string name="folio_ayir_aciklama">The client card no longer shows when this number calls. The number is also removed from the client\'s card in Folio; the contact is not changed.</string>
+    <string name="folio_ayir_tamam">Unmatched from %s</string>
 </resources>
