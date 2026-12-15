@@ -8,6 +8,9 @@ import android.net.Uri
 data class Eslesmemis(val mid: String, val ad: String, val kurum: Boolean = false, val dosya: Int = 0, val acik: Int = 0,
                       val durusmaMs: Long = 0)
 
+/** Folio'da numarası olan müvekkil, numara başına. [bekliyor]: Folio henüz kartına yazmadı (Folio açılınca yazar). */
+data class Eslesmis(val mid: String, val ad: String, val numara: String, val bekliyor: Boolean = false)
+
 /** Rehberde bir kişi: aynı kişinin numaraları bir arada. */
 data class RehberKisisi(val kisiId: Long, val ad: String, val numaralar: List<Kisi>)
 
@@ -63,9 +66,11 @@ object FolioEslestirme {
      * 100: rehberdeki ad müvekkilin bütün adını içeriyor ("Ayla Taş Tersane" ⊇ "AYLA TAŞ") ya da ad ve soyad tutuyor.
      * 50: yalnız ad tutuyor, rehberde başka soyad yok ("Recep Tersane", "Recep"). 20: yalnız ad, rehberde başka soyad var.
      */
-    fun puan(muvekkil: String, kurum: Boolean, rehberAdi: String, etiket: Set<String>): Int? {
-        val m = sozcukler(muvekkil)
-        val k = sozcukler(rehberAdi)
+    fun puan(muvekkil: String, kurum: Boolean, rehberAdi: String, etiket: Set<String>): Int? =
+        puan(sozcukler(muvekkil), kurum, sozcukler(rehberAdi), etiket)
+
+    /** [puan], sözcükleri önceden ayrılmış adlarla (bütün rehber taranırken her kişi bir kez ayrılır). */
+    fun puan(m: List<String>, kurum: Boolean, k: List<String>, etiket: Set<String>): Int? {
         if (m.isEmpty() || k.isEmpty()) return null
         if (kurum) {
             val ayirt = m.filter { it !in KURUM_GENEL }.take(2)
@@ -86,13 +91,16 @@ object FolioEslestirme {
      */
     fun oneriler(m: Eslesmemis, kisiler: List<RehberKisisi>, etiket: Set<String>, reddedilen: Set<Long> = emptySet(),
                  arama: (RehberKisisi) -> Int = { 0 }): List<Oneri> {
+        val ms = sozcukler(m.ad)
         val hepsi = kisiler.asSequence().filter { it.kisiId !in reddedilen }.mapNotNull { k ->
-            puan(m.ad, m.kurum, k.ad, etiket)?.let { p -> Oneri(k, if (p >= 100) OneriGucu.GUCLU else OneriGucu.YALNIZ_AD, p, arama(k)) }
+            puan(ms, m.kurum, sozcukOnbellek.getOrPut(k.ad) { sozcukler(k.ad) }, etiket)?.let { p -> Oneri(k, if (p >= 100) OneriGucu.GUCLU else OneriGucu.YALNIZ_AD, p, arama(k)) }
         }.toList()
         val zayif = hepsi.filter { it.guc == OneriGucu.YALNIZ_AD }
         val suzulmus = if (zayif.size > 3) hepsi.filter { it.guc == OneriGucu.GUCLU || it.puan >= 50 || it.arama > 0 } else hepsi
         return suzulmus.sortedWith(compareByDescending<Oneri> { it.puan }.thenByDescending { it.arama }.thenBy { it.kisi.ad }).take(3)
     }
+
+    private val sozcukOnbellek = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** Rehber satırlarını (numara başına) kişilere toplar; kimliği olmayan satırlar atlanır. */
     fun kisilereTopla(rehber: List<Kisi>): List<RehberKisisi> =
@@ -118,6 +126,33 @@ object FolioEslestirme {
                 l
             } ?: emptyList()
         }.getOrElse { HataKaydi.olay("folio: eşleşmemiş sorgusu " + it.javaClass.simpleName); emptyList() }
+    }
+
+    /** Numarası olan müvekkiller (numara başına); eski Folio'da boş. */
+    fun eslesmisler(c: Context): List<Eslesmis> {
+        val p = FolioBaglantisi.paket(c) ?: return emptyList()
+        return runCatching {
+            c.contentResolver.query(uri(p, "muvekkil/eslesmis"), null, null, null, null)?.use { k ->
+                fun s(a: String) = k.getColumnIndex(a).takeIf { it >= 0 }?.let { k.getString(it) }.orEmpty()
+                val l = ArrayList<Eslesmis>()
+                while (k.moveToNext()) {
+                    val mid = s("MID")
+                    if (mid.isNotEmpty()) l += Eslesmis(mid, s("AD"), s("NUMARA"), s("BEKLIYOR") == "1")
+                }
+                l
+            } ?: emptyList()
+        }.getOrElse { HataKaydi.olay("folio: eşleşmiş sorgusu " + it.javaClass.simpleName); emptyList() }
+    }
+
+    /** Yanlış eşleşmeyi ayırır: numara hemen o müvekkilin sayılmaz, Folio açılınca kartından silinir. */
+    fun ayir(c: Context, mid: String, numara: String): Boolean {
+        val p = FolioBaglantisi.paket(c) ?: return false
+        return runCatching {
+            val u = uri(p, "numara").buildUpon().appendQueryParameter("mid", mid).appendQueryParameter("numara", numara).build()
+            c.contentResolver.delete(u, null, null) > 0
+        }.getOrElse { HataKaydi.olay("folio: ayrılamadı " + it.javaClass.simpleName); false }.also {
+            if (it) FolioBaglantisi.adlariUnut()
+        }
     }
 
     /** Folio'da numarası olan müvekkil sayısı (eşleşmiş); bilinmiyorsa 0. */
