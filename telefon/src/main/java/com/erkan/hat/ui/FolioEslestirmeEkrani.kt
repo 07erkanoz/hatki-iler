@@ -81,8 +81,8 @@ private fun veriOku(ctx: android.content.Context): EslestirmeVerisi = runCatchin
 
 private fun oku(ctx: android.content.Context): EslestirmeVerisi {
     val kisiler = FolioEslestirme.kisilereTopla(Telefon.rehber.value)
-    val bagli = FolioEslestirme.eslesmisNumaralar(ctx, kisiler)
-    val bos = kisiler.filter { k -> k.numaralar.none { numaraAnahtari(it.numara) in bagli } }
+    // Bir kişi birden çok müvekkile bağlanabilir (hem kendisi hem şirketi): eşleşmiş kişiler de öneri olur.
+    val bos = kisiler
     val etiket = FolioEslestirme.etiketler(kisiler)
     val yok = FolioEslestirme.yokSayilanlar(ctx)
     val red = FolioEslestirme.reddedilenler(ctx)
@@ -448,7 +448,6 @@ internal fun FolioIpucu(kisiId: Long, ornek: Pair<Eslesmemis, RehberKisisi>? = n
             runCatching {
                 val hepsi = FolioEslestirme.kisilereTopla(Telefon.rehber.value)
                 val k = hepsi.firstOrNull { it.kisiId == kisiId } ?: return@runCatching null
-                if (FolioEslestirme.eslesmisNumaralar(ctx, listOf(k)).isNotEmpty()) return@runCatching null
                 FolioEslestirme.kisiIcin(ctx, k, hepsi)?.let { it to k }
             }.getOrNull()
         }

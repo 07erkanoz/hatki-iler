@@ -164,7 +164,11 @@ object FolioBaglantisi {
                 val istenen = k.s("NUMARA")
                 parca.firstOrNull { ayniNumara(it, istenen) || it.filter { ch -> ch.isDigit() || ch == '+' } == istenen }
                     ?.takeIf { kart.mid.isNotEmpty() }?.let { it to kart }
-            }.forEach { (n, k) -> sonuc[n] = k }
+            }.forEach { (n, k) ->
+                // Bir numara birden çok müvekkilin olabilir (kişi ve şirketi): açık dosyası, sonra dosyası çok olan.
+                val onceki = sonuc[n]
+                if (onceki == null || k.acik > onceki.acik || (k.acik == onceki.acik && k.dosya > onceki.dosya)) sonuc[n] = k
+            }
         }
         return sonuc
     }
