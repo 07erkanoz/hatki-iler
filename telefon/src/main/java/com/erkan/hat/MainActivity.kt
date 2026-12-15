@@ -429,7 +429,11 @@ private fun Uygulama() {
             TusTakimiDugmesi({ tuslar = true }, Modifier.padding(start = 14.dp))
         }
 
-        AnimatedVisibility(tuslar, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
+        // Tuş takımından kişi açılınca takım altta açık kalır (geri ile dönülür); saydam arka planda kişi, kaydet ve
+        // düzenleme sayfalarının arkasından görünmesin diye bunlar açıkken gizlenir.
+        val tusGorunurluk by androidx.compose.animation.core.animateFloatAsState(
+            if ((kisi != null && !aramaEkle) || yeniKisi != null || duzenleId != 0L) 0f else 1f, tween(220), label = "tus")
+        AnimatedVisibility(tuslar, Modifier.graphicsLayer { alpha = tusGorunurluk }, enter = fadeIn(tween(240)), exit = fadeOut(tween(240))) {
             TuslarEkrani(rehber, ilkNumara, geri = ::tuslariKapat, kisiAc = { kisi = it; aramaEkle = false },
                 ara = { tuslariKapat(); ara(it) },
                 rehberAc = { tuslariKapat(); sekmeyeGit(Sekme.REHBER) },
@@ -445,7 +449,7 @@ private fun Uygulama() {
             // Düzenleme ekranı kişi sayfasının üstünde açılır; saydam arka planda (Mica / duvar kâğıdı) iki sayfa üst üste
             // binmesin diye düzenleme açıkken kişi sayfası gizlenir.
             val kisiGorunurluk by androidx.compose.animation.core.animateFloatAsState(
-                if (duzenleId != 0L) 0f else 1f, tween(220), label = "kisi")
+                if (duzenleId != 0L || yeniKisi != null) 0f else 1f, tween(220), label = "kisi")
             CompositionLocalProvider(LocalAcilis provides remember(n) { SystemClock.uptimeMillis() }) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = kisiGorunurluk }) {
             KisiEkrani(adBul(n), n, gecmis.filter { ayniNumara(it.numara, n) && !com.erkan.hat.ui.KayitSilme.gizliMi(it) }, Telefon.favoriMi(n),
