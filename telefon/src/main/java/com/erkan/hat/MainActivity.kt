@@ -207,6 +207,8 @@ class MainActivity : ComponentActivity() {
         val geriYuklenecek = mutableStateOf<android.net.Uri?>(null)
         /** İstatistik sayfası açık mı (Aramalar başlığındaki düğme). */
         val istatistikAcik = mutableStateOf(false)
+        /** Ayarlar › Folio › Rehberle eşleştir: bütün sayfaların üstünde açılır. */
+        val folioEslestirme = mutableStateOf(false)
         /** Cevapsız arama bildiriminden: Aramalar sayfası. */
         val acilacakAramalar = mutableStateOf(false)
         internal const val EYLEM_ARAMA_EKLE = "com.erkan.hat.ARAMA_EKLE"
@@ -368,12 +370,15 @@ private fun Uygulama() {
 
     // Ayarlar sayfaların üstünde açılır; saydam arka planda (duvar kâğıdı / Mica) altındaki liste görünmesin diye
     // sayfalar Ayarlar ya da İstatistik açıkken gizlenir (İstatistik'in zemini de saydam; alttaki liste görünmesin).
-    val sayfaGorunurluk by androidx.compose.animation.core.animateFloatAsState(if (ayarlar || MainActivity.istatistikAcik.value) 0f else 1f, tween(200), label = "sayfa")
+    val ustSayfa = MainActivity.istatistikAcik.value || MainActivity.folioEslestirme.value
+    val sayfaGorunurluk by androidx.compose.animation.core.animateFloatAsState(if (ayarlar || ustSayfa) 0f else 1f, tween(200), label = "sayfa")
+    // Eşleştirme ekranı Ayarlar'ın üstünde açılır; saydam arka planda Ayarlar arkadan görünmesin.
+    val ayarGorunurluk by androidx.compose.animation.core.animateFloatAsState(if (MainActivity.folioEslestirme.value) 0f else 1f, tween(200), label = "ayar")
     val icerik: @Composable BoxScope.() -> Unit = {
         // Dar ekranda kişi sayfası ve Ayarlar'daki arama ekranı önizlemesi listenin üstünde açılır; saydam arka planda
         // alttaki liste, Ayarlar ve alt çubuk görünmesin diye bunlar açıkken gizlenir.
         val altGorunurluk by androidx.compose.animation.core.animateFloatAsState(
-            if ((kisi != null && !aramaEkle) || onizleme != 0 || MainActivity.istatistikAcik.value || yeniKisi != null || duzenleId != 0L) 0f else 1f, tween(220), label = "alt")
+            if ((kisi != null && !aramaEkle) || onizleme != 0 || ustSayfa || yeniKisi != null || duzenleId != 0L) 0f else 1f, tween(220), label = "alt")
         // Sayfalar yana kaydırılarak da değişir; alttaki çubuk aynı sayfaları gösterir.
         CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
           HorizontalPager(sayfa, Modifier.fillMaxSize().graphicsLayer { alpha = sayfaGorunurluk * altGorunurluk }.then(
@@ -634,7 +639,7 @@ private fun Uygulama() {
                 androidx.compose.animation.AnimatedVisibility(ayarlar, enter = fadeIn(tween(240)) + slideInVertically(tween(320)) { it / 30 },
                     exit = fadeOut(tween(180))) {
                     CompositionLocalProvider(LocalAcilis provides remember { SystemClock.uptimeMillis() }) {
-                        Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = ayarGorunurluk }.background(Renk.Sayfa)) {
                             AyarlarEkrani(BuildConfig.VERSION_NAME, onizlemeAcik = onizleme != 0, kapat = { ayarlar = false }) { ekran, tema, cevaplama ->
                                 gelenOnizlemeTemasi = tema
                                 gelenOnizlemeCevabi = cevaplama
@@ -660,6 +665,7 @@ private fun Uygulama() {
                     vazgec = Telefon::hatSorusunuKapat)
             }
             if (MainActivity.istatistikAcik.value) com.erkan.hat.ui.IstatistikEkrani({ MainActivity.istatistikAcik.value = false })
+            if (MainActivity.folioEslestirme.value) com.erkan.hat.ui.FolioEslestirmeEkrani({ MainActivity.folioEslestirme.value = false })
             MainActivity.geriYuklenecek.value?.let { u -> com.erkan.hat.ui.GeriYuklemeSayfasi(u, { MainActivity.geriYuklenecek.value = null }) }
             BirakmaKatmani(birakUzerinde, stringResource(R.string.birak_tuslara))
         }

@@ -1108,4 +1108,37 @@
     <string name="folio_secilenler">Seçilenler</string>
     <string name="folio_n_dosya_daha">+ %d dosya</string>
     <string name="folio_kisi_not">Folio\'da kapalı bir bilgi (ör. para) burada açılsa da gelmez.</string>
+    <string name="yukleniyor">Yükleniyor…</string>
+    <string name="folio_eslestir_baslik">Rehberle eşleştir</string>
+    <string name="folio_eslestir_satir">Rehberle eşleştir</string>
+    <string name="folio_eslestir_satir_alt">UYAP müvekkil telefonu vermez; rehberdeki adlardan öneri, onaylanan numara Folio\'ya yazılır</string>
+    <string name="folio_eslestir_numarasiz">numarası yok</string>
+    <string name="folio_eslestir_guclu">güçlü öneri</string>
+    <string name="folio_eslestir_eslesmis">eşleşmiş</string>
+    <string name="folio_eslestir_gozden">%d güçlü öneriyi gözden geçir</string>
+    <string name="folio_eslestir_hepsi">Tümünü göster</string>
+    <string name="folio_eslestir_liste_baslik">Numarası olmayan · dosya sayısına göre</string>
+    <string name="folio_eslestir_bos">Eşleştirilecek müvekkil yok. Folio 1.8.10.56 ya da yenisi gerekir; Folio\'da \"Hat\'a müvekkil bilgisi ver\" açık olmalı.</string>
+    <string name="folio_eslestir_kurum">Kurum</string>
+    <string name="folio_eslestir_acik">%d açık</string>
+    <string name="folio_eslestir_durusma">duruşma %s</string>
+    <string name="folio_eslestir_benzer_yok">Rehberde benzer ad yok</string>
+    <string name="folio_eslestir_diger">Diğer öneriler (%d)</string>
+    <string name="folio_eslestir_ara">Rehberde ara</string>
+    <string name="folio_eslestir_yok_say">Yok say</string>
+    <string name="folio_eslestir_rozet_guclu">GÜÇLÜ</string>
+    <string name="folio_eslestir_rozet_ad">YALNIZ AD</string>
+    <string name="folio_eslestir_arandi">%d kez arandı</string>
+    <string name="folio_eslestir_dugme">Eşleştir</string>
+    <string name="folio_eslestir_soru">%1$s = %2$s?</string>
+    <string name="folio_eslestir_aciklama">Seçtiğin numara Folio\'da müvekkilin kartına yazılır. Bu numara arayınca müvekkil kartı gelir.</string>
+    <string name="folio_eslestir_yazilacak">Folio\'ya yazılacak numara</string>
+    <string name="folio_eslestir_ad_kalir">Rehberde ad \"%s\" olarak kalır; değiştirilmez.</string>
+    <string name="folio_eslestir_tamam">%s eşleştirildi</string>
+    <string name="folio_eslestir_hata">Folio\'ya yazılamadı</string>
+    <string name="folio_eslestir_ara_ipucu">Kişi ya da numara ara</string>
+    <string name="folio_ipucu_baslik">Folio · olası müvekkil</string>
+    <string name="folio_ipucu_soru">%s mı?</string>
+    <string name="folio_ipucu_evet">Evet, eşleştir</string>
+    <string name="folio_ipucu_hayir">Hayır</string>
 </resources>
