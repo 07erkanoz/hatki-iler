@@ -55,4 +55,11 @@ class FolioEslestirmeTest {
         assertEquals(1, r.size)
         assertEquals(2, r.single().numaralar.size)
     }
+
+    @Test fun `katlama ve sozcukler duzenli ifadesiz`() {
+        assertEquals("ayla tas tersane", FolioEslestirme.katla("  AYLA   TAŞ\tTersane "))
+        assertEquals("ismail cicek", FolioEslestirme.katla("İSMAİL ÇİÇEK"))
+        assertEquals(listOf("deniz", "lojistik"), FolioEslestirme.sozcukler("DENİZ LOJİSTİK A.Ş."))
+        assertEquals(listOf("mehmet", "ali"), FolioEslestirme.sozcukler("Mehmet-Ali (x)"))
+    }
 }

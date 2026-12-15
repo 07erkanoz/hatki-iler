@@ -30,15 +30,33 @@ object FolioEslestirme {
 
     /** Folio'nun katlaması gibi: Türkçe harfler ASCII'ye, küçük harf, tek boşluk. */
     fun katla(s: String): String {
-        val kucuk = s.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.ROOT).replace("̇", "")
-        val sade = buildString {
-            for (c in kucuk) append(when (c) { 'ç' -> 'c'; 'ğ' -> 'g'; 'ı' -> 'i'; 'ö' -> 'o'; 'ş' -> 's'; 'ü' -> 'u'; 'â' -> 'a'; 'î' -> 'i'; 'û' -> 'u'; else -> c })
+        // Düzenli ifade yok: binlerce adda her çağrıda derlenen Regex telefonun yerel belleğini tüketiyordu
+        // (RegexPattern::matcher U_MEMORY_ALLOCATION_ERROR, 16.12.2026).
+        val b = StringBuilder(s.length)
+        var bosluk = false
+        for (h in s) {
+            if (h == '\u0307') continue
+            val c = when (h) { 'İ' -> 'i'; 'I' -> 'ı'; else -> h.lowercaseChar() }
+            val d = when (c) { 'ç' -> 'c'; 'ğ' -> 'g'; 'ı' -> 'i'; 'ö' -> 'o'; 'ş' -> 's'; 'ü' -> 'u'; 'â' -> 'a'; 'î' -> 'i'; 'û' -> 'u'; else -> c }
+            if (d.isWhitespace()) { bosluk = b.isNotEmpty(); continue }
+            if (bosluk) { b.append(' '); bosluk = false }
+            b.append(d)
         }
-        return sade.replace(Regex("\\s+"), " ").trim()
+        return b.toString()
     }
 
-    fun sozcukler(ad: String): List<String> =
-        katla(ad).split(Regex("[^a-z0-9]+")).filter { it.length >= 2 }
+    /** Katlanmış addaki harf/rakam öbekleri (en az iki karakter). */
+    fun sozcukler(ad: String): List<String> {
+        val k = katla(ad)
+        val l = ArrayList<String>(4)
+        var bas = -1
+        for (i in 0..k.length) {
+            val harf = i < k.length && (k[i] in 'a'..'z' || k[i] in '0'..'9')
+            if (harf && bas < 0) bas = i
+            else if (!harf && bas >= 0) { if (i - bas >= 2) l += k.substring(bas, i); bas = -1 }
+        }
+        return l
+    }
 
     /** Rehberde soyad yerine yazılan, kişiyi değil işi/yakınlığı söyleyen sözcükler. */
     private val ETIKETLER = setOf(
