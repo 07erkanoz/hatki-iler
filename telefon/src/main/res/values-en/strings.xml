@@ -982,6 +982,9 @@
     <!-- Folio (avukatlık uygulaması) müvekkil kartı -->
     <string name="folio_baslik">Folio</string>
     <string name="folio_muvekkil">Client</string>
+    <string name="folio_coklu_baslik">%d clients</string>
+    <string name="folio_coklu_aciklama">This number is saved for more than one client. Who are you talking to? The call note goes to the one you pick.</string>
+    <string name="folio_coklu_sec">Pick</string>
     <string name="folio_dosya_sayisi">%d files</string>
     <string name="folio_acik_sayisi">%d open</string>
     <string name="folio_istinaf_sayisi">%d on appeal</string>

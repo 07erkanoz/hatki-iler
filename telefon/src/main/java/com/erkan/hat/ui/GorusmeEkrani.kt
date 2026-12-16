@@ -140,6 +140,9 @@ internal fun GorusmeEkrani(
     folioAyrinti: com.erkan.hat.FolioAyrinti? = null,
     folioNot: com.erkan.hat.FolioNotu? = null,
     folioNotDegis: ((com.erkan.hat.FolioNotu) -> Unit)? = null,
+    /** Numara birden çok müvekkile çıktıysa adaylar; kart ve not, avukat seçince açılır. */
+    folioAdaylar: List<com.erkan.hat.FolioKarti> = emptyList(),
+    folioAdaySec: ((com.erkan.hat.FolioKarti) -> Unit)? = null,
     /** Testler için: müvekkil sayfası açık başlasın (1 sayfa, 2 görüşme notu). */
     folioSayfaOrnek: Int = 0,
     /** Testler için: kişinin afişi yerine bu resim (giden aramanın afişli ekranı). */
@@ -360,6 +363,7 @@ internal fun GorusmeEkrani(
         val kiraKilitli = kilitliMi()
         val kiraNotuAcilir = kira != null && kiraNot != null && kiraNotDegis != null
         val folioAcilir = folio != null && folioAyrinti != null
+        val folioSecim = folio == null && folioAdaySec != null && folioAdaylar.isNotEmpty()
         val folioGorunumu = folio?.let { FolioAyar.gorunum(it.mid) }
         val kiraKarti: @Composable (Modifier) -> Unit = { m ->
             if (kira != null) KiraKartiGorunumu(kira, m, kiraKilitli, adGoster = kira.ad.isNotBlank() && kira.ad != ad,
@@ -371,6 +375,8 @@ internal fun GorusmeEkrani(
                 kisa = kira != null || !ciftBolme,
                 notAc = if (folioAcilir && folioNot != null && folioNotDegis != null) ({ folioSayfa = 2; kiraNotAcik = false; tuslar = false; notAcik = false }) else null,
                 ac = if (folioAcilir) ({ folioSayfa = 1; kiraNotAcik = false; tuslar = false; notAcik = false }) else null)
+            else if (folioSecim && folioAdaySec != null) FolioAdaySecimi(folioAdaylar, folioAdaySec,
+                if (kira != null) m.padding(top = 6.dp) else m, kiraKilitli)
         }
         val folioSayfasi: @Composable (Modifier) -> Unit = { m ->
             if (folio != null && folioAyrinti != null && folioGorunumu != null) FolioMuvekkilSayfasi(folio, folioAyrinti, folioGorunumu,
@@ -475,7 +481,7 @@ internal fun GorusmeEkrani(
                     }
                     val bolmeBoyu = maxHeight
                     val alcak = bolmeBoyu < 560.dp
-                    val kartli = kira != null || folio != null
+                    val kartli = kira != null || folio != null || folioSecim
                     val avatarBoyu = (bolmeBoyu * if (kartli) 0.15f else 0.24f).coerceIn(if (kartli) 72.dp else 96.dp, 188.dp)
                     val halkaBoyu = avatarBoyu * 1.42f
                     if (yeniTema) Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 12.dp)) {
@@ -540,7 +546,7 @@ internal fun GorusmeEkrani(
                             modifier = Modifier.padding(top = 4.dp, start = 28.dp, end = 28.dp).yuksel(160, 18.dp, 550))
                         if (numaraBicimi(numara) != ad) Text(numaraBicimi(numara), style = yazi(15.sp, 500, Renk.Metin2, 0.3.sp),
                             modifier = Modifier.padding(top = 6.dp).yuksel(210))
-                        if (kira == null && folio == null) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
+                        if (kira == null && folio == null && !folioSecim) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
                             val orta = size.height / 2
                             val g = genlik.value
                             val t = zaman.floatValue
@@ -563,7 +569,7 @@ internal fun GorusmeEkrani(
                         androidx.compose.animation.AnimatedContent(baglandi, label = "sure",
                             transitionSpec = { (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(420), 0.92f)) togetherWith fadeOut(tween(160)) }) { b ->
                             Text(if (b) sure(gecen) else stringResource(R.string.araniyor),
-                                style = yazi(if (b) (if (kira != null || folio != null) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
+                                style = yazi(if (b) (if (kira != null || folio != null || folioSecim) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
                                     if (beklemede) Renk.Sari else if (b) Renk.Metin else Renk.Soluk, (-2).sp)
                                     .copy(fontFeatureSettings = "tnum"), maxLines = 1)
                         }

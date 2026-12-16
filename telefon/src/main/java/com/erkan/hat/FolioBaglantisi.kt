@@ -87,6 +87,12 @@ object FolioBaglantisi {
     val kartlar: StateFlow<Map<String, FolioKarti>> = _kartlar
     private val _ayrintilar = MutableStateFlow<Map<String, FolioAyrinti>>(emptyMap())
     val ayrintilar: StateFlow<Map<String, FolioAyrinti>> = _ayrintilar
+    private val _adaylar = MutableStateFlow<Map<String, List<FolioKarti>>>(emptyMap())
+    /**
+     * Numarası birden çok müvekkile çıkan süren aramalar (kişi ve şirketi gibi). Avukat [adaySec] ile seçene kadar kart
+     * açılmaz ve görüşme taslağı hiçbir müvekkile yazılmaz; yanlış kayda not düşülmesin.
+     */
+    val adaylar: StateFlow<Map<String, List<FolioKarti>>> = _adaylar
     private val _notlar = MutableStateFlow<Map<String, FolioNotu>>(emptyMap())
     val notlar: StateFlow<Map<String, FolioNotu>> = _notlar
     private val taslaklar = HashMap<String, String>()
@@ -124,18 +130,36 @@ object FolioBaglantisi {
         if (numaraAnahtari(numara).length < 7) return
         val baslangic = d.creationTimeMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
         isci.execute {
-            val k = sorgula(c, p, listOf(numara))[numara]
-            HataKaydi.olay("folio: numara sorgusu " + if (k != null) "müvekkil bulundu" else "müvekkil yok · " + durum(c, p))
-            if (k == null) return@execute
-            if (com.erkan.hat.ui.FolioAyar.kisi(k.mid).mod == com.erkan.hat.ui.FolioKisiModu.GOSTERME) return@execute
-            val ayrinti = ayrintiOku(c, p, k.mid)
+            val bulunan = sorgulaHepsi(c, p, listOf(numara))[numara].orEmpty()
+            HataKaydi.olay("folio: numara sorgusu " +
+                if (bulunan.isNotEmpty()) "${bulunan.size} müvekkil bulundu" else "müvekkil yok · " + durum(c, p))
+            val gosterilen = bulunan.filter { com.erkan.hat.ui.FolioAyar.kisi(it.mid).mod != com.erkan.hat.ui.FolioKisiModu.GOSTERME }
+            if (gosterilen.isEmpty()) return@execute
+            // Birden çok müvekkil: kart, avukat seçince açılır (adaySec); o zamana kadar taslak yazılmaz.
+            val k = gosterilen.singleOrNull()
+            val ayrinti = k?.let { ayrintiOku(c, p, it.mid) }
             ana.post {
                 if (Telefon.cagri(kimlik) == null) return@post
                 hatIdleri.putIfAbsent(kimlik, java.util.UUID.randomUUID().toString())
-                _kartlar.value = _kartlar.value + (kimlik to k)
-                _ayrintilar.value = _ayrintilar.value + (kimlik to ayrinti)
+                if (k != null && ayrinti != null) {
+                    _kartlar.value = _kartlar.value + (kimlik to k)
+                    _ayrintilar.value = _ayrintilar.value + (kimlik to ayrinti)
+                } else _adaylar.value = _adaylar.value + (kimlik to gosterilen)
                 if (kimlik !in _notlar.value) _notlar.value = _notlar.value + (kimlik to FolioNotu(baslangic))
             }
+        }
+    }
+
+    /** Birden çok müvekkile çıkan aramada avukatın seçtiği müvekkil: kart açılır, not taslağı ona yazılır. */
+    fun adaySec(c: Context, kimlik: String, kart: FolioKarti) {
+        if (_adaylar.value[kimlik]?.any { it.mid == kart.mid } != true) return
+        _adaylar.value = _adaylar.value - kimlik
+        _kartlar.value = _kartlar.value + (kimlik to kart)
+        val app = c.applicationContext
+        isci.execute {
+            val p = paket(app) ?: return@execute
+            val ayrinti = ayrintiOku(app, p, kart.mid)
+            ana.post { if (_kartlar.value[kimlik]?.mid == kart.mid) _ayrintilar.value = _ayrintilar.value + (kimlik to ayrinti) }
         }
     }
 
@@ -152,9 +176,20 @@ object FolioBaglantisi {
     private fun Cursor.s(ad: String) = getColumnIndex(ad).takeIf { it >= 0 }?.let { getString(it) }.orEmpty()
     private fun Cursor.n(ad: String) = getColumnIndex(ad).takeIf { it >= 0 }?.let { getLong(it) } ?: 0L
 
-    /** Toplu numara sorgusu (en çok 200). Dönen: istenen numara → kart. */
-    internal fun sorgula(c: Context, p: String, numaralar: List<String>): Map<String, FolioKarti> {
-        val sonuc = HashMap<String, FolioKarti>()
+    /** Toplu numara sorgusu (en çok 200). Dönen: istenen numara → en öncelikli kart (yalnız ad göstermek için). */
+    internal fun sorgula(c: Context, p: String, numaralar: List<String>): Map<String, FolioKarti> =
+        sorgulaHepsi(c, p, numaralar).mapValues { it.value.first() }
+
+    /**
+     * Bir numara birden çok müvekkilin olabilir (kişi ve şirketi): önce açık dosyası, sonra dosyası çok olan. Aynı
+     * müvekkil bir kez sayılır.
+     */
+    internal fun oncelikSirasi(l: List<FolioKarti>): List<FolioKarti> =
+        l.distinctBy { it.mid }.sortedWith(compareByDescending<FolioKarti> { it.acik }.thenByDescending { it.dosya })
+
+    /** Toplu numara sorgusu (en çok 200). Dönen: istenen numara → o numaranın bütün müvekkilleri, öncelik sırasıyla. */
+    internal fun sorgulaHepsi(c: Context, p: String, numaralar: List<String>): Map<String, List<FolioKarti>> {
+        val sonuc = HashMap<String, MutableList<FolioKarti>>()
         numaralar.distinct().chunked(200).forEach { parca ->
             val u = uri(p, "muvekkil").buildUpon()
                 .appendQueryParameter("numara", parca.joinToString(",") { it.filter { ch -> ch.isDigit() || ch == '+' } }).build()
@@ -164,13 +199,9 @@ object FolioBaglantisi {
                 val istenen = k.s("NUMARA")
                 parca.firstOrNull { ayniNumara(it, istenen) || it.filter { ch -> ch.isDigit() || ch == '+' } == istenen }
                     ?.takeIf { kart.mid.isNotEmpty() }?.let { it to kart }
-            }.forEach { (n, k) ->
-                // Bir numara birden çok müvekkilin olabilir (kişi ve şirketi): açık dosyası, sonra dosyası çok olan.
-                val onceki = sonuc[n]
-                if (onceki == null || k.acik > onceki.acik || (k.acik == onceki.acik && k.dosya > onceki.dosya)) sonuc[n] = k
-            }
+            }.forEach { (n, k) -> sonuc.getOrPut(n) { ArrayList() } += k }
         }
-        return sonuc
+        return sonuc.mapValues { oncelikSirasi(it.value) }
     }
 
     /** Müvekkilin ayrıntısı: dosyalar, takvim (120 gün), işler, hesap (Folio izin verdiyse), notlar. */
@@ -271,6 +302,7 @@ object FolioBaglantisi {
         val not = _notlar.value[kimlik]
         val ayrinti = _ayrintilar.value[kimlik]
         _kartlar.value = _kartlar.value - kimlik
+        _adaylar.value = _adaylar.value - kimlik
         _notlar.value = _notlar.value - kimlik
         _ayrintilar.value = _ayrintilar.value - kimlik
         val hatId = hatIdleri.remove(kimlik)
@@ -351,5 +383,10 @@ object FolioBaglantisi {
         _kartlar.value = if (k == null) _kartlar.value - kimlik else _kartlar.value + (kimlik to k)
         _ayrintilar.value = if (a == null) _ayrintilar.value - kimlik else _ayrintilar.value + (kimlik to a)
         _notlar.value = if (n == null) _notlar.value - kimlik else _notlar.value + (kimlik to n)
+    }
+
+    /** Yalnız testler: bir aramaya birden çok müvekkil adayı (boş liste = yok). */
+    internal fun ornekAdaylar(kimlik: String, l: List<FolioKarti>) {
+        _adaylar.value = if (l.isEmpty()) _adaylar.value - kimlik else _adaylar.value + (kimlik to l)
     }
 }

@@ -984,6 +984,9 @@
     <!-- Folio (avukatlık uygulaması) müvekkil kartı -->
     <string name="folio_baslik">Folio</string>
     <string name="folio_muvekkil">Müvekkil</string>
+    <string name="folio_coklu_baslik">%d müvekkil</string>
+    <string name="folio_coklu_aciklama">Bu numara birden çok müvekkilde kayıtlı. Hangisiyle konuşuyorsunuz? Görüşme notu seçtiğinize yazılır.</string>
+    <string name="folio_coklu_sec">Seç</string>
     <string name="folio_dosya_sayisi">%d dosya</string>
     <string name="folio_acik_sayisi">%d açık</string>
     <string name="folio_istinaf_sayisi">%d istinaf</string>

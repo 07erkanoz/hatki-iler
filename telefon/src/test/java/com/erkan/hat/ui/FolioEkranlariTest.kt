@@ -116,6 +116,27 @@ open class FolioEkranlariTest {
         }
     }
 
+    private val adaylar = listOf(
+        com.erkan.hat.FolioKarti("m1", "Selin Karataş", dosya = 2, acik = 1),
+        com.erkan.hat.FolioKarti("m2", "Karataş Lojistik Ltd.", kurum = true, dosya = 5, acik = 3),
+    )
+
+    @Test fun gelenCokluMuvekkil() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-coklu") {
+            GelenEkrani("05550000001", "05550000001", 1, false, {}, {}, {}, {}, {}, {}, {}, folioAdaylar = adaylar, folioAdaySec = {})
+        }
+    }
+
+    @Test fun gorusmeCokluMuvekkil() {
+        gorunumuHazirla()
+        kural.cek("$on-gorusme-coklu") {
+            GorusmeEkrani("05550000001", "05550000001", baglandi = true, baglanma = o.simdi - 192_000,
+                sessiz = false, sessizDegistir = {}, tusGonder = {}, bitir = {}, ekranDurusu = EkranDurusu.NORMAL,
+                folioAdaylar = adaylar, folioAdaySec = {})
+        }
+    }
+
     @Test fun gorusmeSayfa() {
         gorunumuHazirla()
         kural.cek("$on-gorusme-sayfa") {

@@ -102,6 +102,30 @@ class FolioAyarTest {
         assertEquals("gelen", v.getAsString("YON"))
     }
 
+    @Test fun cokluMuvekkilOncelikSirasi() {
+        val kisi = FolioKarti("m1", "Selin", dosya = 2, acik = 1)
+        val sirket = FolioKarti("m2", "Selin Ltd.", kurum = true, dosya = 5, acik = 3)
+        val kapali = FolioKarti("m3", "Eski", dosya = 9, acik = 0)
+        assertEquals(listOf(sirket, kisi, kapali), FolioBaglantisi.oncelikSirasi(listOf(kisi, kapali, sirket, kisi)))
+    }
+
+    @Test fun cokluMuvekkildeSecilmedenTaslakBaglanmaz() {
+        val c = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val kisi = FolioKarti("m1", "Selin", dosya = 2, acik = 1)
+        val sirket = FolioKarti("m2", "Selin Ltd.", kurum = true, dosya = 5, acik = 3)
+        FolioBaglantisi.ornekAdaylar("a1", listOf(sirket, kisi))
+        // Seçim yokken not yazılsa da kart yok: taslak hiçbir müvekkile gitmez.
+        FolioBaglantisi.notDegisti(c, "a1", com.erkan.hat.FolioNotu(1000, not = "deneme"))
+        assertNull(FolioBaglantisi.kartlar.value["a1"])
+        // Listede olmayan müvekkil seçilemez.
+        FolioBaglantisi.adaySec(c, "a1", FolioKarti("m9", "Başka"))
+        assertNull(FolioBaglantisi.kartlar.value["a1"])
+        FolioBaglantisi.adaySec(c, "a1", kisi)
+        assertEquals("m1", FolioBaglantisi.kartlar.value["a1"]?.mid)
+        assertNull(FolioBaglantisi.adaylar.value["a1"])
+        FolioBaglantisi.ornekKoy("a1", null, null)
+    }
+
     @Test fun folioYukluDegilseHicbirSeyYapilmaz() {
         val c = ApplicationProvider.getApplicationContext<android.app.Application>()
         assertFalse(FolioBaglantisi.yuklu(c))

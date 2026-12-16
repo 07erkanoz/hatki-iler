@@ -129,6 +129,9 @@ internal fun AramaKatmani(
         val folioKartlari by com.erkan.hat.FolioBaglantisi.kartlar.collectAsStateWithLifecycle()
         val folioAyrintilari by com.erkan.hat.FolioBaglantisi.ayrintilar.collectAsStateWithLifecycle()
         val folioNotlari by com.erkan.hat.FolioBaglantisi.notlar.collectAsStateWithLifecycle()
+        val folioAdaylari by com.erkan.hat.FolioBaglantisi.adaylar.collectAsStateWithLifecycle()
+        val folioAdaylar = kimlik?.let { folioAdaylari[it] }.orEmpty()
+        val folioAdaySec = kimlik?.let { k -> { m: com.erkan.hat.FolioKarti -> com.erkan.hat.FolioBaglantisi.adaySec(ctx, k, m) } }
         val folio = kimlik?.let { folioKartlari[it] }
         // Rehberde yoksa kiracının ya da müvekkilin adı Kira Takip'ten / Folio'dan gelir.
         val ad = remember(rehber, numara) { Telefon.kisiAdi(numara) } ?: kira?.ad?.takeIf { it.isNotBlank() }
@@ -159,6 +162,7 @@ internal fun AramaKatmani(
                     dogrulama = ekran.dogrulama,
                     kira = kira,
                     folio = folio, folioAyrinti = kimlik?.let { folioAyrintilari[it] },
+                    folioAdaylar = folioAdaylar, folioAdaySec = folioAdaySec,
                     mesajlaReddet = if (numara.isBlank()) null else ({ metin ->
                         if (Telefon.reddetMesajla(kimlik, metin)) {
                             sonGelen = ekran
@@ -195,6 +199,7 @@ internal fun AramaKatmani(
                     kiraNotDegis = kimlik?.let { k -> { n: com.erkan.hat.KiraNotu -> com.erkan.hat.KiraTakip.notDegisti(ctx, k, n) } },
                     folio = folio, folioAyrinti = kimlik?.let { folioAyrintilari[it] }, folioNot = kimlik?.let { folioNotlari[it] },
                     folioNotDegis = kimlik?.let { k -> { n: com.erkan.hat.FolioNotu -> com.erkan.hat.FolioBaglantisi.notDegisti(ctx, k, n) } },
+                    folioAdaylar = folioAdaylar, folioAdaySec = folioAdaySec,
                     numaraBirak = if (ek.diger == null && ek.eklenebilir && ekran.hal == AramaHali.GORUSMEDE) ({ n -> Telefon.ara(n) }) else null,
                     digerKapat = ek.digerKimlik?.let { did -> { Telefon.cagriEylemi(did, CagriEylemi.KAPAT) } },
                     konferansAyir = Telefon::konferanstanAyir,
