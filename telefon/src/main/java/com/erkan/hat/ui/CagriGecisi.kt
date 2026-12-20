@@ -7,7 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -127,32 +127,38 @@ private fun VideoZemini(kaynak: Arama, bitti: Boolean): CagriVideosu? {
     val ayar = LocalConfiguration.current
     val genis = ayar.screenWidthDp >= 600 && ayar.screenHeightDp >= 460
     val yuz = genis && !genel && Afisler.yuzuOneAl
-    val odak by produceState<Offset?>(null, foto, yuz) {
+    val canli = !aktif && !bitti
+    val odak by produceState<Offset?>(null, foto, yuz, canli) {
+        if (!canli) return@produceState
         val kapak = foto
         value = if (yuz && kapak != null) withContext(Dispatchers.Default) { yuzBul(kapak) } else null
     }
-    val ms = if (cagriHareketli()) GECIS_MS else 0
     val pay = if (yuz) .62f else 1f
-    val gecis by animateFloatAsState(if (bitti) 1f else if (aktif) .46f else 0f, tween(ms, easing = Yay), label = "videoKart")
+    // Görüşmeye geri dönünce yalnız kapak kurulur. Canlı yüzey çıkış bitince
+    // kompozisyondan ayrılır ve AfisVideosu oynatıcıyı serbest bırakır.
     Box(Modifier.fillMaxSize().background(Renk.Zemin)) {
-        Box(Modifier.fillMaxWidth(pay).fillMaxHeight().graphicsLayer {
-            val k = gecis
-            scaleX = 1f - .07f * k
-            scaleY = scaleX
-            translationY = -size.height * .045f * k
-            shape = RoundedCornerShape((36f * k).dp)
-            clip = k > 0f
-            compositingStrategy = if (pay < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-        }.drawWithContent {
-            drawContent()
-            if (pay < 1f) drawRect(Brush.horizontalGradient(.68f to Color.Black, 1f to Color.Transparent),
-                alpha = 1f, blendMode = BlendMode.DstIn)
-        }) {
-            video.kapak?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            key(dosya, afis.baslangicMs) {
-                AfisVideosu(dosya, Modifier.fillMaxSize(), afis.baslangicMs,
-                    cam = if (yuz || aktif || bitti) null else video.cam,
-                    odak = if (yuz) odak ?: Offset(.5f, .42f) else null)
+        video.kapak?.let { kapak ->
+            Image(kapak, null, Modifier.fillMaxSize().blur(6.dp), contentScale = ContentScale.Crop)
+        }
+        AnimatedVisibility(
+            visible = canli,
+            enter = EnterTransition.None,
+            exit = if (cagriHareketli() && !bitti) fadeOut(tween(2000)) else ExitTransition.None,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(Modifier.fillMaxWidth(pay).fillMaxHeight().graphicsLayer {
+                compositingStrategy = if (yuz) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            }.drawWithContent {
+                drawContent()
+                if (yuz) drawRect(Brush.horizontalGradient(.68f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn)
+            }) {
+                video.kapak?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                key(dosya, afis.baslangicMs) {
+                    AfisVideosu(dosya, Modifier.fillMaxSize(), afis.baslangicMs,
+                        cam = if (yuz || !canli) null else video.cam,
+                        odak = if (yuz) odak ?: Offset(.5f, .42f) else null)
+                }
             }
         }
     }

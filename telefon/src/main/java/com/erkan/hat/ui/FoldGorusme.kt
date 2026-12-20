@@ -248,7 +248,6 @@ internal fun IkiAramaYanYana(
                     YuvarlakDugme(Simge.TELEFON, stringResource(R.string.bitir), bitir, zemin = Renk.Kirmizi, renk = Color.White, dondur = true)
                 }
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 30.dp).background(Renk.Cizgi))
             // Sağ: bekleyen gelen arama ya da öteki görüşme.
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(10.dp).clip(cerceve)

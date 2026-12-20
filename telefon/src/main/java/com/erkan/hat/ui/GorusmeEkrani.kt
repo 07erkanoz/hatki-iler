@@ -592,7 +592,6 @@ internal fun GorusmeEkrani(
                         kiraKarti(Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp))
                     }
                 }
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                 Column(
                     Modifier.weight(1f).fillMaxHeight().sutunGecisi(katlanma, 1).statusBarsPadding().navigationBarsPadding()
                         .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 16.dp),
