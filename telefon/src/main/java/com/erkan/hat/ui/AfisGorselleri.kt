@@ -103,23 +103,35 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
                          odak: androidx.compose.ui.geometry.Offset? = null) {
     var hazir by remember(dosya) { mutableStateOf(false) }
     var dokuGorunumu by remember(dosya) { mutableStateOf<TextureView?>(null) }
-    VideoKaresiAl(cam, { dokuGorunumu }, hazir)
-    val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(450), label = "video")
+    var gorunur by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleStartEffect(dosya) {
+        gorunur = true
+        onStopOrDispose { gorunur = false }
+    }
+    VideoKaresiAl(cam, { dokuGorunumu }, hazir && gorunur)
+    val gorunurluk by animateFloatAsState(if (hazir) 1f else 0f, tween(if (cagriHareketli()) GECIS_MS else 0, easing = Yay), label = "video")
     var oynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
     val bas by androidx.compose.runtime.rememberUpdatedState(baslangicMs)
+    var hazirOynatici by remember(dosya) { mutableStateOf<MediaPlayer?>(null) }
+    LaunchedEffect(hazirOynatici, gorunur) {
+        val mp = hazirOynatici ?: return@LaunchedEffect
+        runCatching {
+            if (gorunur) mp.start() else if (mp.isPlaying) mp.pause()
+        }
+    }
     val guncelOdak by androidx.compose.runtime.rememberUpdatedState(odak)
     LaunchedEffect(odak, hazir) {
         val mp = oynatici ?: return@LaunchedEffect
         val tv = dokuGorunumu ?: return@LaunchedEffect
         if (hazir) runCatching { kirp(tv, mp.videoWidth, mp.videoHeight, odak) }
     }
-    LaunchedEffect(oynatici, baslangicMs) {
-        val mp = oynatici ?: return@LaunchedEffect
+    LaunchedEffect(hazirOynatici, baslangicMs) {
+        val mp = hazirOynatici ?: return@LaunchedEffect
         runCatching { if (hazir) mp.seekTo(baslangicMs, MediaPlayer.SEEK_CLOSEST) }
         while (true) {
             delay(if (ilerleme != null) 100 else 250)
             runCatching {
-                if (!mp.isPlaying) return@runCatching
+                if (!gorunur || !mp.isPlaying) return@runCatching
                 val konum = mp.currentPosition.toLong()
                 val son = minOf(baslangicMs + Afisler.VIDEO_SURE_MS, mp.duration.toLong().takeIf { it > 0 } ?: Long.MAX_VALUE)
                 if (konum >= son || konum < baslangicMs - 600) mp.seekTo(baslangicMs, MediaPlayer.SEEK_CLOSEST)
@@ -136,34 +148,46 @@ internal fun AfisVideosu(dosya: File, modifier: Modifier = Modifier, baslangicMs
                     val gorunum = this@apply
                     runCatching {
                         val mp = MediaPlayer()
+                        oynatici = mp
                         mp.setDataSource(dosya.path)
-                        mp.setSurface(Surface(st))
+                        val yuzey = Surface(st)
+                        try { mp.setSurface(yuzey) } finally { yuzey.release() }
                         mp.setVolume(0f, 0f)
                         // Döngüyü biz kurarız: sona gelince seçili bölümün başına döner.
-                        mp.setOnCompletionListener { p -> runCatching { p.seekTo(bas, MediaPlayer.SEEK_CLOSEST); p.start() } }
+                        mp.setOnCompletionListener { p -> runCatching { p.seekTo(bas, MediaPlayer.SEEK_CLOSEST); if (gorunur) p.start() } }
                         mp.setOnPreparedListener { p ->
                             kirp(gorunum, p.videoWidth, p.videoHeight, guncelOdak)
                             if (bas > 0) p.seekTo(bas, MediaPlayer.SEEK_CLOSEST)
-                            p.start()
-                            hazir = true
+                            hazirOynatici = p
                         }
-                        mp.setOnErrorListener { _, _, _ -> hazir = false; true }
+                        mp.setOnInfoListener { _, bilgi, _ ->
+                            if (bilgi == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) hazir = true
+                            false
+                        }
+                        mp.setOnErrorListener { _, _, _ -> hazir = false; hazirOynatici = null; true }
                         mp.prepareAsync()
-                        oynatici = mp
+                    }.onFailure {
+                        oynatici?.release()
+                        oynatici = null
                     }
                 }
                 override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, en: Int, boy: Int) {
                     oynatici?.let { runCatching { kirp(this@apply, it.videoWidth, it.videoHeight, guncelOdak) } }
                 }
                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    hazir = false
+                    hazirOynatici = null
                     oynatici?.let { runCatching { it.release() } }
                     oynatici = null
                     return true
                 }
-                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                    // Hazırlama tamamlandığında yüzey hâlâ siyah olabilir. İlk gerçek kareyi bekle.
+                    if (!hazir && hazirOynatici != null) hazir = true
+                }
             }
         }
-    }, modifier = modifier.graphicsLayer { alpha = gorunurluk })
+    }, modifier = modifier.graphicsLayer { alpha = gorunurluk.coerceAtLeast(0.001f) })
 }
 
 /** Videoyu kırparak görünümü doldurur (ContentScale.Crop gibi); [odak] verilirse o nokta görünür kalacak şekilde kaydırır. */
@@ -207,8 +231,9 @@ internal fun AfisAvatari(ad: String, numara: String, boyut: Dp, sekil: Shape, mo
         Afisler.gorusmede && it.tur in setOf(AfisTuru.RESIM, AfisTuru.SLAYT, AfisTuru.VIDEO)
     }
     val slayt = slaytResimleri(numara, afis, sinir = 640)
-    val tekil by produceState<ImageBitmap?>(null, numara, afis) {
-        value = afis?.takeIf { it.tur != AfisTuru.SLAYT }?.let { Afisler.gorsel(numara, it)?.asImageBitmap() }
+    val video = LocalCagriVideosu.current?.takeIf { afis?.tur == AfisTuru.VIDEO }
+    val tekil by produceState<ImageBitmap?>(null, numara, afis, video) {
+        value = if (video != null) video.kapak else afis?.takeIf { it.tur != AfisTuru.SLAYT }?.let { Afisler.gorsel(numara, it)?.asImageBitmap() }
     }
     val sira = slaytSirasi(slayt.size)
     val gorsel = slayt.getOrNull(sira) ?: tekil

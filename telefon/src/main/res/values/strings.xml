@@ -538,7 +538,7 @@
     <string name="gorsel_varsayilanlar">Varsayılanlar</string>
     <string name="gorsel_sure">Slayt geçiş süresi</string>
     <string name="gorsel_gorusmede">Görüşmede de göster</string>
-    <string name="gorsel_gorusmede_aciklama">Avatarın içinde devam eder</string>
+    <string name="gorsel_gorusmede_aciklama">Görseller avatarda, videolar arka planda devam eder</string>
     <string name="gorsel_kilitte">Kilit ekranında video</string>
     <string name="gorsel_pilde">Pil tasarrufunda da video</string>
     <string name="gorsel_pilde_aciklama">Kapalıyken videonun ilk karesi görünür</string>

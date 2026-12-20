@@ -88,11 +88,19 @@ private fun akanZaman(akiyor: Boolean): State<Float> {
 @Composable
 internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String, gecen: Long, baglandi: Boolean,
                                akiyor: Boolean, modifier: Modifier = Modifier) {
-    val saydam = Gorunum.saydam
+    val saydam = Gorunum.saydam || LocalCagriVideosu.current != null
     when (tema) {
         GorusmeTemasi.YILDIZ -> {
             val zaman by akanZaman(akiyor)
             val yildizlar = remember(numara) { yildizAlani(numara) }
+            val adet = if (baglandi) (1 + gecen / 60).toInt().coerceAtMost(yildizlar.sekil.size) else 0
+            val yeniYildiz = remember(numara) { androidx.compose.animation.core.Animatable(1f) }
+            LaunchedEffect(adet, akiyor) {
+                if (akiyor && adet > 0 && gecen % 60 < 2 && gecen / 60 < yildizlar.sekil.size) {
+                    yeniYildiz.snapTo(0f)
+                    yeniYildiz.animateTo(1f, tween(1700, easing = Yay))
+                } else yeniYildiz.snapTo(1f)
+            }
             Canvas(modifier) {
                 if (!saydam) drawRect(Brush.verticalGradient(listOf(Color(0xFF060A1A), Color(0xFF0B1230), Color(0xFF04060D))))
                 val t = zaman
@@ -101,12 +109,12 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
                     drawCircle(Color.White.copy(alpha = y.parlaklik * parilti), y.boy.dp.toPx(), Offset(y.x * size.width, y.y * size.height))
                 }
                 // Takımyıldız: dakikada bir yıldız yanar ve öncekine bağlanır.
-                val yanan = if (baglandi) (1 + gecen / 60).toInt().coerceAtMost(yildizlar.sekil.size) else 0
-                val yeni = if (baglandi && yanan < yildizlar.sekil.size + 1) ((gecen % 60) / 2f).coerceIn(0f, 1f) else 1f
+                val yanan = adet
+                val yeni = yeniYildiz.value
                 val noktalar = yildizlar.sekil.map { Offset(it.x * size.width, it.y * size.height) }
                 for (i in 1 until yanan) {
                     val a = if (i == yanan - 1) yeni else 1f
-                    drawLine(Color(0xFFAABEFF).copy(alpha = 0.35f * a), noktalar[i - 1], noktalar[i], 1.dp.toPx())
+                    drawLine(Color(0xFFAABEFF).copy(alpha = 0.35f * a), noktalar[i - 1], androidx.compose.ui.geometry.lerp(noktalar[i - 1], noktalar[i], a), 1.dp.toPx())
                 }
                 noktalar.forEachIndexed { i, p ->
                     val a = when {
@@ -122,6 +130,7 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
             }
         }
         GorusmeTemasi.TOPO -> {
+            val yol = remember { Path() }
             val zaman by akanZaman(akiyor)
             Canvas(modifier) {
                 if (!saydam) drawRect(lerp(Color(0xFF070605), renk, 0.04f))
@@ -129,7 +138,7 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
                 val n = 15
                 val aralik = size.height / (n - 1)
                 for (k in 0 until n) {
-                    val yol = Path()
+                    yol.reset()
                     var x = 0f
                     val adim = 6.dp.toPx()
                     while (x <= size.width + adim) {
@@ -146,7 +155,7 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
         GorusmeTemasi.KUM -> {
             val zaman by akanZaman(akiyor)
             val hedefSn = Gorunum.kumDakika * 60L
-            val oran by animateFloatAsState(if (baglandi) (gecen.toFloat() / hedefSn).coerceIn(0f, 1f) else 0f, tween(900), label = "kum")
+            val oran by animateFloatAsState(if (baglandi) (gecen.toFloat() / hedefSn).coerceIn(0f, 1f) else 0f, tween(if (akiyor) 1000 else 0, easing = androidx.compose.animation.core.LinearEasing), label = "kum")
             val dolu = baglandi && gecen >= hedefSn
             val gorunum = LocalView.current
             LaunchedEffect(dolu) { if (dolu) gorunum.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
@@ -205,8 +214,8 @@ internal fun GorusmeTemaIcerigi(
             val avatar = (alan * 0.34f).coerceIn(64.dp, 140.dp)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(alan), contentAlignment = Alignment.Center) {
-                    DakikaHalkalari(gecen, baglandi, beklemede, avatar, Modifier.fillMaxSize())
-                    AfisAvatari(ad, numara, avatar, CircleShape, yaziBoyutu = (avatar.value * 0.32f).sp)
+                    DakikaHalkalari(gecen, baglandi, beklemede, akiyor, avatar, Modifier.fillMaxSize())
+                    AfisAvatari(ad, numara, avatar, CircleShape, modifier = Modifier.cagriAvatari(), yaziBoyutu = (avatar.value * 0.32f).sp)
                 }
                 AdVeNumara(ad, numaraMetni, if (genis) 34 else 28, Alignment.CenterHorizontally, Modifier.padding(top = 14.dp))
                 Text(sureMetni, style = yazi(if (baglandi) (if (genis) 52.sp else 44.sp) else 26.sp, 300, sureRengi, (-1).sp)
@@ -227,7 +236,7 @@ internal fun GorusmeTemaIcerigi(
                     val en = minOf((alanEni - 64.dp) / (rakamlar.length + 0.6f), 74.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         metin.forEach { c ->
-                            if (c.isDigit()) PanoRakami(c, en, en * 1.42f, Modifier.padding(horizontal = 3.dp))
+                            if (c.isDigit()) PanoRakami(c, en, en * 1.42f, akiyor, Modifier.padding(horizontal = 3.dp))
                             else Text(":", style = yazi((en.value * 0.6f).sp, 300, Renk.Soluk), modifier = Modifier.padding(horizontal = 2.dp))
                         }
                     }
@@ -278,7 +287,7 @@ internal fun GorusmeTemaIcerigi(
                 val ek = kisiEkBilgisi(numara)
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    AfisAvatari(ad, numara, 132.dp, RoundedCornerShape(40.dp), yaziBoyutu = 44.sp)
+                    AfisAvatari(ad, numara, 132.dp, RoundedCornerShape(40.dp), modifier = Modifier.cagriAvatari(), yaziBoyutu = 44.sp)
                     AdVeNumara(ad, listOfNotNull(ek.sirket, numaraMetni).joinToString(" · ").ifBlank { null }, 38,
                         Alignment.CenterHorizontally, Modifier.padding(top = 18.dp))
                     Text(sureMetni, style = yazi(if (baglandi) 64.sp else 26.sp, 300, sureRengi, (-1.5).sp)
@@ -290,7 +299,7 @@ internal fun GorusmeTemaIcerigi(
                 val ek = kisiEkBilgisi(numara)
                 Row(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    AfisAvatari(ad, numara, 64.dp, RoundedCornerShape(20.dp), yaziBoyutu = 22.sp)
+                    AfisAvatari(ad, numara, 64.dp, RoundedCornerShape(20.dp), modifier = Modifier.cagriAvatari(), yaziBoyutu = 22.sp)
                     Column(Modifier.weight(1f)) {
                         Text(ad, style = yazi(24.sp, 800, Renk.Metin, (-0.6).sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -325,9 +334,9 @@ private fun dakikaSaniye(sn: Long): String = stringResource(R.string.dk_sn, (sn 
 
 /** Halkalar: her dakika bir halka; dıştaki yay bu dakikanın saniyeleriyle dolar. */
 @Composable
-private fun DakikaHalkalari(gecen: Long, baglandi: Boolean, beklemede: Boolean, avatar: Dp, modifier: Modifier) {
+private fun DakikaHalkalari(gecen: Long, baglandi: Boolean, beklemede: Boolean, akiyor: Boolean, avatar: Dp, modifier: Modifier) {
     val saniye by animateFloatAsState(if (baglandi) (gecen % 60).toFloat() else 0f,
-        if ((gecen % 60) == 0L) tween(0) else tween(950), label = "saniye")
+        if (!akiyor || gecen % 60 == 0L) tween(0) else tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "saniye")
     val renk = if (beklemede) Renk.Sari else if (baglandi) Renk.Nane else Renk.Soluk
     Canvas(modifier) {
         val m = Offset(size.width / 2, size.height / 2)
@@ -355,7 +364,7 @@ private fun DakikaHalkalari(gecen: Long, baglandi: Boolean, beklemede: Boolean, 
 
 /** Pano saati rakamı: değişince üst yarı aşağı katlanır, yeni rakamın alt yarısı açılır. */
 @Composable
-private fun PanoRakami(c: Char, en: Dp, boy: Dp, modifier: Modifier = Modifier) {
+private fun PanoRakami(c: Char, en: Dp, boy: Dp, akiyor: Boolean, modifier: Modifier = Modifier) {
     val onceki = remember { androidx.compose.runtime.mutableStateOf(c) }
     val su = remember { androidx.compose.runtime.mutableStateOf(c) }
     val donus = remember { Animatable(1f) }
@@ -364,7 +373,7 @@ private fun PanoRakami(c: Char, en: Dp, boy: Dp, modifier: Modifier = Modifier) 
         onceki.value = su.value
         su.value = c
         donus.snapTo(0f)
-        donus.animateTo(1f, tween(420))
+        donus.animateTo(1f, tween(if (akiyor) GECIS_MS else 0))
     }
     val sekil = RoundedCornerShape(en * 0.16f)
     val yaziBoyu = (boy.value * 0.74f).sp

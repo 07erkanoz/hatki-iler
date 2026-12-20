@@ -536,7 +536,7 @@
     <string name="gorsel_varsayilanlar">Defaults</string>
     <string name="gorsel_sure">Slideshow interval</string>
     <string name="gorsel_gorusmede">Show during the call too</string>
-    <string name="gorsel_gorusmede_aciklama">Continues inside the avatar</string>
+    <string name="gorsel_gorusmede_aciklama">Keep images in the avatar and videos in the background</string>
     <string name="gorsel_kilitte">Video on the lock screen</string>
     <string name="gorsel_pilde">Video in battery saver</string>
     <string name="gorsel_pilde_aciklama">When off, the first frame of the video is shown</string>

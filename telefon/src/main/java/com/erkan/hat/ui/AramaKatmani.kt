@@ -3,14 +3,8 @@ package com.erkan.hat.ui
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
-import android.animation.ValueAnimator
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,9 +83,9 @@ internal fun AramaKatmani(
         if (arama.hal == AramaHali.CALIYOR) {
             if (sonGelen?.kimlik != arama.kimlik) sonEylem = null
         } else {
-            val gecis = if (Gorunum.gelenHareket && ValueAnimator.areAnimatorsEnabled()) GELEN_CAGRI_GECISI_MS.toLong() else 0L
+            val gecis = if (cagriHareketli()) GELEN_CAGRI_GECISI_MS.toLong() else 0L
             when (sonEylem) {
-                CagriEylemi.CEVAPLA -> if (arama.kimlik == sonGelen?.kimlik) delay(gecis)
+                CagriEylemi.CEVAPLA -> Unit // Ortak düğme, bağlantı kurulduğu anda hareket eder.
                 CagriEylemi.REDDET -> if (arama.hal == AramaHali.BOSTA) delay(gecis)
                 else -> Unit
             }
@@ -118,9 +112,7 @@ internal fun AramaKatmani(
         return
     }
 
-    AnimatedContent(gorunum, transitionSpec = {
-        (fadeIn(tween(320)) + scaleIn(tween(420), initialScale = 0.96f)) togetherWith fadeOut(tween(220))
-    }, contentKey = { it.kimlik to (it.hal == AramaHali.CALIYOR) }, label = "arama") { ekran ->
+    CagriZemini(gorunum, sonBiten?.numara) { ekran ->
         val numara = ekran.numara
         val kimlik = ekran.kimlik
         val kiraKartlari by com.erkan.hat.KiraTakip.kartlar.collectAsStateWithLifecycle()
@@ -257,7 +249,7 @@ private fun PipCagriKarti(ad: String, arama: Arama, beklemede: Boolean) {
  */
 @Composable
 private fun GorusmeOzeti(sonu: CagriSonu, kapat: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+    Box(Modifier.fillMaxSize().background(if (LocalCagriVideosu.current != null) Renk.Zemin.copy(alpha = .72f) else Renk.Sayfa)) {
         // Arkada soluk büyük süre: kartın neyin özeti olduğunu gösterir.
         Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.gorusme_sona_erdi), style = yazi(15.sp, 500, Renk.Soluk))
@@ -306,8 +298,8 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
         kapat()
         if (tekrar) Telefon.tekrarAra(sonu)
     }
-    val giris = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { giris.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
+    val giris = remember { androidx.compose.animation.core.Animatable(if (cagriHareketli()) 0f else 1f) }
+    LaunchedEffect(Unit) { giris.animateTo(1f, tween(GECIS_MS, easing = Yay)) }
     val sekil = RoundedCornerShape(32.dp)
 
     run {
@@ -315,7 +307,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
             // Klavye açılınca kart klavyenin üstüne çıkar; içerik sığmazsa kaydırılır (not alanı görünür kalır).
             modifier.imePadding().padding(10.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .shadow(10.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
-                .graphicsLayer { translationY = (1f - giris.value) * size.height; alpha = giris.value.coerceIn(0f, 1f) }
+                .graphicsLayer { translationY = (1f - giris.value) * 52.dp.toPx(); alpha = giris.value.coerceIn(0f, 1f) }
                 .clip(sekil).background(yuzerKartZemini(Renk.KartOpak)).border(1.dp, Renk.Cizgi, sekil)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
@@ -333,7 +325,7 @@ internal fun OzetKarti(sonu: CagriSonu, kapat: () -> Unit, modifier: Modifier = 
                             size = androidx.compose.ui.geometry.Size(size.width - 2 * en, size.height - 2 * en),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(en, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
-                    Avatar(ad, 52.dp, numara = sonu.numara)
+                    Avatar(ad, 52.dp, numara = sonu.numara, modifier = Modifier.cagriAvatari())
                 }
                 Column(Modifier.weight(1f).padding(start = 13.dp)) {
                     Text(ad, style = yazi(19.sp, 700, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis)

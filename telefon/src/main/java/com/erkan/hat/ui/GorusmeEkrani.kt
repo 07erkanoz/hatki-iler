@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.widthIn
 import com.erkan.hat.Arama
 import com.erkan.hat.EkranDurusu
 import com.erkan.hat.KonferansKatilimcisi
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +94,6 @@ import kotlin.math.sin
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -193,9 +193,9 @@ internal fun GorusmeEkrani(
     }, tween(500), label = "cizgi")
     val genlik = remember { Animatable(0f) }
     val zaman = remember { mutableFloatStateOf(0f) }
-    val akiyor = gorunur && !tuslar
+    val akiyor = gorunur && !tuslar && cagriHareketli()
     // Temaların kendi hareketi: Ayarlar'da animasyon kapalıysa ya da sistemde animasyonlar kapalıysa durur.
-    val temaAkiyor = akiyor && Gorunum.gelenHareket && android.animation.ValueAnimator.areAnimatorsEnabled()
+    val temaAkiyor = akiyor
     LaunchedEffect(akiyor, baglandi, sessiz, beklemede) {
         if (!akiyor) return@LaunchedEffect
         when {
@@ -211,13 +211,14 @@ internal fun GorusmeEkrani(
     }
     LaunchedEffect(akiyor, beklemede) {
         if (!akiyor || beklemede) return@LaunchedEffect
-        val bas = withFrameMillis { it }
+        val bas = withFrameMillis { it } - (zaman.floatValue * 1000).toLong()
         while (true) withFrameMillis { zaman.floatValue = (it - bas) / 1000f }
     }
 
     var birakUzerinde by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().numaraBirakmaAlani(numaraBirak) { birakUzerinde = it }) {
-    Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
+    val videoVar = LocalCagriVideosu.current != null
+    Box(Modifier.fillMaxSize().background(if (videoVar) Color.Transparent else Renk.Sayfa)) {
         // Genişlik kararı her yapılandırma değişiminde yeniden okunan gerçek pencere genişliğinden: Fold kapatılınca
         // katlanma bilgisi pencere kapak boyutuna geçmeden gelebiliyor; o anki genişliğe güvenilirse kapakta iç ekran
         // düzeni (iki sütun) kalıyordu. Kitap ve masaüstü duruşları da ancak yeterince geniş pencerede geçerlidir.
@@ -234,6 +235,7 @@ internal fun GorusmeEkrani(
         val ikiArama = ciftBolme && (ikiAramaOrnek ?: Gorunum.ikiAramaYanYana) && (bekleyenGelen != null || ek.diger != null)
         val pencereBoyu = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
         val dar = !ciftBolme && (darOrnek ?: (cokluPencerede() && (pencereEni < 360 || pencereBoyu < 520)))
+        if (videoVar && (ikiArama || dar)) Box(Modifier.fillMaxSize().background(Renk.Zemin.copy(alpha = .78f)))
         if (ikiArama) {
             IkiAramaYanYana(ad, numara, baglandi, gecen, beklemede, sessiz, sessizDegistir, sesCikisi, sesCikisiSec,
                 tusGonder, bitir, ek, bekleyenGelen, bekletVeCevapla, kapatVeCevapla, bekleyenReddet, bekleyenMesajla,
@@ -245,11 +247,24 @@ internal fun GorusmeEkrani(
                 tusGonder, bitir, beklet, ek, degistir, bekleyenGelen, bekletVeCevapla, kapatVeCevapla, bekleyenReddet)
             return@Box
         }
+        val gidenAfisi = kisiAfisi(numara)?.takeIf {
+            it.tur == com.erkan.hat.AfisTuru.VIDEO || it.tur == com.erkan.hat.AfisTuru.RESIM || it.tur == com.erkan.hat.AfisTuru.SLAYT
+        }
+        val gidenGoster = (gidenAfisi != null || afisOrnek != null) && !baglandi && !masaustu && !konferans &&
+            ek.diger == null && bekleyenGelen == null && !tuslar && !notAcik && !kiraNotAcik && folioSayfa == 0
+        // Afiş ve görüşme denetimleri tek video yüzeyinin üzerinde yer değiştirir.
+        val gecisMs = if (cagriHareketli()) GECIS_MS else 0
+        val panel by androidx.compose.animation.core.animateFloatAsState(
+            if (videoVar && gidenGoster) 0f else 1f, tween(gecisMs, easing = Yay), label = "gorusmePaneli")
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = panel; translationY = (1f - panel) * 18.dp.toPx() }
+            .then(if (gidenGoster) Modifier.clearAndSetSemantics { } else Modifier)) {
+        if (videoVar) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            listOf(Renk.Zemin.copy(alpha = .62f), Renk.Zemin.copy(alpha = .38f), Renk.Zemin.copy(alpha = .89f)))))
         // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
         // Saydam arka planda (duvar kâğıdı / Mica) zemin zaten görünür; bulanık kişi fotoğrafı ve ışık çizilmez.
         if (yeniTema && !ciftBolme) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.fillMaxSize())
-        else if (ciftBolme || Gorunum.saydam) Unit
+        else if (ciftBolme || Gorunum.saydam || videoVar) Unit
         else if (foto != null) {
             androidx.compose.foundation.Image(foto, null,
                 Modifier.fillMaxWidth().fillMaxHeight(0.62f).blur(36.dp).graphicsLayer { alpha = 0.55f },
@@ -308,7 +323,7 @@ internal fun GorusmeEkrani(
                 }
                 val avatarBoyu by animateDpAsState(if (tuslar && !ciftBolme) 52.dp else if (masaustu) 56.dp else if (Gorunum.buyukAvatar) 84.dp else 60.dp, label = "ab")
                 if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.8f, Modifier.yuksel(140))
-                else AfisAvatari(ad, numara, avatarBoyu, RoundedCornerShape(avatarBoyu * 0.3f), Modifier.yuksel(140))
+                else AfisAvatari(ad, numara, avatarBoyu, RoundedCornerShape(avatarBoyu * 0.3f), Modifier.cagriAvatari())
             }
         }
 
@@ -375,7 +390,7 @@ internal fun GorusmeEkrani(
                 kisa = kira != null || !ciftBolme,
                 notAc = if (folioAcilir && folioNot != null && folioNotDegis != null) ({ folioSayfa = 2; kiraNotAcik = false; tuslar = false; notAcik = false }) else null,
                 ac = if (folioAcilir) ({ folioSayfa = 1; kiraNotAcik = false; tuslar = false; notAcik = false }) else null)
-            else if (folioSecim && folioAdaySec != null) FolioAdaySecimi(folioAdaylar, folioAdaySec,
+            else if (folioSecim) FolioAdaySecimi(folioAdaylar, folioAdaySec,
                 if (kira != null) m.padding(top = 6.dp) else m, kiraKilitli)
         }
         val folioSayfasi: @Composable (Modifier) -> Unit = { m ->
@@ -422,7 +437,7 @@ internal fun GorusmeEkrani(
                         modifier = Modifier.weight(1f))
                 }
                 Row(
-                    Modifier.padding(top = 14.dp, bottom = 22.dp).width(196.dp).height(58.dp)
+                    Modifier.padding(top = 14.dp, bottom = 22.dp).width(196.dp).height(58.dp).cagriDugmesi()
                         .clip(RoundedCornerShape(29.dp)).background(Renk.Kirmizi)
                         .basinca(0.95f, bitir, stringResource(R.string.bitir)).padding(horizontal = 22.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
@@ -433,15 +448,16 @@ internal fun GorusmeEkrani(
             }
         }
 
+        val katlanma = katlanmaGecisi(ciftBolme)
         if (ciftBolme) {
             // Galaxy Z Fold açık iç ekran / geniş pencere. Sol yarı kişiye ait: bulanık fotoğraf (ya da kişi renginde
             // süzülen ışık) zemin, ortada sese tepki veren halkalı büyük fotoğraf, ad, Hat çizgisi ve iri ince süre.
             // Sağ yarı işe ait: bu kişiyle son aramalar ve not (tuşlar açılınca yerini tuş takımı alır), 3×2 büyük
             // düğme ve geniş Bitir.
-            val hareketli = Gorunum.gelenHareket && android.animation.ValueAnimator.areAnimatorsEnabled()
-            val sonsuz = rememberInfiniteTransition(label = "genis")
-            val donus by sonsuz.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "donus")
-            val nefes by sonsuz.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "nefes")
+            val hareketli = temaAkiyor
+            val sonsuz = if (hareketli) rememberInfiniteTransition(label = "genis") else null
+            val donus = sonsuz?.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "donus")
+            val nefes = sonsuz?.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing)), label = "nefes")
             val genisEtiket: @Composable () -> Unit = {
                 Row(Modifier.padding(horizontal = 24.dp).yuksel(),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -457,14 +473,14 @@ internal fun GorusmeEkrani(
                 }
             }
             Row(Modifier.fillMaxSize()) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().sutunGecisi(katlanma, -1).clipToBounds()) {
                     if (yeniTema) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.matchParentSize())
-                    else if (Gorunum.saydam) Unit
+                    else if (Gorunum.saydam || videoVar) Unit
                     else if (foto != null) {
                         androidx.compose.foundation.Image(foto, null,
                             Modifier.matchParentSize().blur(48.dp).graphicsLayer {
                                 alpha = 0.5f
-                                val o = if (hareketli) 1.08f + 0.03f * sin(nefes * 2f * PI.toFloat()) else 1.08f
+                                val o = if (hareketli) 1.08f + 0.03f * sin((nefes?.value ?: 0f) * 2f * PI.toFloat()) else 1.08f
                                 scaleX = o; scaleY = o
                             },
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -472,7 +488,7 @@ internal fun GorusmeEkrani(
                             0f to Renk.Zemin.copy(alpha = 0.45f), 0.6f to Renk.Zemin.copy(alpha = 0.6f), 1f to Renk.Zemin)))
                     } else if (isik != null) Canvas(Modifier.matchParentSize()) {
                         // İki yumuşak ışık yavaşça yer değiştirir.
-                        val a1 = if (hareketli) nefes * 2f * PI.toFloat() else 0f
+                        val a1 = if (hareketli) (nefes?.value ?: 0f) * 2f * PI.toFloat() else 0f
                         val c1 = Offset(size.width * (0.5f + 0.18f * sin(a1)), size.height * (0.34f + 0.06f * sin(a1 * 2f)))
                         val c2 = Offset(size.width * (0.5f - 0.2f * sin(a1 + 1.4f)), size.height * (0.72f + 0.05f * sin(a1 + 0.6f)))
                         val r = size.minDimension * 0.62f
@@ -527,7 +543,7 @@ internal fun GorusmeEkrani(
                                             Offset(m.x, m.y - r), Offset(m.x, m.y - r - boy), 2.6.dp.toPx(), StrokeCap.Round)
                                     }
                                 }
-                                rotate(if (hareketli) donus else 0f, m) {
+                                rotate(donus?.value ?: 0f, m) {
                                     drawCircle(Brush.sweepGradient(listOf(Color.Transparent, cizgiRengi.copy(alpha = 0.55f),
                                         Color.Transparent, Color.Transparent), m), r - 7.dp.toPx(), m, style = Stroke(1.6.dp.toPx()))
                                 }
@@ -535,8 +551,8 @@ internal fun GorusmeEkrani(
                             if (konferans && ek.katilimcilar.size > 1) YiginAvatar(ek.katilimcilar, avatarBoyu * 0.78f)
                             else AfisAvatari(ad, numara, avatarBoyu, RoundedCornerShape(avatarBoyu * 0.32f),
                                 yaziBoyutu = (avatarBoyu.value * 0.34f).sp,
-                                modifier = Modifier.graphicsLayer {
-                                    val o = if (hareketli && baglandi && !beklemede) 1f + 0.018f * sin(nefes * 2f * PI.toFloat()) else 1f
+                                modifier = Modifier.cagriAvatari().graphicsLayer {
+                                    val o = if (hareketli && baglandi && !beklemede) 1f + 0.018f * sin((nefes?.value ?: 0f) * 2f * PI.toFloat()) else 1f
                                     scaleX = o; scaleY = o
                                 }.shadow(28.dp, RoundedCornerShape(avatarBoyu * 0.32f), ambientColor = Color.Black, spotColor = Color.Black))
                         }
@@ -567,7 +583,7 @@ internal fun GorusmeEkrani(
                         if (beklemede) Text(stringResource(R.string.beklemede).uppercase(java.util.Locale.forLanguageTag("tr")),
                             style = yazi(12.sp, 700, Renk.Sari, 1.8.sp), modifier = Modifier.padding(top = 6.dp))
                         androidx.compose.animation.AnimatedContent(baglandi, label = "sure",
-                            transitionSpec = { (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(420), 0.92f)) togetherWith fadeOut(tween(160)) }) { b ->
+                            transitionSpec = { cagriGecisi(hareketli, false) }) { b ->
                             Text(if (b) sure(gecen) else stringResource(R.string.araniyor),
                                 style = yazi(if (b) (if (kira != null || folio != null || folioSecim) 34.sp else if (alcak) 54.sp else 72.sp) else 30.sp, 300,
                                     if (beklemede) Renk.Sari else if (b) Renk.Metin else Renk.Soluk, (-2).sp)
@@ -578,17 +594,14 @@ internal fun GorusmeEkrani(
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()
+                    Modifier.weight(1f).fillMaxHeight().sutunGecisi(katlanma, 1).statusBarsPadding().navigationBarsPadding()
                         .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     digerAramaKarti()
                     androidx.compose.animation.AnimatedContent(if (tuslar) 1 else if (notAcik) 2 else if (kiraNotAcik && kiraNotuAcilir) 3
                         else if (folioSayfa != 0 && folioAcilir) 3 + folioSayfa else 0, Modifier.weight(1f).fillMaxWidth(), label = "sag",
-                        transitionSpec = {
-                            (fadeIn(tween(260, 60)) + androidx.compose.animation.scaleIn(tween(360), 0.94f)) togetherWith
-                                (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), 0.97f))
-                        }) { t ->
+                        transitionSpec = { cagriGecisi(gecisMs > 0, false) }) { t ->
                         when (t) {
                             1 -> tusTakimiPaneli(Modifier.fillMaxSize())
                             4, 5 -> folioSayfasi(Modifier.fillMaxSize())
@@ -638,14 +651,14 @@ internal fun GorusmeEkrani(
                         }
                     }
                     // Geniş Bitir: üzerinden yavaşça ışık geçer.
-                    val parilti by sonsuz.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "parilti")
+                    val parilti = sonsuz?.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "parilti")
                     Row(
-                        Modifier.padding(top = 22.dp).widthIn(max = 460.dp).fillMaxWidth().height(64.dp).yuksel(470, 26.dp)
+                        Modifier.padding(top = 22.dp).widthIn(max = 460.dp).fillMaxWidth().height(64.dp).cagriDugmesi()
                             .shadow(18.dp, RoundedCornerShape(32.dp), ambientColor = Renk.Kirmizi, spotColor = Renk.Kirmizi)
                             .clip(RoundedCornerShape(32.dp)).background(Renk.Kirmizi)
                             .then(if (hareketli) Modifier.drawWithContent {
                                 drawContent()
-                                val x = size.width * parilti
+                                val x = size.width * (parilti?.value ?: -0.4f)
                                 drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent),
                                     Offset(x - size.height * 1.6f, 0f), Offset(x + size.height * 1.6f, size.height)))
                             } else Modifier)
@@ -661,7 +674,7 @@ internal fun GorusmeEkrani(
             }
         } else if (masaustu) {
             // Galaxy Z Fold Flex Mode (yarı katlı masaüstü): üst yarıda kişi/dalga, alt yarıda dokunmatik kontroller.
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().sutunGecisi(katlanma, 0).statusBarsPadding().navigationBarsPadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceBetween) {
                     Column { ustBilgi(); kiraKarti(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                     Column(Modifier.padding(bottom = 12.dp)) { dalgaVeSure() }
@@ -678,7 +691,7 @@ internal fun GorusmeEkrani(
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().sutunGecisi(katlanma, 0).statusBarsPadding().navigationBarsPadding()) {
                 if (yeniTema && !tuslar && !notAcik) etiketSatiri() else ustBilgi()
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     if (notAcik) {
@@ -710,15 +723,31 @@ internal fun GorusmeEkrani(
             }
         }
 
-        // Giden arama, karşı taraf açana kadar: kişiye özel video, resim ya da slayt afişi varsa gelen aramanın afiş
-        // düzeni (Ayarlar > Arama görselleri > Afiş ekranı), kabul et yerine görüşme düğmeleriyle. Açılınca, tuşlar ya da
-        // not açılınca yumuşakça kaybolur ve bugünkü düzen görünür. Genel video, konferans ve iki arama değişmez.
-        val gidenAfisi = kisiAfisi(numara)?.takeIf {
-            it.tur == com.erkan.hat.AfisTuru.VIDEO || it.tur == com.erkan.hat.AfisTuru.RESIM || it.tur == com.erkan.hat.AfisTuru.SLAYT
+        if (folioSayfa != 0 && folioAcilir && !ciftBolme) {
+            ModalBottomSheet(
+                onDismissRequest = { folioSayfa = 0 },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Renk.KartOpak,
+                contentColor = Renk.Metin,
+            ) {
+                folioSayfasi(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
+            }
         }
-        val gidenGoster = (gidenAfisi != null || afisOrnek != null) && !baglandi && !masaustu && !konferans &&
-            ek.diger == null && bekleyenGelen == null && !tuslar && !notAcik && !kiraNotAcik && folioSayfa == 0
-        AnimatedVisibility(gidenGoster, enter = fadeIn(tween(200)), exit = fadeOut(tween(420))) {
+
+        if (kiraNotAcik && kiraNotuAcilir && !ciftBolme) {
+            ModalBottomSheet(
+                onDismissRequest = { kiraNotAcik = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Renk.Yuzey2,
+                contentColor = Renk.Metin,
+            ) {
+                KiraNotSayfasi(kiraNot, kiraNotDegis, if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
+                    { kiraNotAcik = false }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
+            }
+        }
+
+        }
+        AnimatedVisibility(gidenGoster, enter = fadeIn(tween(gecisMs / 2)), exit = fadeOut(tween(gecisMs * 2 / 3))) {
             val ctx = LocalContext.current
             androidx.compose.runtime.CompositionLocalProvider(LocalGidenAfis provides true) {
                 // Altındaki görüşme düzenine dokunma geçmesin.
@@ -804,8 +833,8 @@ internal fun GorusmeEkrani(
         AnimatedVisibility(
             visible = bekleyenGelen != null,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 14.dp, end = 14.dp),
-            enter = fadeIn(tween(220)) + slideInVertically(tween(300)) { -it },
-            exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { -it },
+            enter = fadeIn(tween(gecisMs / 2)) + slideInVertically(tween(gecisMs, easing = Yay)) { -it / 3 },
+            exit = fadeOut(tween(gecisMs / 2)) + slideOutVertically(tween(gecisMs / 2)) { -it / 3 },
         ) {
             bekleyenGelen?.let { gelen ->
                 BekleyenGelenKarti(
@@ -814,29 +843,6 @@ internal fun GorusmeEkrani(
                     kapatVeCevapla = kapatVeCevapla,
                     reddet = bekleyenReddet,
                 )
-            }
-        }
-
-        if (folioSayfa != 0 && folioAcilir && !ciftBolme) {
-            ModalBottomSheet(
-                onDismissRequest = { folioSayfa = 0 },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Renk.KartOpak,
-                contentColor = Renk.Metin,
-            ) {
-                folioSayfasi(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
-            }
-        }
-
-        if (kiraNotAcik && kiraNotuAcilir && !ciftBolme && kiraNot != null && kiraNotDegis != null) {
-            ModalBottomSheet(
-                onDismissRequest = { kiraNotAcik = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Renk.Yuzey2,
-                contentColor = Renk.Metin,
-            ) {
-                KiraNotSayfasi(kiraNot, kiraNotDegis, if (baglandi) sure(gecen) else stringResource(R.string.araniyor),
-                    { kiraNotAcik = false }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).imePadding())
             }
         }
 

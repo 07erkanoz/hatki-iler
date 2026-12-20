@@ -194,15 +194,19 @@ private val GREN: ImageBitmap by lazy {
 internal fun Modifier.atmosferGoku(gok: GokDurumu, saydamlik: Float = 1f): Modifier = drawWithCache {
     val gren = ShaderBrush(ImageShader(GREN, TileMode.Repeated, TileMode.Repeated))
     val katman = Paint().apply { alpha = saydamlik }
+    // Renkler yalnız saat veya ölçü değişince hazırlanır, yıldızlar her karede ilerler.
+    val h = gok.hal
+    val koyu = Color(0xFF04060C)
+    val zemin = Brush.verticalGradient(
+        0f to h.ust, 0.40f to h.orta, 0.58f to h.ufuk,
+        0.70f to lerp(h.ufuk, koyu, 0.62f), 0.84f to lerp(h.ufuk, koyu, 0.88f), 1f to koyu)
+    val alt = Brush.verticalGradient(0.48f to Color.Transparent, 0.70f to Color.Black.copy(alpha = 0.22f),
+        1f to Color.Black.copy(alpha = 0.45f))
     onDrawBehind {
-        val h = gok.hal
         val t = gok.zaman.floatValue
         val ciz: DrawScope.() -> Unit = {
             val ufukY = size.height * 0.58f
-            val koyu = Color(0xFF04060C)
-            drawRect(Brush.verticalGradient(
-                0f to h.ust, 0.40f to h.orta, 0.58f to h.ufuk,
-                0.70f to lerp(h.ufuk, koyu, 0.62f), 0.84f to lerp(h.ufuk, koyu, 0.88f), 1f to koyu))
+            drawRect(zemin)
             ufukIsimasi(h, ufukY)
             yildizlar(h, t, size.height * 0.66f, ufukY)
             bulutlar(h, t, ufukY)
@@ -210,8 +214,7 @@ internal fun Modifier.atmosferGoku(gok: GokDurumu, saydamlik: Float = 1f): Modif
             ayCiz(h, ufukY, minOf(size.minDimension * 0.042f, 17f * density))
             kayanYildiz(h, t, ufukY)
             // Yazıların okunduğu alt yarı biraz daha koyu kalır.
-            drawRect(Brush.verticalGradient(0.48f to Color.Transparent, 0.70f to Color.Black.copy(alpha = 0.22f),
-                1f to Color.Black.copy(alpha = 0.45f)))
+            drawRect(alt)
             drawRect(gren)
         }
         if (saydamlik < 1f) drawIntoCanvas { c ->
@@ -230,21 +233,21 @@ internal fun Modifier.atmosferGoku(gok: GokDurumu, saydamlik: Float = 1f): Modif
 internal fun AtmosferIsigi(modifier: Modifier = Modifier) {
     val gok = rememberGok()
     Box(modifier.drawWithCache {
+        val h = gok.hal
+        val g = h.gece
+        val a = h.alaca
+        val isik = Brush.verticalGradient(
+            0f to h.ust.copy(alpha = 0.66f * g + 0.42f * a),
+            0.30f to lerp(h.ust, h.ufuk, 0.5f).copy(alpha = 0.30f * g + 0.22f * a),
+            0.55f to h.ufuk.copy(alpha = 0.10f * g + 0.10f * a),
+            0.75f to Color.Transparent)
+        val m = Offset(size.width * h.gunesX, size.height * 0.05f)
+        val ufuk = if (h.gunes > -8f) Brush.radialGradient(listOf(h.ufuk.copy(alpha = 0.55f * a),
+            h.ufuk.copy(alpha = 0.16f * a), Color.Transparent), m, size.width * 0.85f) else null
         onDrawBehind {
-            val h = gok.hal
             val t = gok.zaman.floatValue
-            val g = h.gece
-            val a = h.alaca
-            drawRect(Brush.verticalGradient(
-                0f to h.ust.copy(alpha = 0.66f * g + 0.42f * a),
-                0.30f to lerp(h.ust, h.ufuk, 0.5f).copy(alpha = 0.30f * g + 0.22f * a),
-                0.55f to h.ufuk.copy(alpha = 0.10f * g + 0.10f * a),
-                0.75f to Color.Transparent))
-            if (h.gunes > -8f) {
-                val m = Offset(size.width * h.gunesX, size.height * 0.05f)
-                drawCircle(Brush.radialGradient(listOf(h.ufuk.copy(alpha = 0.55f * a), h.ufuk.copy(alpha = 0.16f * a),
-                    Color.Transparent), m, size.width * 0.85f), size.width * 0.85f, m)
-            }
+            drawRect(isik)
+            if (ufuk != null) drawCircle(ufuk, size.width * 0.85f, m)
             val ustBant = size.height * 0.30f
             yildizlar(h, t, ustBant, ustBant, yogunluk = 0.6f)
             if (h.ayGorunur * g > 0f) {

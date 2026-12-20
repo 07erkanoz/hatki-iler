@@ -62,12 +62,16 @@ val Yay = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 val LocalAcilis = androidx.compose.runtime.compositionLocalOf { 0L }
 
 fun Modifier.yuksel(gecikmeMs: Int = 0, mesafe: Dp = 14.dp, sureMs: Int = 500): Modifier = composed {
+    val cagri = LocalCagriHareketi.current
+    if (cagri == false) return@composed Modifier
     val acilis = LocalAcilis.current
     val canli = remember { acilis == 0L || android.os.SystemClock.uptimeMillis() - acilis < 700 }
     // Kaydırırken ekrana giren satırlar canlanmaz: animasyon nesnesi ve katman hiç kurulmaz.
     if (!canli) return@composed Modifier
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(sureMs, gecikmeMs, Yay)) }
+    val sure = if (cagri == true) GECIS_MS else sureMs
+    val gecikme = if (cagri == true) gecikmeMs / 4 else gecikmeMs
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(sure, gecikme, Yay)) }
     graphicsLayer {
         alpha = a.value
         translationY = (1f - a.value) * mesafe.toPx()
