@@ -143,11 +143,6 @@ private fun KartBasligi(sol: String, notAc: (() -> Unit)?) {
 }
 
 /**
- * Gelen aramada ve görüşmede Folio kartı (52c/52d): dosya sayıları, yaklaşan duruşmalar, yapılacak işler, süreler, ücret
- * ve masraf, son not; neyin kaç tane görüneceği [g]'den. [kisa]: kiracı kartıyla alt alta, yalnız en yakın duruşma ve süre.
- * Kilitliyken ayara göre hiçbir şey, yalnız "Folio · müvekkil" ya da sıradaki duruşmanın tarihi.
- */
-/**
  * Numara birden çok müvekkile çıkınca (kişi ve şirketi gibi): hangisiyle konuşulduğunu avukat seçer. Seçilene kadar
  * görüşme notu hiçbir müvekkile yazılmaz. Kilitliyken yalnız kilit ekranında gösterilmesine izin verilen müvekkiller çıkar.
  */
@@ -159,7 +154,7 @@ internal fun FolioAdaySecimi(adaylar: List<FolioKarti>, sec: (FolioKarti) -> Uni
     val sekil = RoundedCornerShape(20.dp)
     Column(modifier.fillMaxWidth().clip(sekil).background(Renk.Kart).border(1.dp, Renk.Cizgi, sekil)
         .padding(horizontal = 14.dp, vertical = 12.dp)) {
-        KartBasligi(stringResource(R.string.folio_baslik) + " · " + stringResource(R.string.folio_coklu_baslik, adaylar.size), null)
+        KartBasligi(stringResource(R.string.folio_baslik) + " · " + stringResource(R.string.folio_coklu_baslik, gorunen.size), null)
         Text(stringResource(R.string.folio_coklu_aciklama), style = yazi(12.sp, 500, Renk.Soluk), modifier = Modifier.padding(top = 4.dp))
         gorunen.forEach { k ->
             Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Renk.Yuzey2)
@@ -180,6 +175,11 @@ internal fun FolioAdaySecimi(adaylar: List<FolioKarti>, sec: (FolioKarti) -> Uni
     }
 }
 
+/**
+ * Gelen aramada ve görüşmede Folio kartı (52c/52d): dosya sayıları, yaklaşan duruşmalar, yapılacak işler, süreler, ücret
+ * ve masraf, son not; neyin kaç tane görüneceği [g]'den. [kisa]: kiracı kartıyla alt alta, yalnız en yakın duruşma ve süre.
+ * Kilitliyken ayara göre hiçbir şey, yalnız "Folio · müvekkil" ya da sıradaki duruşmanın tarihi.
+ */
 @Composable
 internal fun FolioKartiGorunumu(
     kart: FolioKarti, ayrinti: FolioAyrinti?, g: FolioGorunumu, modifier: Modifier = Modifier, kilitli: Boolean = false,

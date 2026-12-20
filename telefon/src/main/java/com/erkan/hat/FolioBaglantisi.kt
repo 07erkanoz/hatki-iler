@@ -136,7 +136,7 @@ object FolioBaglantisi {
             val gosterilen = bulunan.filter { com.erkan.hat.ui.FolioAyar.kisi(it.mid).mod != com.erkan.hat.ui.FolioKisiModu.GOSTERME }
             if (gosterilen.isEmpty()) return@execute
             // Birden çok müvekkil: kart, avukat seçince açılır (adaySec); o zamana kadar taslak yazılmaz.
-            val k = gosterilen.singleOrNull()
+            val k = kendiligindenSecilen(bulunan, gosterilen)
             val ayrinti = k?.let { ayrintiOku(c, p, it.mid) }
             ana.post {
                 if (Telefon.cagri(kimlik) == null) return@post
@@ -149,6 +149,13 @@ object FolioBaglantisi {
             }
         }
     }
+
+    /**
+     * Numaranın tek müvekkili varsa kart doğrudan açılır. Birden çoksa biri "gösterme" olsa da kalan kendiliğinden
+     * seçilmez: arama gizlenen tarafla ilgili olabilir, not yanlış kayda gitmesin.
+     */
+    internal fun kendiligindenSecilen(bulunan: List<FolioKarti>, gosterilen: List<FolioKarti>): FolioKarti? =
+        if (bulunan.size == 1) gosterilen.singleOrNull() else null
 
     /** Birden çok müvekkile çıkan aramada avukatın seçtiği müvekkil: kart açılır, not taslağı ona yazılır. */
     fun adaySec(c: Context, kimlik: String, kart: FolioKarti) {

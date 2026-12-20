@@ -109,6 +109,16 @@ class FolioAyarTest {
         assertEquals(listOf(sirket, kisi, kapali), FolioBaglantisi.oncelikSirasi(listOf(kisi, kapali, sirket, kisi)))
     }
 
+    @Test fun gizlenenMuvekkilVarsaKalanKendiligindenSecilmez() {
+        val kisi = FolioKarti("m1", "Selin")
+        val sirket = FolioKarti("m2", "Selin Ltd.", kurum = true)
+        assertEquals(kisi, FolioBaglantisi.kendiligindenSecilen(listOf(kisi), listOf(kisi)))
+        assertNull(FolioBaglantisi.kendiligindenSecilen(listOf(kisi), emptyList()))
+        // Şirket "gösterme" olsa da numara iki müvekkilin: kişi kendiliğinden seçilmez, sorulur.
+        assertNull(FolioBaglantisi.kendiligindenSecilen(listOf(sirket, kisi), listOf(kisi)))
+        assertNull(FolioBaglantisi.kendiligindenSecilen(listOf(sirket, kisi), listOf(sirket, kisi)))
+    }
+
     @Test fun cokluMuvekkildeSecilmedenTaslakBaglanmaz() {
         val c = ApplicationProvider.getApplicationContext<android.app.Application>()
         val kisi = FolioKarti("m1", "Selin", dosya = 2, acik = 1)
