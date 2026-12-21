@@ -166,6 +166,41 @@ object KisiKaydi {
         return kisiKimligi(c, ham)
     }
 
+    /** Kişinin fotoğrafı yazılabilen ham kayıtları (WhatsApp gibi mesajlaşma hesapları ve SIM hariç). Arka planda. */
+    private fun fotoHamlari(c: Context, kisiId: Long): List<Long> = runCatching {
+        c.contentResolver.query(ContactsContract.RawContacts.CONTENT_URI,
+            arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE),
+            ContactsContract.RawContacts.CONTACT_ID + "=? AND " + ContactsContract.RawContacts.DELETED + "=0",
+            arrayOf(kisiId.toString()), null)?.use { k ->
+            val l = ArrayList<Long>()
+            while (k.moveToNext()) {
+                val t = k.getString(1).orEmpty()
+                if (YAZILAMAZ.none { t.startsWith(it) } && hesapTuru(t) != HesapTuru.SIM) l += k.getLong(0)
+            }
+            l
+        }
+    }.getOrNull().orEmpty()
+
+    /** Kişinin fotoğrafı değiştirilebilir mi (yazılabilir bir hesapta kaydı var mı). Arka planda çağrılmalı. */
+    fun fotoDegistirilebilir(c: Context, kisiId: Long): Boolean = kisiId > 0 && fotoHamlari(c, kisiId).isNotEmpty()
+
+    /** Kişinin fotoğrafını değiştirir (ilk yazılabilir ham kayda). Arka planda çağrılmalı. */
+    fun fotoDegistir(c: Context, kisiId: Long, foto: ByteArray): Boolean {
+        val ham = fotoHamlari(c, kisiId).firstOrNull() ?: return false
+        return fotoYaz(c, ham, foto)
+    }
+
+    /** Kişinin yazılabilir hesaplardaki fotoğraflarını kaldırır. Arka planda çağrılmalı. */
+    fun fotoKaldir(c: Context, kisiId: Long): Boolean {
+        val hamlar = fotoHamlari(c, kisiId)
+        if (hamlar.isEmpty()) return false
+        return runCatching {
+            c.contentResolver.delete(ContactsContract.Data.CONTENT_URI,
+                ContactsContract.Data.RAW_CONTACT_ID + " IN (" + hamlar.joinToString(",") + ") AND " +
+                    ContactsContract.Data.MIMETYPE + "=?", arrayOf(CommonDataKinds.Photo.CONTENT_ITEM_TYPE)) > 0
+        }.onFailure { HataKaydi.olay("foto kaldirma: ${it.javaClass.simpleName}") }.getOrDefault(false).also { if (it) Foto.unut() }
+    }
+
     /** Var olan kişiye numara ekler (kişinin ilk yazılabilir ham kaydına). Başarıda true. Arka planda çağrılmalı. */
     fun numaraEkle(c: Context, kisiId: Long, n: Numara): Boolean {
         var ham: Long? = null

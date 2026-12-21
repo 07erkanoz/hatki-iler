@@ -50,6 +50,15 @@ object Foto {
         return b
     }
 
+    /** Rehberdeki en büyük fotoğrafın kendisi (indirme ve paylaşma için, küçültülmeden). Arka planda çağır. */
+    fun tamVeri(id: Long): ByteArray? {
+        val c = ctx ?: return null
+        return runCatching {
+            val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
+            ContactsContract.Contacts.openContactPhotoInputStream(c.contentResolver, uri, true)?.use { it.readBytes() }
+        }.getOrNull()
+    }
+
     private fun coz(v: ByteArray, sinir: Int): ImageBitmap? = runCatching {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(v, 0, v.size, o)

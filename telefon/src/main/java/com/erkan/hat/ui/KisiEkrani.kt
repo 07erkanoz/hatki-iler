@@ -93,6 +93,7 @@ fun KisiEkrani(
         pop.animateTo(1f, keyframes { durationMillis = 600; 0f at 0; 1.04f at 360 using Yay; 1f at 600 })
     }
     val foto = kisiFotosu(ad, numara)
+    var fotoAcik by remember { androidx.compose.runtime.mutableStateOf(false) }
     val rehber by com.erkan.hat.Telefon.rehber.collectAsState()
     val kisiId = remember(rehber, numara) { com.erkan.hat.Telefon.kisiBul(numara)?.kisiId ?: 0L }
     val wa by produceState(com.erkan.hat.WhatsApp(null, null, null), numara, kisiId) {
@@ -110,6 +111,7 @@ fun KisiEkrani(
         translationY = -k * 0.5f
         alpha = (1f - k / 440.dp.toPx()).coerceIn(0f, 1f)
     }
+    if (fotoAcik && kisiId > 0) FotoGoruntuleyici(ad, numara, kisiId) { fotoAcik = false }
     Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         if (foto != null) {
             // Fotoğraf varsa ekranın üstünü kaplar, alta doğru zemine karışır; ad ve numara üstüne biner.
@@ -146,7 +148,9 @@ fun KisiEkrani(
                             izCiz(numara, size.width / 2 - en / 2, en, size.height / 2, 52.dp.toPx(), 2.6.dp.toPx(),
                                 isik = false, saydamlik = 0.4f)
                         } else Modifier)
-                        .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black), numara = numara)
+                        .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .then(if (kisiId > 0) Modifier.clip(CircleShape)
+                            .basinca(0.96f, { fotoAcik = true }, stringResource(R.string.foto_buyut)) else Modifier), numara = numara)
                 Spacer(Modifier.height(16.dp))
                 Text(ad, style = yazi(30.sp, 800, Renk.Metin, (-0.9).sp), textAlign = TextAlign.Center,
                     modifier = Modifier.yuksel(100).padding(horizontal = 22.dp))
