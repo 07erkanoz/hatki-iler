@@ -18,33 +18,81 @@ object Kisiler {
 
     private fun yuklu(c: Context, p: String) = runCatching { c.packageManager.getPackageInfo(p, 0); true }.getOrDefault(false)
 
-    /** Arka planda çağrılmalı: rehber sorgusu yapar. */
+    /** Rehberde WhatsApp'ın eklediği bir veri satırı. [ham]: WhatsApp'ın kendi ham kişisi. */
+    internal data class WaSatiri(val id: Long, val tur: String, val veri: String, val ozet: String, val ham: Long)
+
+    /**
+     * Bu numaranın WhatsApp satırları (mesaj, sesli, görüntülü). WhatsApp satırın verisine çoğu zaman numarayı
+     * ("90532…@s.whatsapp.net") yazar; yeni sürümlerde bazı kişilerde numara yerine gizli kimlik ("…@lid") olur. O
+     * zaman numara, WhatsApp ham kişisinin telefon satırından ya da satırın özet yazısından anlaşılır. Hiçbiri yoksa
+     * yalnız tek WhatsApp kaydı olan kişide satır kabul edilir; birden çok numaralı kişide yanlış numara aranmasın.
+     */
+    internal fun waSec(satirlar: List<WaSatiri>, hamTelefonlar: Map<Long, List<String>>, numara: String): Map<String, WaSatiri> {
+        val tekKayit = satirlar.map { it.ham }.distinct().size == 1
+        val sonuc = LinkedHashMap<String, WaSatiri>()
+        for (s in satirlar) {
+            val ad = when {
+                s.tur.endsWith(".profile") -> "mesaj"
+                s.tur.endsWith(".voip.call") -> "sesli"
+                s.tur.endsWith(".video.call") -> "goruntulu"
+                else -> continue
+            }
+            if (ad in sonuc) continue
+            val kimlik = s.veri.substringBefore('@')
+            val alan = s.veri.substringAfter('@', "")
+            val numaraVerisi = kimlik.length >= 7 && kimlik.all { it.isDigit() || it == '+' } && alan != "lid"
+            val uygun = when {
+                numaraVerisi -> ayniNumara(kimlik, numara)
+                !hamTelefonlar[s.ham].isNullOrEmpty() -> hamTelefonlar[s.ham]!!.any { ayniNumara(it, numara) }
+                s.ozet.count { it.isDigit() } >= 7 -> ayniNumara(s.ozet.filter { it.isDigit() || it == '+' }, numara)
+                else -> tekKayit
+            }
+            if (uygun) sonuc[ad] = s
+        }
+        return sonuc
+    }
+
+    /**
+     * Arka planda çağrılmalı: rehber sorgusu yapar. WhatsApp'ın kaydı rehberde her zaman kişiyle birleşmez (ayrı kişi
+     * olarak durabilir); bu yüzden kişinin kendisine ek olarak numarayla bulunan kişilere de bakılır.
+     */
     fun whatsapp(c: Context, numara: String, kisiId: Long): WhatsApp {
         val paket = paketler.firstOrNull { yuklu(c, it) } ?: return WhatsApp(null, null, null)
-        val bulunan = HashMap<String, Intent>()
-        if (kisiId > 0) runCatching {
+        val kisiler = LinkedHashSet<Long>()
+        if (kisiId > 0) kisiler += kisiId
+        if (numara.any { it.isDigit() }) runCatching {
+            c.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(numara)),
+                arrayOf(ContactsContract.PhoneLookup._ID), null, null, null)?.use { k -> while (k.moveToNext()) kisiler += k.getLong(0) }
+        }
+        val satirlar = ArrayList<WaSatiri>()
+        if (kisiler.isNotEmpty()) runCatching {
             c.contentResolver.query(ContactsContract.Data.CONTENT_URI,
-                arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
-                ContactsContract.Data.CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " LIKE 'vnd.android.cursor.item/vnd.com.whatsapp%'",
-                arrayOf(kisiId.toString()), null)?.use { k ->
-                while (k.moveToNext()) {
-                    val tur = k.getString(1).orEmpty()
-                    // Birden çok numaralı kişide yalnız bu numaranın satırı alınır.
-                    val veri = k.getString(2).orEmpty().substringBefore('@')
-                    if (veri.isNotBlank() && !ayniNumara(veri, numara)) continue
-                    val ad = when {
-                        tur.endsWith(".profile") -> "mesaj"
-                        tur.endsWith(".voip.call") -> "sesli"
-                        tur.endsWith(".video.call") -> "goruntulu"
-                        else -> continue
-                    }
-                    val pk = if (tur.contains(".w4b")) "com.whatsapp.w4b" else "com.whatsapp"
-                    bulunan[ad] = Intent(Intent.ACTION_VIEW).setDataAndType(
-                        ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, k.getLong(0)), tur).setPackage(pk)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
+                arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1,
+                    ContactsContract.Data.DATA3, ContactsContract.Data.RAW_CONTACT_ID),
+                ContactsContract.Data.CONTACT_ID + " IN (" + kisiler.joinToString(",") + ") AND " +
+                    ContactsContract.Data.MIMETYPE + " LIKE 'vnd.android.cursor.item/vnd.com.whatsapp%'",
+                null, null)?.use { k ->
+                while (k.moveToNext()) satirlar += WaSatiri(k.getLong(0), k.getString(1).orEmpty(), k.getString(2).orEmpty(),
+                    k.getString(3).orEmpty(), k.getLong(4))
             }
         }
+        // WhatsApp ham kişilerinin telefon satırları: veri numara değilse (gizli kimlik) numara buradan anlaşılır.
+        val hamTelefonlar = HashMap<Long, MutableList<String>>()
+        val hamlar = satirlar.map { it.ham }.distinct()
+        if (hamlar.isNotEmpty()) runCatching {
+            c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.RAW_CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                ContactsContract.CommonDataKinds.Phone.RAW_CONTACT_ID + " IN (" + hamlar.joinToString(",") + ")", null, null)?.use { k ->
+                while (k.moveToNext()) hamTelefonlar.getOrPut(k.getLong(0)) { ArrayList() } += k.getString(1).orEmpty()
+            }
+        }
+        val bulunan = waSec(satirlar, hamTelefonlar, numara).mapValues { (_, s) ->
+            val pk = if (s.tur.contains(".w4b")) "com.whatsapp.w4b" else "com.whatsapp"
+            Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, s.id), s.tur)
+                .setPackage(pk).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        HataKaydi.olay("whatsapp: ${kisiler.size} kişi · ${satirlar.size} satır · ${bulunan.keys.joinToString(",").ifEmpty { "eşleşmedi" }}" +
+            satirlar.firstOrNull()?.let { " · örnek " + it.veri.substringAfter('@', "numarasız") }.orEmpty())
         // Rehberde WhatsApp satırı yoksa mesaj yine numarayla açılabilir (wa.me).
         val mesaj = bulunan["mesaj"] ?: uluslararasi(numara)?.let {
             Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$it")).setPackage(paket).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
