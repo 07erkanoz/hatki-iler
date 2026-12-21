@@ -789,12 +789,16 @@ object Telefon {
             }
         }
         val ozetModu = com.erkan.hat.ui.Gorunum.ozetModu
-        // Kira ya da Folio aramasında özet her zaman çıkar (kendiliğinden kapanır; not isteğe bağlı tek satır).
-        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu) || kira != null || folio != null
+        // Özet ayarı (Her zaman / Başarısızda / Kapalı) kiracı ve müvekkil aramalarında da geçerlidir.
+        val ozetGoster = ozetGosterilsin(ozetModu, giden, baglandi, nedenKodu)
         if (_arama.value.hal == AramaHali.BOSTA && (ozetGoster || deneme in 1..sinir)) {
             _sonBiten.value = CagriSonu(bitenBilgi.numara, sureSn, nedenKodu,
                 tekrarDenemesi = if (deneme in 1..sinir) deneme else 0, tekrarSiniri = sinir, hatKimligi = bitenBilgi.hatKimligi,
                 kira = kira, folio = folio)
+        } else ctx?.let { x ->
+            // Özet çıkmıyor: görüşme sırasında yazılan not kaybolmasın, özet kapanmış gibi kesinleşir.
+            kira?.let { KiraTakip.ozetKapandi(x, it) }
+            folio?.let { FolioBaglantisi.ozetKapandi(x, it) }
         }
         yenileyiPlanla(gecmisYenileme)
         // Paket dakikası uyarısı: giden görüşme bittiyse (arka planda).
