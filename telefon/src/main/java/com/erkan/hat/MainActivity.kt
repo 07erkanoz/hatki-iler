@@ -265,6 +265,11 @@ private fun Uygulama() {
     var ilkNumara by rememberSaveable { mutableStateOf("") }
     var aramaEkle by rememberSaveable { mutableStateOf(false) }
     var sadeceCevapsiz by rememberSaveable { mutableStateOf(false) }
+    // Cevapsız süzgeci bildirimden ya da rozetli ikondan açılışta kendiliğinden açıldıysa: uygulama arka plana
+    // gidince ya da başka sekmeye geçilince kalkar; kullanıcı kendisi seçtiyse dokunulmaz.
+    var kendiligindenCevapsiz by rememberSaveable { mutableStateOf(false) }
+    val cevapsizSec: (Boolean) -> Unit = { sadeceCevapsiz = it; kendiligindenCevapsiz = false }
+    fun cevapsizSuzgeciniKaldir() { if (kendiligindenCevapsiz) { sadeceCevapsiz = false; kendiligindenCevapsiz = false } }
     var gecmisSorgusu by rememberSaveable { mutableStateOf("") }
     val odakYoneticisi = androidx.compose.ui.platform.LocalFocusManager.current
     LifecycleResumeEffect(Unit) {
@@ -277,6 +282,7 @@ private fun Uygulama() {
             odakYoneticisi.clearFocus(force = true)
             gecmisSorgusu = ""
             com.erkan.hat.ui.AramaTemizligi.intValue++
+            cevapsizSuzgeciniKaldir()
         }
     }
     // Aramalar sayfası ekrandayken cevapsızlar görülmüş sayılır: bildirim kalkar, geçmişte okundu olur.
@@ -339,11 +345,14 @@ private fun Uygulama() {
             aramaEkle = false
             onizleme = 0
             sadeceCevapsiz = true
+            kendiligindenCevapsiz = true
             gecmisSorgusu = ""
             sekmeyeGit(Sekme.ARAMALAR)
             MainActivity.acilacakAramalar.value = false
         }
     }
+
+    LaunchedEffect(sekme) { if (sekme != Sekme.ARAMALAR) cevapsizSuzgeciniKaldir() }
 
     val bilinmeyenAd = androidx.compose.ui.res.stringResource(R.string.bilinmeyen)
     fun adBul(n: String) = Telefon.kisiAdi(n) ?: gecmis.firstOrNull { numaraAnahtari(it.numara) == numaraAnahtari(n) && it.ad.isNotBlank() }?.ad
@@ -397,7 +406,7 @@ private fun Uygulama() {
                         tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
                 }
                 Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
-                    sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
+                    sadeceCevapsiz, cevapsizSec, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
                     ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) })
                 Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara)
                 else -> {}
@@ -568,7 +577,7 @@ private fun Uygulama() {
                                             tasiya = { n, h -> Telefon.favoriTasiya(n, h); favoriSurum++ })
                                     }
                                     Sekme.ARAMALAR -> AramalarEkrani(gecmis, rehber, hazir, eksik,
-                                        sadeceCevapsiz, { sadeceCevapsiz = it }, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
+                                        sadeceCevapsiz, cevapsizSec, gecmisSorgusu, { gecmisSorgusu = it }, kisiAc = { kisi = it },
                                         ayarlarAc = { sekmeyeGit(Sekme.AYARLAR) }, seciliNumara = kisi ?: yeniKisi?.takeIf { it.isNotBlank() })
                                     Sekme.REHBER -> RehberEkrani(rehber, kisiAc = { kisi = it }, ara = ara, seciliNumara = kisi ?: yeniKisi?.takeIf { it.isNotBlank() })
                                     else -> {}
