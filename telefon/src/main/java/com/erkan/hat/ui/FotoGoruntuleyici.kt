@@ -14,8 +14,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,10 +35,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -42,9 +48,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.erkan.hat.Foto
 import com.erkan.hat.KisiKaydi
 import com.erkan.hat.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * Kişi fotoğrafı tam ekran (mockup 80): iki parmakla yakınlaştırma, çift dokunuşla büyütme, aşağı kaydırınca kapanma.
@@ -102,7 +111,10 @@ internal fun FotoGoruntuleyici(ad: String, numara: String, kisiId: Long, kapat: 
                         put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Hat")
                     }
                     val u = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, d) ?: return@runCatching false
-                    ctx.contentResolver.openOutputStream(u)?.use { it.write(v) } != null
+                    val yazildi = runCatching { ctx.contentResolver.openOutputStream(u)?.use { it.write(v) } != null }.getOrDefault(false)
+                    // Yazılamadıysa galeride boş bir resim kalmasın.
+                    if (!yazildi) runCatching { ctx.contentResolver.delete(u, null, null) }
+                    yazildi
                 }.getOrDefault(false)
             }
             bildir(if (tamam) R.string.foto_indirildi else R.string.foto_indirilemedi)
@@ -161,34 +173,7 @@ internal fun FotoGoruntuleyici(ad: String, numara: String, kisiId: Long, kapat: 
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (asagi.value / 900f).coerceIn(0f, 0.5f) }
                 .background(Color.Black.copy(alpha = karartma)))
             Box(Modifier.fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(onDoubleTap = { _ ->
-                        kapsam.launch {
-                            if (olcek.value > 1.05f) { olcek.animateTo(1f); kayma.animateTo(Offset.Zero) }
-                            else olcek.animateTo(2.5f)
-                        }
-                    })
-                }
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        val yeni = (olcek.value * zoom).coerceIn(1f, 5f)
-                        kapsam.launch {
-                            olcek.snapTo(yeni)
-                            kayma.snapTo(if (yeni <= 1f) Offset.Zero else kayma.value + pan)
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (asagi.value > 220f) kapat() else kapsam.launch { asagi.animateTo(0f) }
-                        },
-                        onVerticalDrag = { c, d ->
-                            if (olcek.value > 1.02f) return@detectVerticalDragGestures
-                            c.consume()
-                            kapsam.launch { asagi.snapTo((asagi.value + d).coerceAtLeast(0f)) }
-                        })
-                },
+                .fotoHareketleri(kapsam, olcek, kayma, asagi, { resim?.let { IntSize(it.width, it.height) } }, kapat),
                 contentAlignment = Alignment.Center) {
                 val r = resim
                 val donusum = Modifier.graphicsLayer {
@@ -226,6 +211,78 @@ internal fun FotoGoruntuleyici(ad: String, numara: String, kisiId: Long, kapat: 
         }
     }
 }
+
+/** Kaymanın sınırı: fotoğraf [olcek] ile büyüyünce kutunun dışına taşan kadarı; sığan yönde kaymaz, ortada durur. */
+internal fun fotoKaymasi(kayma: Offset, olcek: Float, kutu: IntSize, resim: IntSize?): Offset {
+    val oran = if (resim == null || resim.width <= 0 || resim.height <= 0) null
+        else minOf(kutu.width / resim.width.toFloat(), kutu.height / resim.height.toFloat())
+    val en = (if (oran != null) resim!!.width * oran else kutu.width.toFloat()) * olcek
+    val boy = (if (oran != null) resim!!.height * oran else kutu.height.toFloat()) * olcek
+    val x = ((en - kutu.width) / 2f).coerceAtLeast(0f)
+    val y = ((boy - kutu.height) / 2f).coerceAtLeast(0f)
+    return Offset(kayma.x.coerceIn(-x, x), kayma.y.coerceIn(-y, y))
+}
+
+/**
+ * Fotoğrafın bütün hareketleri tek yerde (ayrı algılayıcılar birbirinin parmağını kesiyordu): iki parmakla
+ * yakınlaştırma, büyükken tek parmakla gezdirme, normal boydayken aşağı çekip kapatma, çift dokunuşla büyütme.
+ */
+internal fun Modifier.fotoHareketleri(
+    kapsam: CoroutineScope, olcek: Animatable<Float, *>, kayma: Animatable<Offset, *>, asagi: Animatable<Float, *>,
+    resim: () -> IntSize?, kapat: () -> Unit,
+): Modifier = this
+    .pointerInput(Unit) {
+        detectTapGestures(onDoubleTap = { yer ->
+            val hedef = if (olcek.value > 1.05f) 1f else 2.5f
+            val fark = yer - Offset(size.width / 2f, size.height / 2f)
+            val yeni = if (hedef == 1f) Offset.Zero else fotoKaymasi(fark * (1f - hedef), hedef, size, resim())
+            kapsam.launch { olcek.animateTo(hedef) }
+            kapsam.launch { kayma.animateTo(yeni) }
+        })
+    }
+    .pointerInput(Unit) {
+        val kapanma = 90.dp.toPx()
+        fun hemen(is_: suspend () -> Unit) { kapsam.launch(start = CoroutineStart.UNDISPATCHED) { is_() } }
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            var tur = 0 // 0 belli değil, 1 yakınlaştırma / gezdirme, 2 aşağı çekip kapatma
+            var toplam = Offset.Zero
+            var toplamOlcek = 1f
+            var iptal = false
+            do {
+                val e = awaitPointerEvent()
+                if (e.changes.any { it.isConsumed }) { iptal = true; break }
+                val parmak = e.changes.count { it.pressed }
+                val pan = e.calculatePan()
+                val buyume = e.calculateZoom()
+                toplam += pan
+                toplamOlcek *= buyume
+                if (tur == 0) {
+                    val acilma = abs(1 - toplamOlcek) * e.calculateCentroidSize(useCurrent = false)
+                    val kaydi = toplam.getDistance() > viewConfiguration.touchSlop
+                    if (acilma > viewConfiguration.touchSlop || (kaydi && (parmak >= 2 || olcek.value > 1.02f))) tur = 1
+                    else if (kaydi && parmak == 1 && abs(toplam.y) > abs(toplam.x)) tur = 2
+                }
+                // Aşağı çekerken ikinci parmak gelirse yakınlaştırmaya geçer.
+                if (tur == 2 && parmak >= 2) { tur = 1; kapsam.launch { asagi.animateTo(0f) } }
+                if (tur == 1) {
+                    val eski = olcek.value
+                    val yeni = (eski * buyume).coerceIn(1f, 5f)
+                    val odak = e.calculateCentroid(useCurrent = false)
+                    val merkez = if (odak == Offset.Unspecified) Offset.Zero else odak - Offset(size.width / 2f, size.height / 2f)
+                    // Parmakların altındaki nokta yerinde kalır.
+                    val yer = fotoKaymasi((kayma.value - merkez) * (yeni / eski) + merkez + pan, yeni, size, resim())
+                    hemen { olcek.snapTo(yeni) }
+                    hemen { kayma.snapTo(yer) }
+                } else if (tur == 2) {
+                    val yeni = (asagi.value + pan.y).coerceAtLeast(0f)
+                    hemen { asagi.snapTo(yeni) }
+                }
+                if (tur != 0) e.changes.forEach { if (it.positionChanged()) it.consume() }
+            } while (e.changes.any { it.pressed })
+            if (tur == 2) { if (!iptal && asagi.value > kapanma) kapat() else kapsam.launch { asagi.animateTo(0f) } }
+        }
+    }
 
 /** Görüntüleyicinin cam zemini: yarı saydam beyaz, ince açık kenar (arkadaki bulanık fotoğraf görünür). */
 private fun Modifier.fotoCami(sekil: androidx.compose.ui.graphics.Shape): Modifier =

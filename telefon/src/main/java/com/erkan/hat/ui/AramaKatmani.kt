@@ -34,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -220,7 +222,11 @@ private fun PipCagriKarti(ad: String, arama: Arama, beklemede: Boolean) {
         }
     }
     val vurgu = if (beklemede) Renk.Sari else Renk.Nane
-    Box(Modifier.fillMaxSize().background(Renk.Zemin).padding(12.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Renk.Zemin).drawBehind {
+        // Küçük pencerede de görüşme ekranındaki köşe ışığı.
+        val m = Offset(size.width * 0.2f, size.height * 0.5f)
+        drawCircle(yumusakIsik((if (beklemede) Renk.Sari else Renk.kisi(ad)).copy(alpha = 0.22f), m, size.width * 0.7f), size.width * 0.7f, m)
+    }.padding(12.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Avatar(ad, 44.dp, numara = arama.numara)
             Column(Modifier.weight(1f, fill = false)) {

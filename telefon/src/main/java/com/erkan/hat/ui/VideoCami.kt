@@ -43,6 +43,9 @@ import kotlin.math.roundToInt
  */
 internal class VideoCami(val yedek: ImageBitmap?, val ton: Color, val arka: androidx.compose.ui.graphics.layer.GraphicsLayer? = null) {
     internal var kare: Bitmap? = null
+        set(v) { if (field !== v) { field = v; kareResmi = v?.asImageBitmap() } }
+    internal var kareResmi: ImageBitmap? = null
+        private set
     internal val surum = mutableIntStateOf(0)
     internal var ekran: LayoutCoordinates? = null
 }
@@ -79,6 +82,10 @@ internal fun Modifier.videoCami(sekil: Shape, ton: Color? = null): Modifier = co
     val cam = LocalVideoCami.current ?: return@composed this
     var konum by remember { mutableStateOf<Rect?>(null) }
     val katman = rememberGraphicsLayer()
+    // Bulanıklık her karede yeniden kurulmaz.
+    val yogunluk = androidx.compose.ui.platform.LocalDensity.current
+    val videoBulanik = remember(yogunluk) { with(yogunluk) { BlurEffect(14.dp.toPx(), 14.dp.toPx(), TileMode.Clamp) } }
+    val temaBulanik = remember(yogunluk) { with(yogunluk) { BlurEffect(18.dp.toPx(), 18.dp.toPx(), TileMode.Clamp) } }
     this.onGloballyPositioned { c ->
         cam.ekran?.takeIf { it.isAttached }?.let { e -> konum = e.localBoundingBoxOf(c) }
     }.clip(sekil).drawBehind {
@@ -90,7 +97,7 @@ internal fun Modifier.videoCami(sekil: Shape, ton: Color? = null): Modifier = co
             val kaynak: ImageBitmap?
             val sol: Float; val ust: Float; val olcek: Float
             if (canli != null) {
-                kaynak = canli.asImageBitmap()
+                kaynak = cam.kareResmi
                 olcek = canli.width / ekran.size.width.toFloat()
                 sol = 0f; ust = 0f
             } else if (cam.yedek != null) {
@@ -102,8 +109,7 @@ internal fun Modifier.videoCami(sekil: Shape, ton: Color? = null): Modifier = co
             } else { kaynak = null; olcek = 1f; sol = 0f; ust = 0f }
             val arka = cam.arka
             if (kaynak == null && arka != null) {
-                val bulanik = 18.dp.toPx()
-                katman.renderEffect = BlurEffect(bulanik, bulanik, TileMode.Clamp)
+                katman.renderEffect = temaBulanik
                 katman.record(IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1))) {
                     translate(-r.left, -r.top) { drawLayer(arka) }
                 }
@@ -114,8 +120,7 @@ internal fun Modifier.videoCami(sekil: Shape, ton: Color? = null): Modifier = co
                 val y = (ust + r.top * olcek).roundToInt().coerceIn(0, kaynak.height - 1)
                 val en = (r.width * olcek).roundToInt().coerceIn(1, kaynak.width - x)
                 val boy = (r.height * olcek).roundToInt().coerceIn(1, kaynak.height - y)
-                val bulanik = 14.dp.toPx()
-                katman.renderEffect = BlurEffect(bulanik, bulanik, TileMode.Clamp)
+                katman.renderEffect = videoBulanik
                 katman.record(IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1))) {
                     drawImage(kaynak, IntOffset(x, y), IntSize(en, boy),
                         dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low)

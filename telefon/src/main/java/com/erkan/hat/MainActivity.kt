@@ -352,7 +352,12 @@ private fun Uygulama() {
         }
     }
 
-    LaunchedEffect(sekme) { if (sekme != Sekme.ARAMALAR) cevapsizSuzgeciniKaldir() }
+    // Yalnız Aramalar'dan ayrılınca: Ayarlar'dan cevapsızlara gelirken sekme kısa süre başka sayfa görünebilir.
+    var oncekiSekme by remember { mutableStateOf(sekme) }
+    LaunchedEffect(sekme) {
+        if (oncekiSekme == Sekme.ARAMALAR && sekme != Sekme.ARAMALAR) cevapsizSuzgeciniKaldir()
+        oncekiSekme = sekme
+    }
 
     val bilinmeyenAd = androidx.compose.ui.res.stringResource(R.string.bilinmeyen)
     fun adBul(n: String) = Telefon.kisiAdi(n) ?: gecmis.firstOrNull { numaraAnahtari(it.numara) == numaraAnahtari(n) && it.ad.isNotBlank() }?.ad
@@ -683,7 +688,7 @@ private fun Uygulama() {
 
 /** Altta, görüşmeye geri dönüş kartı: kişi, süre ve "Dön". Kartın tamamı dokunulabilir. */
 @Composable
-private fun GorusmeKarti(arama: Arama) {
+internal fun GorusmeKarti(arama: Arama) {
     val kimlik = arama.kimlik ?: return
     val ctx = LocalContext.current
     val ek by Telefon.ek.collectAsStateWithLifecycle()
@@ -705,7 +710,9 @@ private fun GorusmeKarti(arama: Arama) {
     val sekil = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     androidx.compose.foundation.layout.Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(56.dp)
-            .androidx_shadow(sekil).clip(sekil).background(if (ek.beklemede) Renk.Sari else Renk.Nane)
+            .androidx_shadow(sekil).clip(sekil)
+            .background((if (ek.beklemede) Renk.Sari else Renk.Nane).let { r -> androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(androidx.compose.ui.graphics.lerp(r, androidx.compose.ui.graphics.Color.White, 0.16f), r)) })
             .clickable(role = Role.Button) {
                 if (Telefon.cagri(kimlik) != null) ctx.startActivity(GelenActivity.niyet(ctx, kimlik, gorusme = true))
             }

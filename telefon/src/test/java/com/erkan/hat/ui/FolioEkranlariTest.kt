@@ -165,7 +165,7 @@ open class FolioEkranlariTest {
     @Test fun ozet() {
         gorunumuHazirla()
         val sonu = com.erkan.hat.CagriSonu("05550000001", 252, folio = com.erkan.hat.FolioSonu(o.kart, o.not.copy(dokunuldu = true),
-            com.erkan.hat.KiraMeta(252, o.simdi - 252_000, true, "gelen", "Turkcell", "normal", 0), null, "x", o.ayrinti))
+            com.erkan.hat.KiraMeta(252, o.simdi - 252_000, true, "gelen", "Turkcell", "normal", 0), com.erkan.hat.Taslak(), "x", o.ayrinti))
         kural.cek("$on-ozet") { Box(Modifier.background(Renk.Sayfa)) { OzetKarti(sonu, {}) } }
     }
 

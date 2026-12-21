@@ -84,11 +84,9 @@ object HatIzi {
 
     fun yol(o: Ozellik, sol: Float, en: Float, orta: Float, genlik: Float, adim: Int = 240, t: Float = 0f): Path {
         val p = Path()
-        for (i in 0..adim) {
+        puruzsuz(p, adim) { i ->
             val u = i / adim.toFloat()
-            val x = sol + en * u
-            val y = orta + deger(o, u, t) * genlik
-            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            Offset(sol + en * u, orta + deger(o, u, t) * genlik)
         }
         return p
     }
@@ -100,6 +98,8 @@ internal fun DrawScope.izCiz(numara: String, sol: Float, en: Float, orta: Float,
     val o = HatIzi.ozellik(numara)
     val yol = HatIzi.yol(o, sol, en, orta, genlik, adim = if (en > 400f) 260 else 120, t = t)
     drawLine(renk.copy(alpha = 0.14f * saydamlik), Offset(sol, orta), Offset(sol + en, orta), kalinlik * 0.5f)
+    // Büyük çizimde (arama ekranı, kişi sayfası) kat kat ışıltı; listedeki küçük avatarlarda tek kat yeter.
+    if (isik && en > 400f) { isiltiliYol(yol, renk, kalinlik, saydamlik); return }
     if (isik) drawPath(yol, renk.copy(alpha = 0.22f * saydamlik),
         style = Stroke(kalinlik * 4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawPath(yol, renk.copy(alpha = saydamlik), style = Stroke(kalinlik, cap = StrokeCap.Round, join = StrokeJoin.Round))

@@ -52,6 +52,8 @@ object Kisiler {
         return sonuc
     }
 
+    private val waYazilan = java.util.Collections.synchronizedSet(HashSet<String>())
+
     /**
      * Arka planda çağrılmalı: rehber sorgusu yapar. WhatsApp'ın kaydı rehberde her zaman kişiyle birleşmez (ayrı kişi
      * olarak durabilir); bu yüzden kişinin kendisine ek olarak numarayla bulunan kişilere de bakılır.
@@ -91,7 +93,8 @@ object Kisiler {
             Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, s.id), s.tur)
                 .setPackage(pk).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        HataKaydi.olay("whatsapp: ${kisiler.size} kişi · ${satirlar.size} satır · ${bulunan.keys.joinToString(",").ifEmpty { "eşleşmedi" }}" +
+        // Yalnız sesli/görüntülü bulunamadığında ve numara başına bir kez: kayıt başka teşhis satırlarını itmesin.
+        if (("sesli" !in bulunan || "goruntulu" !in bulunan) && kisiler.isNotEmpty() && waYazilan.add(numara)) HataKaydi.olay("whatsapp: ${kisiler.size} kişi · ${satirlar.size} satır · ${bulunan.keys.joinToString(",").ifEmpty { "eşleşmedi" }}" +
             satirlar.firstOrNull()?.let { " · örnek " + it.veri.substringAfter('@', "numarasız") }.orEmpty())
         // Rehberde WhatsApp satırı yoksa mesaj yine numarayla açılabilir (wa.me).
         val mesaj = bulunan["mesaj"] ?: uluslararasi(numara)?.let {

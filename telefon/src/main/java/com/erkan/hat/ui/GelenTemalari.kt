@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -70,7 +71,7 @@ internal fun GelenTemaZemini(
     modifier: Modifier = Modifier,
     /** Yalnız temanın çizimi (ışık, yörünge, hat çizgisi), zeminsiz: genel videonun üstünde avatarla hizalı oynar. */
     yalnizCizim: Boolean = false,
-    /** Geniş ekranda (Fold iç ekran) temanın çizileceği alan (sol sütun) ve avatarın merkezi; null: bütün ekran. */
+    /** Geniş ekranda (Fold iç ekran) temanın çizileceği alan (sol sütun); null: bütün ekran. [odakMerkez]: avatarın merkezi. */
     odak: androidx.compose.ui.geometry.Rect? = null,
     odakMerkez: Offset? = null,
     /** Düğmeler buzlu camken: fotoğrafın altı tamamen kararmaz, cam altındaki fotoğrafı gösterir (video afişindeki gibi). */
@@ -85,9 +86,8 @@ internal fun GelenTemaZemini(
     // Saydam arka planda temanın zemini saydam: ışık, halka ve hareketler duvar kâğıdı / Mica üstünde oynar.
     val zemin = if (Gorunum.saydam) Color.Transparent else lerp(Renk.Zemin, Color.Black, 0.35f)
     val temaRengi = when (tema) {
-        GelenArka.YORUNGE -> Color(0xFF849BCF)
-        GelenArka.ISIK -> Color(0xFF548F88)
         GelenArka.IZ -> if (iz == null) HatIzi.renk(ORNEK_IZ) else renk
+        // Yörünge ve Işık da arayan kişinin rengindedir (sabit mavi ve petrol yeşiliydi); ikinci ışık ve uydu eski tonlarda.
         else -> renk
     }
     // Hat çizgisi için kesintisiz zaman (12 sn'lik evre her turda başa sardığından çizgi zıplardı).
@@ -107,15 +107,19 @@ internal fun GelenTemaZemini(
         val alan = odak ?: androidx.compose.ui.geometry.Rect(Offset.Zero, size)
         val merkez = odakMerkez ?: Offset(alan.left + alan.width * 0.5f, alan.top + alan.height * 0.40f)
         val yaricap = (alan.minDimension * 0.82f).coerceAtLeast(1f)
-        val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, if (Gorunum.saydam) Color.Black.copy(alpha = 0.35f) else Color(0xFF080E1B)))
-        val isik = Brush.radialGradient(listOf(temaRengi.copy(alpha = 0.24f), Color.Transparent), merkez, yaricap)
-        val ikinciIsik = Brush.radialGradient(listOf(Color(0xFF7993BF).copy(alpha = 0.17f), Color.Transparent), merkez, yaricap)
+        val altZemin = Brush.verticalGradient(listOf(lerp(zemin, temaRengi, 0.13f), zemin, if (Gorunum.saydam) Color.Black.copy(alpha = 0.35f) else lerp(zemin, temaRengi, 0.045f)))
+        val isik = yumusakIsik(temaRengi.copy(alpha = 0.26f), merkez, yaricap)
+        val ikinciIsik = yumusakIsik(lerp(Color(0xFF7993BF), Renk.Nane, 0.35f).copy(alpha = 0.19f), merkez, yaricap)
         val cizgi = Stroke(1.dp.toPx(), cap = StrokeCap.Round)
         val oval = Size(alan.minDimension * 0.62f, alan.minDimension * 0.53f)
         val solUst = merkez - Offset(oval.width * 0.5f, oval.height * 0.5f)
-        val yay = Brush.sweepGradient(0f to Color.Transparent, 0.35f to Color.Transparent,
-            0.60f to temaRengi.copy(alpha = 0.56f), 0.82f to temaRengi.copy(alpha = 0.13f), 1f to Color.Transparent,
-            center = merkez)
+        // Yörüngedeki ışığın kuyruğu; ışıkla birlikte döner (sabit durunca turun bir bölümünde görünmüyordu).
+        val parlak = lerp(temaRengi, Color.White, 0.35f)
+        val kuyruk = Brush.sweepGradient(0f to Color.Transparent, 0.52f to Color.Transparent,
+            0.80f to temaRengi.copy(alpha = 0.28f), 1f to parlak.copy(alpha = 0.95f), center = merkez)
+        val yaprak = oval.width * 0.5f
+        val basiklik = oval.height / oval.width
+        val hatCizgisi = HatCizgisi()
         onDrawBehind {
             val konum = dalga?.value ?: 0.14f
             val evre = konum * (2 * PI).toFloat()
@@ -124,9 +128,19 @@ internal fun GelenTemaZemini(
                 GelenArka.YORUNGE -> {
                     drawCircle(isik, yaricap, merkez)
                     rotate(-18f, merkez) {
-                        drawOval(temaRengi.copy(alpha = 0.24f), solUst, oval, style = cizgi)
-                        val basla = konum * 360f
-                        drawArc(yay, basla, 120f, false, solUst, oval, style = cizgi)
+                        drawOval(temaRengi.copy(alpha = 0.30f), solUst, oval, style = cizgi)
+                        // Dış yörünge: daha soluk, küçük bir uydu ters yönde döner.
+                        scale(1.24f, 1.24f, merkez) { drawOval(temaRengi.copy(alpha = 0.13f), solUst, oval, style = cizgi) }
+                        withTransform({ scale(1f, basiklik, merkez); rotate(konum * 360f, merkez) }) {
+                            drawCircle(kuyruk, yaprak, merkez, style = Stroke(2.6.dp.toPx()))
+                        }
+                        fun yer(aci: Float, k: Float) = Offset(merkez.x + yaprak * k * cos(aci), merkez.y + yaprak * basiklik * k * sin(aci))
+                        val bas = yer(evre, 1f)
+                        drawCircle(yumusakIsik(temaRengi.copy(alpha = 0.55f), bas, 15.dp.toPx()), 15.dp.toPx(), bas)
+                        drawCircle(parlak, 3.6.dp.toPx(), bas)
+                        val uydu = yer(2.2f - evre, 1.24f)
+                        drawCircle(Color(0xFF849BCF).copy(alpha = 0.28f), 5.dp.toPx(), uydu)
+                        drawCircle(Color(0xFFB4C6F2), 2.dp.toPx(), uydu)
                     }
                 }
                 GelenArka.ISIK -> {
@@ -147,19 +161,9 @@ internal fun GelenTemaZemini(
                     val t = hatZamani?.floatValue ?: 0.6f
                     // Zil ritmi: saniyede iki vuruş gibi genlik atar.
                     val zil = if (hareketli) 0.35f + 0.65f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.7f
-                    val yukseklik = 150.dp.toPx()
-                    val yol = androidx.compose.ui.graphics.Path()
-                    val adim = 220
-                    for (i in 0..adim) {
-                        val u = i / adim.toFloat()
-                        val zarf = sin(PI.toFloat() * u)
-                        val d = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
-                        val y = merkez.y + zarf * zil * d * yukseklik / 2f * 0.62f
-                        if (i == 0) yol.moveTo(alan.left, y) else yol.lineTo(alan.left + alan.width * u, y)
-                    }
-                    drawLine(Renk.Nane.copy(alpha = 0.14f), Offset(alan.left, merkez.y), Offset(alan.right, merkez.y), 1.dp.toPx())
-                    drawPath(yol, Renk.Nane.copy(alpha = 0.2f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(yol, Renk.Nane, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                    // Çizgi avatarın tam ortasından geçer ve ona yaklaşırken düzleşir.
+                    hatCizgisi.ciz(this, alan.left, alan.width, merkez.y, minOf(75.dp.toPx(), alan.height * 0.25f), zil, t, Renk.Nane,
+                        bosluk = if (odakMerkez != null) merkez.x to 60.dp.toPx() else null)
                 }
                 GelenArka.IZ -> {
                     drawCircle(isik, yaricap, merkez)

@@ -579,7 +579,7 @@ private fun kiraSonuKayittan(kart: com.erkan.hat.KiraKarti, k: Kayit): com.erkan
         else -> if (cevaplandi) "normal" else "cevapsiz"
     }
     return com.erkan.hat.KiraSonu(kart, com.erkan.hat.KiraNotu(k.zaman),
-        com.erkan.hat.KiraMeta(k.sure.toLong(), k.zaman, cevaplandi, yon, "", bitis, 0), null, "kayit-${k.kimlik ?: k.zaman}")
+        com.erkan.hat.KiraMeta(k.sure.toLong(), k.zaman, cevaplandi, yon, "", bitis, 0), com.erkan.hat.Taslak(), "kayit-${k.kimlik ?: k.zaman}")
 }
 
 /** Kira görüşme notu penceresi (Aramalar'dan): Kaydet Kira'yı açar, Vazgeç hiçbir şey göndermez. */

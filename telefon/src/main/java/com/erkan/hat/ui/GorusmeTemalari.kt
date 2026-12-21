@@ -49,6 +49,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -84,10 +89,13 @@ private fun akanZaman(akiyor: Boolean): State<Float> {
     return z
 }
 
-/** Temanın zemini. HALKALAR, PANO ve KART'ın kendi zemini yok (sayfa zemini kalır). */
+/**
+ * Temanın zemini. HALKALAR, PANO ve KART sayfa zemininde kalır; [isikli] ise (Ayarlar'daki ışıma) temanın öne çıkan
+ * parçasının arkasına kişinin ya da temanın renginde yumuşak bir ışık düşer.
+ */
 @Composable
 internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String, gecen: Long, baglandi: Boolean,
-                               akiyor: Boolean, modifier: Modifier = Modifier) {
+                               akiyor: Boolean, modifier: Modifier = Modifier, isikli: Boolean = true, genis: Boolean = false) {
     val saydam = Gorunum.saydam || LocalCagriVideosu.current != null
     when (tema) {
         GorusmeTemasi.YILDIZ -> {
@@ -102,19 +110,23 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
                 } else yeniYildiz.snapTo(1f)
             }
             Canvas(modifier) {
-                if (!saydam) drawRect(Brush.verticalGradient(listOf(Color(0xFF060A1A), Color(0xFF0B1230), Color(0xFF04060D))))
+                if (!saydam) drawRect(Brush.verticalGradient(listOf(lerp(Color(0xFF060A1A), renk, 0.03f), lerp(Color(0xFF0B1230), renk, 0.07f),
+                    lerp(Color(0xFF04060D), renk, 0.02f))))
                 val t = zaman
                 yildizlar.arka.forEach { y ->
                     val parilti = 0.55f + 0.45f * sin(t * y.hiz + y.evre)
                     drawCircle(Color.White.copy(alpha = y.parlaklik * parilti), y.boy.dp.toPx(), Offset(y.x * size.width, y.y * size.height))
                 }
+                val yildizRengi = lerp(Color(0xFFAABEFF), Renk.Nane, 0.35f)
                 // Takımyıldız: dakikada bir yıldız yanar ve öncekine bağlanır.
                 val yanan = adet
                 val yeni = yeniYildiz.value
                 val noktalar = yildizlar.sekil.map { Offset(it.x * size.width, it.y * size.height) }
                 for (i in 1 until yanan) {
                     val a = if (i == yanan - 1) yeni else 1f
-                    drawLine(Color(0xFFAABEFF).copy(alpha = 0.35f * a), noktalar[i - 1], androidx.compose.ui.geometry.lerp(noktalar[i - 1], noktalar[i], a), 1.dp.toPx())
+                    val uc = androidx.compose.ui.geometry.lerp(noktalar[i - 1], noktalar[i], a)
+                    drawLine(yildizRengi.copy(alpha = 0.10f * a), noktalar[i - 1], uc, 5.dp.toPx(), StrokeCap.Round)
+                    drawLine(yildizRengi.copy(alpha = 0.50f * a), noktalar[i - 1], uc, 1.2.dp.toPx(), StrokeCap.Round)
                 }
                 noktalar.forEachIndexed { i, p ->
                     val a = when {
@@ -123,8 +135,15 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
                         else -> 0f
                     }
                     if (a > 0f) {
-                        drawCircle(Color(0xFFAABEFF).copy(alpha = 0.14f * a), 9.dp.toPx(), p)
-                        drawCircle(Color(0xFFE6ECFF).copy(alpha = a), 2.8.dp.toPx(), p)
+                        // Yumuşak hale, dört kollu ince parıltı ve parlak öz; son yanan yıldız biraz daha belirgin.
+                        val nabiz = 1f + 0.12f * sin(t * 1.6f + i * 1.9f)
+                        val r = (if (i == yanan - 1) 17 else 13).dp.toPx() * nabiz
+                        drawCircle(yumusakIsik(yildizRengi.copy(alpha = 0.50f * a), p, r), r, p)
+                        val kol = r * 0.75f
+                        val isin = yildizRengi.copy(alpha = 0.55f * a)
+                        drawLine(isin, p - Offset(kol, 0f), p + Offset(kol, 0f), 0.7.dp.toPx(), StrokeCap.Round)
+                        drawLine(isin, p - Offset(0f, kol), p + Offset(0f, kol), 0.7.dp.toPx(), StrokeCap.Round)
+                        drawCircle(Color(0xFFF2F5FF).copy(alpha = a), 2.6.dp.toPx(), p)
                     } else drawCircle(Color.White.copy(alpha = 0.28f), 1.7.dp.toPx(), p)
                 }
             }
@@ -137,18 +156,24 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
                 val t = zaman * 0.05f
                 val n = 15
                 val aralik = size.height / (n - 1)
+                if (isikli && !saydam) {
+                    val m = Offset(size.width * 0.78f, size.height * 0.2f)
+                    drawCircle(yumusakIsik(renk.copy(alpha = 0.16f), m, size.width), size.width, m)
+                }
+                val adet = (size.width / 8.dp.toPx()).toInt().coerceAtLeast(20)
                 for (k in 0 until n) {
-                    yol.reset()
-                    var x = 0f
-                    val adim = 6.dp.toPx()
-                    while (x <= size.width + adim) {
-                        val u = x / size.width
-                        val y = k * aralik + aralik * 0.45f * sin(u * 4.4f + k * 0.7f + t) +
-                            aralik * 0.22f * sin(u * 9.1f + k * 1.3f - t * 1.6f)
-                        if (x == 0f) yol.moveTo(x, y) else yol.lineTo(x, y)
-                        x += adim
+                    puruzsuz(yol, adet) { i ->
+                        val u = i / adet.toFloat()
+                        Offset(size.width * u, k * aralik + aralik * 0.45f * sin(u * 4.4f + k * 0.7f + t) +
+                            aralik * 0.22f * sin(u * 9.1f + k * 1.3f - t * 1.6f))
                     }
-                    drawPath(yol, renk.copy(alpha = 0.16f + 0.08f * (k % 3)), style = Stroke(1.2.dp.toPx()))
+                    // Haritadaki gibi her dördüncü eğri kalın. Ad ve sürenin durduğu alt bölgede çizgiler solar: yazının
+                    // üstünden geçip okunmasını zorlaştırıyordu.
+                    val ana = k % 4 == 0
+                    val a = if (ana) 0.46f else 0.22f
+                    drawPath(yol, Brush.verticalGradient(0f to renk.copy(alpha = a * 0.3f), 0.12f to renk.copy(alpha = a), 0.48f to renk.copy(alpha = a),
+                        0.60f to renk.copy(alpha = a * 0.22f), 0.80f to renk.copy(alpha = a * 0.22f), 1f to renk.copy(alpha = a * 0.6f),
+                        startY = 0f, endY = size.height), style = Stroke((if (ana) 1.7f else 1.1f).dp.toPx()))
                 }
             }
         }
@@ -161,32 +186,50 @@ internal fun GorusmeTemaZemini(tema: GorusmeTemasi, renk: Color, numara: String,
             LaunchedEffect(dolu) { if (dolu) gorunum.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
             val hedefYazisi = stringResource(R.string.kum_hedef, Gorunum.kumDakika)
             val olcer = androidx.compose.ui.text.rememberTextMeasurer()
+            val arkaDalga = remember { Path() }
+            val onDalga = remember { Path() }
+            val yuzeyYolu = remember { Path() }
             Canvas(modifier) {
                 val hedefY = size.height * 0.16f
                 val yuzey = size.height - oran * (size.height - hedefY)
-                val ust = if (dolu) Color(0xFF8F4A2A) else Color(0xFF2A6F8F)
-                val alt = if (dolu) Color(0xFF331B0C) else Color(0xFF0C2233)
+                // Suyun rengi temanın renginden pay alır; süre dolunca sıcak tona döner.
+                val ust = if (dolu) Color(0xFF8F4A2A) else lerp(Color(0xFF2A6F8F), Renk.Nane, 0.22f)
+                val alt = if (dolu) Color(0xFF331B0C) else lerp(Color(0xFF0C2233), Renk.Nane, 0.05f)
                 val t = zaman
-                fun dalga(kayma: Float, genlik: Float): Path = Path().apply {
-                    moveTo(0f, size.height)
-                    var x = 0f
-                    val adim = 5.dp.toPx()
-                    while (x <= size.width + adim) {
-                        lineTo(x, yuzey + genlik * sin(x / 34.dp.toPx() + t * 0.9f + kayma) + genlik * 0.4f * sin(x / 13.dp.toPx() - t * 1.3f))
-                        x += adim
-                    }
-                    lineTo(size.width, size.height); close()
+                val adet = (size.width / 6.dp.toPx()).toInt().coerceAtLeast(20)
+                fun yuzeyNoktasi(i: Int, kayma: Float, genlik: Float): Offset {
+                    val x = size.width * i / adet
+                    return Offset(x, yuzey + genlik * sin(x / 34.dp.toPx() + t * 0.9f + kayma) + genlik * 0.4f * sin(x / 13.dp.toPx() - t * 1.3f))
+                }
+                fun doldur(yol: Path, kayma: Float, genlik: Float): Path = yol.apply {
+                    puruzsuz(this, adet) { yuzeyNoktasi(it, kayma, genlik) }
+                    lineTo(size.width, size.height); lineTo(0f, size.height); close()
                 }
                 if (oran > 0f) {
-                    drawPath(dalga(2f, 4.dp.toPx()), Renk.Nane.copy(alpha = if (saydam) 0.10f else 0.16f))
-                    drawPath(dalga(0f, 5.dp.toPx()), Brush.verticalGradient(listOf(ust, alt), yuzey, size.height),
+                    // Yüzeyin üstüne vuran ışık, arka dalga, su ve yüzeyde ince parlak çizgi.
+                    val hale = 70.dp.toPx()
+                    drawRect(Brush.verticalGradient(*yumusakGecis(ust.copy(alpha = if (saydam) 0.12f else 0.22f), ters = true),
+                        startY = yuzey - hale, endY = yuzey), Offset(0f, yuzey - hale), Size(size.width, hale + 12.dp.toPx()))
+                    drawPath(doldur(arkaDalga, 2f, 6.dp.toPx()), lerp(ust, Color.White, 0.12f).copy(alpha = if (saydam) 0.18f else 0.34f))
+                    drawPath(doldur(onDalga, 0f, 5.dp.toPx()), Brush.verticalGradient(listOf(ust, alt), yuzey, size.height),
                         alpha = if (saydam) 0.6f else 0.92f)
+                    puruzsuz(yuzeyYolu, adet) { yuzeyNoktasi(it, 0f, 5.dp.toPx()) }
+                    drawPath(yuzeyYolu, lerp(ust, Color.White, 0.55f).copy(alpha = 0.55f), style = Stroke(1.4.dp.toPx()))
                 }
                 drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, hedefY), Offset(size.width, hedefY), 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())))
                 val olcu = olcer.measure(hedefYazisi, yazi(10.sp, 600, Renk.Soluk))
                 drawText(olcu, topLeft = Offset(size.width - olcu.size.width - 14.dp.toPx(), hedefY - olcu.size.height - 4.dp.toPx()))
             }
+        }
+        GorusmeTemasi.HALKALAR, GorusmeTemasi.PANO, GorusmeTemasi.KART -> if (isikli && !saydam) Canvas(modifier) {
+            val (m, r) = when (tema) {
+                GorusmeTemasi.HALKALAR -> Offset(size.width / 2, size.height * 0.31f) to size.minDimension * 0.75f
+                GorusmeTemasi.PANO -> Offset(size.width / 2, size.height * 0.44f) to size.minDimension * 0.85f
+                else -> if (genis) Offset(size.width / 2, size.height * 0.42f) to size.minDimension * 0.8f
+                    else Offset(size.width * 0.14f, size.height * 0.10f) to size.minDimension * 0.9f
+            }
+            drawCircle(yumusakIsik(renk.copy(alpha = 0.17f), m, r), r, m)
         }
         else -> Unit
     }
@@ -338,6 +381,9 @@ private fun DakikaHalkalari(gecen: Long, baglandi: Boolean, beklemede: Boolean, 
     val saniye by animateFloatAsState(if (baglandi) (gecen % 60).toFloat() else 0f,
         if (!akiyor || gecen % 60 == 0L) tween(0) else tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "saniye")
     val renk = if (beklemede) Renk.Sari else if (baglandi) Renk.Nane else Renk.Soluk
+    // Aranırken avatardan dışa sonar gibi halkalar yayılır.
+    val sonar = if (!baglandi && akiyor) androidx.compose.animation.core.rememberInfiniteTransition(label = "sonar")
+        .animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "s") else null
     Canvas(modifier) {
         val m = Offset(size.width / 2, size.height / 2)
         val r0 = avatar.toPx() / 2 + 10.dp.toPx()
@@ -348,15 +394,24 @@ private fun DakikaHalkalari(gecen: Long, baglandi: Boolean, beklemede: Boolean, 
             val r = r0 + aralik * (i + 0.5f)
             drawCircle(renk.copy(alpha = 0.2f + 0.4f * (i + 1) / dakika), r, m, style = Stroke(1.4.dp.toPx()))
         }
+        if (sonar != null) for (i in 0..2) {
+            val p = (sonar.value + i / 3f) % 1f
+            drawCircle(Renk.Nane.copy(alpha = 0.5f * (1f - p) * yumusat(p * 6f)), r0 + (rMax - r0) * (1f - (1f - p) * (1f - p)), m,
+                style = Stroke((2.4f - 1.4f * p).dp.toPx()))
+        }
         val rYay = r0 + aralik * (dakika + 0.5f)
         drawCircle(renk.copy(alpha = 0.08f), rYay, m, style = Stroke(3.dp.toPx()))
         if (baglandi) {
             val aci = 360f * saniye / 60f
-            drawArc(renk, -90f, aci, false, Offset(m.x - rYay, m.y - rYay), Size(rYay * 2, rYay * 2),
-                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            // Yay başladığı yerden ucuna doğru parlar.
+            val uca = (aci / 360f).coerceIn(0.002f, 0.998f)
+            rotate(-90f, m) {
+                drawArc(Brush.sweepGradient(0f to renk.copy(alpha = 0.30f), uca to renk, 1f to renk.copy(alpha = 0.30f), center = m),
+                    0f, aci, false, Offset(m.x - rYay, m.y - rYay), Size(rYay * 2, rYay * 2), style = Stroke(3.dp.toPx()))
+            }
             val a = (aci - 90f) * PI.toFloat() / 180f
             val uc = Offset(m.x + rYay * cos(a), m.y + rYay * sin(a))
-            drawCircle(renk.copy(alpha = 0.25f), 9.dp.toPx(), uc)
+            drawCircle(yumusakIsik(renk.copy(alpha = 0.6f), uc, 16.dp.toPx()), 16.dp.toPx(), uc)
             drawCircle(renk, 4.5.dp.toPx(), uc)
         }
     }
@@ -376,37 +431,39 @@ private fun PanoRakami(c: Char, en: Dp, boy: Dp, akiyor: Boolean, modifier: Modi
         donus.animateTo(1f, tween(if (akiyor) GECIS_MS else 0))
     }
     val sekil = RoundedCornerShape(en * 0.16f)
-    val yaziBoyu = (boy.value * 0.74f).sp
-    val yarim: @Composable (Char, Boolean, Modifier) -> Unit = { k, ust, m ->
-        Box(m.width(en).height(boy / 2).clipToBounds().background(if (ust) Color(0xFF1D2229) else Color(0xFF161A20)),
-            contentAlignment = if (ust) Alignment.TopCenter else Alignment.BottomCenter) {
-            Box(Modifier.wrapContentHeight(if (ust) Alignment.Top else Alignment.Bottom, unbounded = true).height(boy).width(en),
-                contentAlignment = Alignment.Center) {
-                Text(k.toString(), style = yazi(yaziBoyu, 600, Color(0xFFF1F3F5)).copy(fontFeatureSettings = "tnum"))
-            }
+    val bicim = yazi((boy.value * 0.74f).sp, 600, Color(0xFFF1F3F5)).copy(fontFeatureSettings = "tnum")
+    val olcer = androidx.compose.ui.text.rememberTextMeasurer()
+    // Kartın tonu temanın renginden az pay alır.
+    val ustRenk = lerp(Color(0xFF20262E), Renk.Nane, 0.05f)
+    val altRenk = lerp(Color(0xFF14181E), Renk.Nane, 0.04f)
+    // İki yarı da aynı ölçümle, tam boydaki aynı yerden kesilir: ayrı yerleşince rakamın yarıları oturmuyordu.
+    fun DrawScope.yarim(k: Char, ust: Boolean, golge: Float = 0f) {
+        val orta = size.height / 2
+        clipRect(top = if (ust) 0f else orta, bottom = if (ust) orta else size.height) {
+            drawRect(if (ust) Brush.verticalGradient(listOf(lerp(ustRenk, Color.White, 0.05f), ustRenk), 0f, orta)
+                else Brush.verticalGradient(listOf(altRenk, lerp(altRenk, Color.Black, 0.25f)), orta, size.height))
+            val o = olcer.measure(k.toString(), bicim)
+            drawText(o, topLeft = Offset((size.width - o.size.width) / 2f, (size.height - o.size.height) / 2f))
+            if (golge > 0f) drawRect(Color.Black.copy(alpha = golge))
         }
     }
-    Box(modifier.size(en, boy).clip(sekil)) {
-        Column {
-            yarim(su.value, true, Modifier)
-            yarim(onceki.value.takeIf { donus.value < 0.5f } ?: su.value, false, Modifier)
-        }
+    Box(modifier.size(en, boy).clip(sekil).drawBehind {
+        val d = donus.value
+        // Kapak inerken altta açılan yarının üstüne gölgesi düşer.
+        yarim(su.value, true, golge = if (d < 0.5f) 0.35f * (1f - 2f * d) else 0f)
+        yarim(if (d < 1f) onceki.value else su.value, false, golge = if (d in 0.5f..0.999f) 0.45f * (d - 0.5f) * 2f else 0f)
+    }) {
         // Katlanan kapak: ilk yarıda eski rakamın üstü aşağı döner, ikinci yarıda yeni rakamın altı yerine oturur.
-        if (donus.value < 1f) {
-            if (donus.value < 0.5f) {
-                yarim(onceki.value, true, Modifier.graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, 1f)
-                    rotationX = -180f * donus.value
-                    cameraDistance = 12f * density
-                })
-            } else {
-                yarim(su.value, false, Modifier.padding(top = boy / 2).graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    rotationX = 180f * (1f - donus.value)
-                    cameraDistance = 12f * density
-                })
-            }
-        }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val d = donus.value
+            alpha = if (d < 1f) 1f else 0f
+            rotationX = if (d < 0.5f) -180f * d else 180f * (1f - d)
+            cameraDistance = 12f * density
+        }.drawBehind {
+            val d = donus.value
+            if (d >= 1f) return@drawBehind
+            if (d < 0.5f) yarim(onceki.value, true, golge = 0.5f * d) else yarim(su.value, false, golge = 0.5f * (1f - d))
+        })
         Box(Modifier.align(Alignment.Center).fillMaxWidth().height(1.5.dp).background(Color.Black))
     }
 }
