@@ -187,7 +187,37 @@ object KisiKaydi {
     /** Kişinin fotoğrafını değiştirir (ilk yazılabilir ham kayda). Arka planda çağrılmalı. */
     fun fotoDegistir(c: Context, kisiId: Long, foto: ByteArray): Boolean {
         val ham = fotoHamlari(c, kisiId).firstOrNull() ?: return false
-        return fotoYaz(c, ham, foto)
+        val onceki = fotoSatiri(c, ham)
+        if (!fotoYaz(c, ham, foto)) return false
+        fotoyuOneAl(c, ham, onceki)
+        return true
+    }
+
+    /** Ham kaydın fotoğraf satırı: satır kimliği ve tam boy dosyasının kimliği. */
+    private fun fotoSatiri(c: Context, ham: Long): Pair<Long, Long>? = runCatching {
+        c.contentResolver.query(ContactsContract.Data.CONTENT_URI,
+            arrayOf(ContactsContract.Data._ID, CommonDataKinds.Photo.PHOTO_FILE_ID),
+            ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + "=?",
+            arrayOf(ham.toString(), CommonDataKinds.Photo.CONTENT_ITEM_TYPE), ContactsContract.Data._ID + " DESC")
+            ?.use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+    }.getOrNull()
+
+    /**
+     * Kişi birden çok hesapta kayıtlıysa rehber kendi seçtiği (çoğu zaman büyük) fotoğrafı gösterir; yeni fotoğraf
+     * kişinin asıl fotoğrafı yapılır. Tam boy yazım rehberde arka planda biter: satır değişene kadar kısa beklenir.
+     */
+    private fun fotoyuOneAl(c: Context, ham: Long, onceki: Pair<Long, Long>?) {
+        var satir = fotoSatiri(c, ham)
+        var bekleme = 0
+        while ((satir == null || satir == onceki) && bekleme++ < 20) { Thread.sleep(100); satir = fotoSatiri(c, ham) }
+        val id = satir?.first ?: return
+        runCatching {
+            c.contentResolver.update(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, id),
+                android.content.ContentValues().apply {
+                    put(ContactsContract.Data.IS_PRIMARY, 1); put(ContactsContract.Data.IS_SUPER_PRIMARY, 1)
+                }, null, null)
+        }.onFailure { HataKaydi.olay("foto one alma: ${it.javaClass.simpleName}") }
+        Foto.unut()
     }
 
     /** Kişinin yazılabilir hesaplardaki fotoğraflarını kaldırır. Arka planda çağrılmalı. */

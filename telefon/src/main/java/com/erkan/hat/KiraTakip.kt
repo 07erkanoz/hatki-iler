@@ -32,7 +32,13 @@ data class KiraMeta(
 )
 
 /** Biten Kira aramasının özeti (CagriSonu içinde, yalnız bellekte). */
-data class KiraSonu(val kart: KiraKarti, val not: KiraNotu, val meta: KiraMeta, val taslak: String?, val hatId: String)
+/**
+ * Biten aramanın taslağı: adresi arka plandaki yazım bitince dolar. Arama biterken ana iş parçacığı onu beklemez;
+ * güncelleme, silme ve kesinleştirme aynı kuyrukta sırayla yapılır. [islendi]: Kaydet, Atla ya da kapanışla sonuçlandı.
+ */
+class Taslak(@Volatile var uri: String? = null) { @Volatile var islendi = false }
+
+data class KiraSonu(val kart: KiraKarti, val not: KiraNotu, val meta: KiraMeta, val taslak: Taslak, val hatId: String)
 
 /**
  * Kira Takip (com.sbyazilim.kira_takip) ile bağ. Kira yüklü değilse ya da imzası beklenen değilse hiçbir şey yapılmaz.
@@ -164,16 +170,16 @@ object KiraTakip {
         bekleyenTaslak.remove(kimlik)?.let { ana.removeCallbacks(it) }
         val is_ = Runnable {
             bekleyenTaslak.remove(kimlik)
-            isci.execute { taslakYaz(c, kimlik, kart, n, meta) }
+            isci.execute { taslakYaz(c, kimlik, kart, n, meta, hatIdleri[kimlik]) }
         }
         bekleyenTaslak[kimlik] = is_
         ana.postDelayed(is_, 800)
     }
 
-    private fun taslakYaz(c: Context, kimlik: String, kart: KiraKarti, n: KiraNotu, meta: KiraMeta?) {
+    private fun taslakYaz(c: Context, kimlik: String, kart: KiraKarti, n: KiraNotu, meta: KiraMeta?, hatId: String?) {
         val d = ContentValues().apply {
             put("KID", kart.kid); put("MSID", kart.msid)
-            hatIdleri[kimlik]?.let { put("HAT_ID", it) }
+            hatId?.let { put("HAT_ID", it) }
             put("GORUSME_MS", n.gorusmeMs)
             if (n.beklenenMs > 0) put("BEKLENEN_MS", n.beklenenMs)
             put("KATEGORI", n.kategori); put("DURUM", n.durum); put("NOT", n.not)
@@ -212,9 +218,12 @@ object KiraTakip {
         // Açılmayan aramada not önceden dolar (kullanıcı bir şey yazmadıysa).
         val hazir = if (!not.dokunuldu && !meta.cevaplandi) not.copy(not = c.getString(
             if (meta.bitis == "mesgul") R.string.kira_not_mesgul else R.string.kira_not_cevapsiz)) else not
-        bekleyenTaslak.remove(kimlik)?.let { ana.removeCallbacks(it); if (not.dokunuldu) isci.execute { taslakYaz(c, kimlik, kart, not, meta) } }
+        bekleyenTaslak.remove(kimlik)?.let { ana.removeCallbacks(it) }
+        // Son hâli aramanın süresi ve sonucuyla yazılır (özet kapalıysa Kira başka yerden öğrenemez).
+        if (not.dokunuldu) isci.execute { taslakYaz(app, kimlik, kart, not, meta, hatId) }
         // Taslak yazıldıysa (ya da yazılmak üzereyse) adresi özette kalır; Kira kaydı onunla birleştirir.
-        val taslak = isci.submit<String?> { synchronized(taslaklar) { taslaklar.remove(kimlik) } }.let { runCatching { it.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() }
+        val taslak = Taslak()
+        isci.execute { taslak.uri = synchronized(taslaklar) { taslaklar.remove(kimlik) } }
         return KiraSonu(kart, hazir, meta, taslak, hatId)
     }
 
@@ -232,21 +241,17 @@ object KiraTakip {
                     put("SURE_SN", m.sureSn); put("BASLANGIC_MS", m.baslangicMs); put("CEVAPLANDI", if (m.cevaplandi) 1 else 0)
                     put("YON", m.yon); put("HAT", m.hat); put("BITIS", m.bitis); put("DENEME", m.deneme)
                 }
-                if (sonu.taslak != null) app.contentResolver.update(Uri.parse(sonu.taslak), d, null, null)
+                sonu.taslak.uri?.let { app.contentResolver.update(Uri.parse(it), d, null, null) }
             }
         }
         return sonu.copy(not = n)
     }
 
-    /** Özet kartında Kaydet ya da Atla ile işlenen taslaklar (kart kapanınca ayrıca bitirilmez). */
-    private val islenenTaslaklar = java.util.Collections.synchronizedSet(HashSet<String>())
-
     /** Atla: görüşme sırasında yazılmış taslak silinir, Kira'ya hiçbir şey kaydedilmez. */
     fun taslakSil(c: Context, sonu: KiraSonu) {
-        val u = sonu.taslak ?: return
-        islenenTaslaklar += u
+        sonu.taslak.islendi = true
         val app = c.applicationContext
-        isci.execute { runCatching { app.contentResolver.delete(Uri.parse(u), null, null) } }
+        isci.execute { sonu.taslak.uri?.let { u -> runCatching { app.contentResolver.delete(Uri.parse(u), null, null) } } }
     }
 
     /**
@@ -254,10 +259,14 @@ object KiraTakip {
      * BITTI=1 görünce kaydeder. Kaydet ya da Atla ile işlenmişse bir şey yapılmaz. Önceki güncellemelerden sonra gider.
      */
     fun ozetKapandi(c: Context, sonu: KiraSonu) {
-        val u = sonu.taslak ?: return
-        if (!islenenTaslaklar.add(u)) return
         val app = c.applicationContext
-        isci.execute { runCatching { app.contentResolver.update(Uri.parse(u), ContentValues().apply { put("BITTI", 1) }, null, null) } }
+        // Taslağın adresi bu kuyrukta belli olur (yazım bitmeden sorulmaz); not kaybolmasın diye denetim de burada.
+        isci.execute {
+            val u = sonu.taslak.uri ?: return@execute
+            if (sonu.taslak.islendi) return@execute
+            sonu.taslak.islendi = true
+            runCatching { app.contentResolver.update(Uri.parse(u), ContentValues().apply { put("BITTI", 1) }, null, null) }
+        }
     }
 
     /** "Kira Takip'e kaydet": Kira açılır, kiracının Görüşme ekle penceresi bu değerlerle dolu gelir; onay orada. */
@@ -272,7 +281,7 @@ object KiraTakip {
             .putExtra(ONEK + "CEVAPLANDI", m.cevaplandi).putExtra(ONEK + "YON", m.yon).putExtra(ONEK + "HAT", m.hat)
             .putExtra(ONEK + "BITIS", m.bitis).putExtra(ONEK + "DENEME", m.deneme)
         if (n.beklenenMs > 0) i.putExtra(ONEK + "BEKLENEN_MS", n.beklenenMs)
-        sonu.taslak?.let { i.putExtra(ONEK + "TASLAK_URI", it); islenenTaslaklar += it }
+        sonu.taslak.uri?.let { i.putExtra(ONEK + "TASLAK_URI", it); sonu.taslak.islendi = true }
         return yuklu(c) && runCatching { c.startActivity(i) }.isSuccess
     }
 

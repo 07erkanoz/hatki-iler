@@ -65,7 +65,7 @@ data class FolioNotu(
 )
 
 /** Biten Folio aramasının özeti (CagriSonu içinde, yalnız bellekte). */
-data class FolioSonu(val kart: FolioKarti, val not: FolioNotu, val meta: KiraMeta, val taslak: String?, val hatId: String,
+data class FolioSonu(val kart: FolioKarti, val not: FolioNotu, val meta: KiraMeta, val taslak: Taslak, val hatId: String,
                      val ayrinti: FolioAyrinti? = null)
 
 /**
@@ -316,8 +316,8 @@ object FolioBaglantisi {
         if (kart == null || not == null || hatId == null) { synchronized(taslaklar) { taslaklar.remove(kimlik) }; return null }
         bekleyenTaslak.remove(kimlik)?.let { ana.removeCallbacks(it) }
         if (not.dokunuldu) isci.execute { taslakYazHat(c, kimlik, kart, not, meta, hatId) }
-        val taslak = isci.submit<String?> { synchronized(taslaklar) { taslaklar.remove(kimlik) } }
-            .let { runCatching { it.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() }
+        val taslak = Taslak()
+        isci.execute { taslak.uri = synchronized(taslaklar) { taslaklar.remove(kimlik) } }
         return FolioSonu(kart, not, meta, taslak, hatId, ayrinti)
     }
 
@@ -335,34 +335,36 @@ object FolioBaglantisi {
     fun sonrakiNotDegisti(c: Context, sonu: FolioSonu, yeni: FolioNotu): FolioSonu {
         val n = yeni.copy(dokunuldu = true)
         val app = c.applicationContext
-        val p = paket(app) ?: return sonu.copy(not = n)
         val d = degerler(sonu.kart, sonu.hatId, n, sonu.meta)
-        val gelecek = isci.submit<String?> {
+        // Her tuşta ana iş parçacığı beklemez; adres kuyrukta bilindiği için ikinci bir taslak da açılmaz.
+        isci.execute {
             runCatching {
-                if (sonu.taslak != null) { app.contentResolver.update(Uri.parse(sonu.taslak), d, null, null); sonu.taslak }
-                else app.contentResolver.insert(uri(p, "gorusme"), d)?.toString()
-            }.getOrNull()
+                val p = paket(app) ?: return@runCatching
+                val u = sonu.taslak.uri
+                if (u != null) app.contentResolver.update(Uri.parse(u), d, null, null)
+                else sonu.taslak.uri = app.contentResolver.insert(uri(p, "gorusme"), d)?.toString()
+            }
         }
-        val taslak = sonu.taslak ?: runCatching { gelecek.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
-        return sonu.copy(not = n, taslak = taslak)
+        return sonu.copy(not = n)
     }
-
-    private val islenenTaslaklar = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Atla: taslak silinir, Folio'ya hiçbir şey kaydedilmez. */
     fun taslakSil(c: Context, sonu: FolioSonu) {
-        val u = sonu.taslak ?: return
-        islenenTaslaklar += u
+        sonu.taslak.islendi = true
         val app = c.applicationContext
-        isci.execute { runCatching { app.contentResolver.delete(Uri.parse(u), null, null) } }
+        isci.execute { sonu.taslak.uri?.let { u -> runCatching { app.contentResolver.delete(Uri.parse(u), null, null) } } }
     }
 
     /** Kaydet ya da özet kapandı: taslak kesinleşir (BITTI=1); Folio açılınca görüşme tutanağı olur. */
     fun ozetKapandi(c: Context, sonu: FolioSonu) {
-        val u = sonu.taslak ?: return
-        if (!islenenTaslaklar.add(u)) return
         val app = c.applicationContext
-        isci.execute { runCatching { app.contentResolver.update(Uri.parse(u), ContentValues().apply { put("BITTI", 1) }, null, null) } }
+        // Taslağın adresi bu kuyrukta belli olur (yazım bitmeden sorulmaz); not kaybolmasın diye denetim de burada.
+        isci.execute {
+            val u = sonu.taslak.uri ?: return@execute
+            if (sonu.taslak.islendi) return@execute
+            sonu.taslak.islendi = true
+            runCatching { app.contentResolver.update(Uri.parse(u), ContentValues().apply { put("BITTI", 1) }, null, null) }
+        }
     }
 
     // --- Aramalar listesi ---

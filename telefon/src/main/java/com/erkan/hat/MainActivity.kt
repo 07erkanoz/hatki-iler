@@ -352,7 +352,12 @@ private fun Uygulama() {
         }
     }
 
-    LaunchedEffect(sekme) { if (sekme != Sekme.ARAMALAR) cevapsizSuzgeciniKaldir() }
+    // Yalnız Aramalar'dan ayrılınca: Ayarlar'dan cevapsızlara gelirken sekme kısa süre başka sayfa görünebilir.
+    var oncekiSekme by remember { mutableStateOf(sekme) }
+    LaunchedEffect(sekme) {
+        if (oncekiSekme == Sekme.ARAMALAR && sekme != Sekme.ARAMALAR) cevapsizSuzgeciniKaldir()
+        oncekiSekme = sekme
+    }
 
     val bilinmeyenAd = androidx.compose.ui.res.stringResource(R.string.bilinmeyen)
     fun adBul(n: String) = Telefon.kisiAdi(n) ?: gecmis.firstOrNull { numaraAnahtari(it.numara) == numaraAnahtari(n) && it.ad.isNotBlank() }?.ad

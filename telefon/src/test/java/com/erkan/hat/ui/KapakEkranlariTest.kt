@@ -866,7 +866,7 @@ open class KiraEkranlariTest {
     @Test fun ozet() {
         gorunumuHazirla()
         val sonu = com.erkan.hat.CagriSonu("05324182218", 252, kira = com.erkan.hat.KiraSonu(kart, not,
-            com.erkan.hat.KiraMeta(252, simdi - 252_000, true, "giden", "Turkcell", "normal", 0), null, "x"))
+            com.erkan.hat.KiraMeta(252, simdi - 252_000, true, "giden", "Turkcell", "normal", 0), com.erkan.hat.Taslak(), "x"))
         kural.cek("$on-ozet") { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(Renk.Sayfa)) { OzetKarti(sonu, {}) } }
     }
 

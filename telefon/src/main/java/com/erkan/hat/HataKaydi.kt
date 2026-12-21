@@ -14,42 +14,52 @@ import java.util.Locale
 object HataKaydi {
     private lateinit var dizin: File
     private val bicim = SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT)
-    private const val EN_COK_SATIR = 60
+    private const val EN_COK_SATIR = 200
+    /** Satırlar bellekte durur, dosyaya arka planda yazılır: [olay] ana iş parçacığından da çağrılıyor. */
+    private var satirlar: ArrayDeque<String>? = null
+    private val yazici = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "hata-kaydi").apply { isDaemon = true } }
 
-    fun baslat(c: Context) {
+    private fun satirlar(): ArrayDeque<String> = satirlar ?: ArrayDeque(
+        runCatching { File(dizin, "olaylar.txt").takeIf { it.exists() }?.readLines() }.getOrNull().orEmpty()).also { satirlar = it }
+
+    @Synchronized private fun dosyayaYaz() { runCatching { File(dizin, "olaylar.txt").writeText(satirlar().joinToString("\n")) } }
+
+    @Synchronized fun baslat(c: Context) {
+        if (!::dizin.isInitialized || dizin != c.filesDir) satirlar = null
         dizin = c.filesDir
         val onceki = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { is_, hata ->
             runCatching {
-                File(dizin, "son_hata.txt").writeText(bicim.format(Date()) + " · " + is_.name + "\n" + hata.stackTraceToString().take(12_000))
+                File(dizin, "son_hata.txt").writeText(synchronized(this) { bicim.format(Date()) } + " · " + is_.name + "\n" + hata.stackTraceToString().take(12_000))
             }
+            dosyayaYaz()
             onceki?.uncaughtException(is_, hata)
         }
     }
 
     /** Kısa olay satırı (son [EN_COK_SATIR] satır tutulur). */
-    fun olay(mesaj: String) {
+    @Synchronized fun olay(mesaj: String) {
         if (!::dizin.isInitialized) return
-        runCatching {
-            val f = File(dizin, "olaylar.txt")
-            val satirlar = (if (f.exists()) f.readLines() else emptyList()) + (bicim.format(Date()) + "  " + mesaj)
-            f.writeText(satirlar.takeLast(EN_COK_SATIR).joinToString("\n"))
-        }
+        val l = satirlar()
+        l.addLast(bicim.format(Date()) + "  " + mesaj)
+        while (l.size > EN_COK_SATIR) l.removeFirst()
+        runCatching { yazici.execute(::dosyayaYaz) }
     }
 
-    fun metin(): String {
+    @Synchronized fun metin(): String {
         if (!::dizin.isInitialized) return ""
         val hata = File(dizin, "son_hata.txt").takeIf { it.exists() }?.readText().orEmpty()
-        val olaylar = File(dizin, "olaylar.txt").takeIf { it.exists() }?.readText().orEmpty()
+        val olaylar = satirlar().joinToString("\n")
         return buildString {
             if (hata.isNotBlank()) append("SON ÇÖKME\n").append(hata).append("\n\n")
             if (olaylar.isNotBlank()) append("OLAYLAR\n").append(olaylar)
         }
     }
 
-    fun temizle() {
+    @Synchronized fun temizle() {
         if (!::dizin.isInitialized) return
         File(dizin, "son_hata.txt").delete()
+        satirlar().clear()
         File(dizin, "olaylar.txt").delete()
     }
 }

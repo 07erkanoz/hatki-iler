@@ -192,10 +192,18 @@ class HatServisi : InCallService() {
         val uzak = sonUzak ?: return@Runnable
         if (!com.erkan.hat.ui.Gorunum.otoHoparlor) return@Runnable
         val engel = if (!sesAkisi.cikisBiliniyor) "ses çıkışı bilinmiyor" else sesAkisi.otomatikEngeli
-        HataKaydi.olay("yakınlık: " + (if (uzak) "uzak" else "yakın") + " · çıkış " + (sesAkisi.etkinTur?.name ?: "?") +
+        yakinlikYaz("yakınlık: " + (if (uzak) "uzak" else "yakın") + " · çıkış " + (sesAkisi.etkinTur?.name ?: "?") +
             (engel?.let { " · uygulanmadı: $it" } ?: ""))
         if (engel != null) return@Runnable
         sesAkisi.otomatikSec(uzak)
+    }
+
+    /** Ardışık aynı satır bir kez yazılır. */
+    private var sonYakinlikSatiri = ""
+    private fun yakinlikYaz(satir: String) {
+        if (satir == sonYakinlikSatiri) return
+        sonYakinlikSatiri = satir
+        HataKaydi.olay(satir)
     }
 
     private fun yakinlikGuncelle() {
@@ -204,7 +212,8 @@ class HatServisi : InCallService() {
         val sm = getSystemService(android.hardware.SensorManager::class.java)
         if (gerek && sensor == null) {
             val yak = sm.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
-            if (yak == null) { HataKaydi.olay("yakınlık: sensör yok"); return }
+            if (yak == null) { yakinlikYaz("yakınlık: sensör yok"); return }
+            sonYakinlikSatiri = ""
             HataKaydi.olay("yakınlık: ${yak.name} · en çok ${yak.maximumRange} · " +
                 "${sm.getSensorList(android.hardware.Sensor.TYPE_PROXIMITY).size} sensör")
             val d = object : android.hardware.SensorEventListener {
