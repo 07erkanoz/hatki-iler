@@ -458,7 +458,7 @@ fun GelenEkrani(
                     YukariKaydir(hareketli, sessiz, sessizDegistir, esikTitret,
                         cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
                 } else if (cevaplama == GelenCevaplama.KAPSUL) {
-                    Kapsul(cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
+                    Kapsul(cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) }, esikTitret = esikTitret)
                 } else if (cevaplama == GelenCevaplama.CEMBER) {
                     Cember(esikTitret, cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) },
                         mesaj = if (mesaj == null) null else ({
@@ -474,7 +474,7 @@ fun GelenEkrani(
                             if (sonuc != 0) return@Kaydirici
                             val once = abs(dx.value) >= ESIK
                             val yeni = (dx.value + d).coerceIn(-MAX, MAX)
-                            kapsam.launch { dx.snapTo(yeni) }
+                            kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { dx.snapTo(yeni) }
                             if (!once && abs(yeni) >= ESIK) {
                                 if (Build.VERSION.SDK_INT >= 34) gorunum.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
                                 else dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -637,72 +637,164 @@ private fun YukariKaydir(hareketli: Boolean, sessiz: Boolean, sessizDegistir: ()
                          cevapla: () -> Unit, reddet: () -> Unit) {
     val yogunluk = LocalDensity.current
     val enCok = with(yogunluk) { 104.dp.toPx() }
-    val esik = with(yogunluk) { 84.dp.toPx() }
-    val dy = remember { Animatable(0f) }
+    val esik = with(yogunluk) { 80.dp.toPx() }
+    // Yukarı çekilen mesafe (px, pozitif). Sürüklerken doğrudan, bırakınca yay ile değişir: parmağı aynı karede izler.
+    val cek = remember { Animatable(0f) }
+    var bitti by remember { mutableStateOf(false) }
     val kapsam = rememberCoroutineScope()
-    val ipucu = if (hareketli) rememberInfiniteTransition(label = "yukari")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(2200)), label = "ipucu") else null
+    val zaman = if (hareketli) rememberInfiniteTransition(label = "yukari")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "ipucu") else null
     val aciklama = stringResource(R.string.yukari_kaydir_ipucu)
+    val ilerleme = (cek.value / esik).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)), modifier = Modifier.padding(bottom = 10.dp))
+        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)),
+            modifier = Modifier.padding(bottom = 10.dp).graphicsLayer { alpha = 1f - ilerleme })
         Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom) {
-            CamDaire(62.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet,
-                Modifier.padding(bottom = 50.dp), RetZemini.copy(alpha = 0.45f))
+            val yanSaydam = Modifier.padding(bottom = 50.dp).graphicsLayer {
+                alpha = 1f - 0.65f * ilerleme; val s = 1f - 0.12f * ilerleme; scaleX = s; scaleY = s
+            }
+            CamDaire(62.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet, yanSaydam,
+                RetZemini.copy(alpha = 0.45f))
             Box(Modifier.width(92.dp).height(196.dp).videoCami(RoundedCornerShape(46.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(46.dp))) {
+                .border(1.dp, lerp(Color.White.copy(alpha = 0.18f), CevapRengi, ilerleme * 0.8f), RoundedCornerShape(46.dp))
+                .drawBehind {
+                    // Düğmenin altından yükselen yeşil iz ve rayın içinde yukarı akan oklar.
+                    val dugmeUst = size.height - 8.dp.toPx() - 76.dp.toPx() - cek.value
+                    if (cek.value > 0f) drawRect(Brush.verticalGradient(
+                        listOf(CevapRengi.copy(alpha = 0f), CevapRengi.copy(alpha = 0.38f * ilerleme + 0.08f)),
+                        startY = dugmeUst - 20.dp.toPx(), endY = size.height), Offset(0f, dugmeUst - 20.dp.toPx()),
+                        Size(size.width, size.height - dugmeUst + 20.dp.toPx()))
+                    val t = zaman?.value ?: 0.5f
+                    val cx = size.width / 2
+                    for (i in 0..2) {
+                        val evre = ((t + i / 3f) % 1f)
+                        val y = dugmeUst - 14.dp.toPx() - evre * 46.dp.toPx()
+                        if (y < 10.dp.toPx()) continue
+                        val a = sin(evre * PI.toFloat()) * 0.75f * (1f - ilerleme)
+                        val w = 9.dp.toPx(); val h = 5.dp.toPx()
+                        drawLine(Color.White.copy(alpha = a), Offset(cx - w, y + h), Offset(cx, y), 2.dp.toPx(), StrokeCap.Round)
+                        drawLine(Color.White.copy(alpha = a), Offset(cx, y), Offset(cx + w, y + h), 2.dp.toPx(), StrokeCap.Round)
+                    }
+                }) {
                 Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(76.dp)
                     .graphicsLayer {
-                        val i = ipucu?.value ?: 0f
-                        val zipla = if (dy.value == 0f && i < 0.3f) sin(i / 0.3f * PI.toFloat()) * 10.dp.toPx() else 0f
-                        translationY = dy.value - zipla
+                        // Boşta: her 2,4 sn'de iki kısa sıçrayış (ilki büyük) ipucu verir.
+                        val t = zaman?.value ?: 1f
+                        val zipla = if (cek.value == 0f && !bitti) when {
+                            t < 0.16f -> sin(t / 0.16f * PI.toFloat()) * 12.dp.toPx()
+                            t < 0.26f -> sin((t - 0.16f) / 0.10f * PI.toFloat()) * 4.dp.toPx()
+                            else -> 0f
+                        } else 0f
+                        translationY = -cek.value - zipla
+                        val s = 1f + 0.08f * ilerleme
+                        scaleX = s; scaleY = s
                     }
                     .cagriDugmesi()
-                    .shadow(22.dp, CircleShape, ambientColor = CevapRengi, spotColor = CevapRengi).clip(CircleShape)
+                    .shadow((22 + 18 * ilerleme).dp, CircleShape, ambientColor = CevapRengi, spotColor = CevapRengi).clip(CircleShape)
                     .background(CevapRengi)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
+                            onDragStart = { kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.stop() } },
                             onDragEnd = {
-                                if (-dy.value >= esik) cevapla()
-                                else kapsam.launch { dy.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
+                                if (cek.value >= esik) {
+                                    bitti = true
+                                    kapsam.launch { cek.animateTo(enCok, tween(140, easing = Yay)); cevapla() }
+                                } else kapsam.launch { cek.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
                             },
-                            onDragCancel = { kapsam.launch { dy.animateTo(0f) } },
+                            onDragCancel = { kapsam.launch { cek.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 380f)) } },
                             onVerticalDrag = { c, d ->
                                 c.consume()
-                                val once = -dy.value >= esik
-                                val yeni = (dy.value + d).coerceIn(-enCok, 0f)
-                                kapsam.launch { dy.snapTo(yeni) }
-                                if (!once && -yeni >= esik) esikTitret()
+                                if (bitti) return@detectVerticalDragGestures
+                                val once = cek.value >= esik
+                                // Eşikten sonra direnç: düğme rayın ucuna yaklaştıkça yavaşlar.
+                                val adim = -d * (if (cek.value > esik) 0.35f else 1f)
+                                val yeni = (cek.value + adim).coerceIn(0f, enCok)
+                                kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.snapTo(yeni) }
+                                if (!once && yeni >= esik) esikTitret()
                             })
                     }
                     .semantics { contentDescription = aciklama; onClick { cevapla(); true } },
                     contentAlignment = Alignment.Center) {
-                    Ikon(Simge.TELEFON, CevapMetni, 30.dp, dolu = true)
+                    Ikon(Simge.TELEFON, CevapMetni, 30.dp, dolu = true,
+                        modifier = Modifier.graphicsLayer { rotationZ = -14f * ilerleme })
                 }
             }
             CamDaire(62.dp, Simge.SESSIZ, if (sessiz) Renk.Sari else Color.White,
-                0f, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al), sessizDegistir, Modifier.padding(bottom = 50.dp))
+                0f, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al), sessizDegistir, yanSaydam)
         }
     }
 }
 
-/** Kapsül (mockup 80): tek cam kapsülün solu reddet, sağı dolu yeşil cevapla. */
+/**
+ * Kapsül (mockup 80): tek cam kapsülün solu reddet, sağı dolu yeşil cevapla. Dokununca seçilen taraf kapsülü
+ * doldurur, sonra eylem yapılır; kapsül sağa ya da sola kaydırılarak da cevaplanır/reddedilir.
+ */
 @Composable
-private fun Kapsul(cevapla: () -> Unit, reddet: () -> Unit) {
+private fun Kapsul(cevapla: () -> Unit, reddet: () -> Unit, esikTitret: () -> Unit = {}) {
     val sekil = RoundedCornerShape(42.dp)
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth().height(84.dp)
-        .videoCami(sekil).border(1.dp, Color.White.copy(alpha = 0.18f), sekil).padding(7.dp)) {
-        listOf(false, true).forEach { cevap ->
-            val ad = stringResource(if (cevap) R.string.cevapla else R.string.reddet)
-            val ic = RoundedCornerShape(35.dp)
-            Row(Modifier.weight(1f).fillMaxHeight()
-                .then(if (cevap) Modifier.cagriDugmesi().shadow(18.dp, ic, ambientColor = CevapRengi, spotColor = CevapRengi)
-                    .clip(ic).background(CevapRengi) else Modifier.clip(ic))
-                .basinca(0.96f, if (cevap) cevapla else reddet, ad),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Ikon(Simge.TELEFON, if (cevap) CevapMetni else RetRengi, 22.dp, dolu = true,
-                    modifier = Modifier.graphicsLayer { rotationZ = if (cevap) 0f else 135f })
-                Text(ad, style = yazi(16.sp, 800, if (cevap) CevapMetni else RetRengi), modifier = Modifier.padding(start = 9.dp))
+    val kapsam = rememberCoroutineScope()
+    val dolum = remember { Animatable(0f) } // -1 reddet kapsülü doldurdu, 1 cevapla doldurdu
+    val kayma = remember { Animatable(0f) }
+    var secildi by remember { mutableStateOf(false) }
+    val yogunluk = LocalDensity.current
+    val esik = with(yogunluk) { 70.dp.toPx() }
+    fun sec(cevap: Boolean) {
+        if (secildi) return
+        secildi = true
+        kapsam.launch {
+            launch { kayma.animateTo(0f, tween(160)) }
+            dolum.animateTo(if (cevap) 1f else -1f, tween(230, easing = Yay))
+            if (cevap) cevapla() else reddet()
+        }
+    }
+    BoxWithConstraints(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth().height(84.dp)
+        .graphicsLayer { translationX = kayma.value * 0.35f }
+        .videoCami(sekil).border(1.dp, Color.White.copy(alpha = 0.18f), sekil)
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    when {
+                        kayma.value >= esik -> sec(true)
+                        kayma.value <= -esik -> sec(false)
+                        else -> kapsam.launch { kayma.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+                    }
+                },
+                onDragCancel = { kapsam.launch { kayma.animateTo(0f) } },
+                onHorizontalDrag = { c, d ->
+                    c.consume()
+                    if (secildi) return@detectHorizontalDragGestures
+                    val once = kotlin.math.abs(kayma.value) >= esik
+                    val yeni = (kayma.value + d).coerceIn(-esik * 1.4f, esik * 1.4f)
+                    kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { kayma.snapTo(yeni) }
+                    if (!once && kotlin.math.abs(yeni) >= esik) esikTitret()
+                })
+        }
+        .padding(7.dp)) {
+        val yarim = maxWidth / 2
+        val sag = (kayma.value / esik).coerceIn(0f, 1f)
+        val sol = (-kayma.value / esik).coerceIn(0f, 1f)
+        // Cevapla yarısı: sağa kaydırınca parlar, seçilince bütün kapsülü kaplar.
+        val cevapEn = yarim + (maxWidth - yarim) * dolum.value.coerceAtLeast(0f)
+        val retEn = yarim + (maxWidth - yarim) * (-dolum.value).coerceAtLeast(0f)
+        if (dolum.value < 0f) Box(Modifier.align(Alignment.CenterStart).width(retEn.coerceAtMost(maxWidth)).fillMaxHeight()
+            .clip(RoundedCornerShape(35.dp)).background(RetRengi.copy(alpha = 0.85f)))
+        else if (sol > 0f) Box(Modifier.align(Alignment.CenterStart).width(yarim).fillMaxHeight()
+            .clip(RoundedCornerShape(35.dp)).background(RetRengi.copy(alpha = 0.25f * sol)))
+        Box(Modifier.align(Alignment.CenterEnd).width(cevapEn).fillMaxHeight()
+            .graphicsLayer { alpha = if (dolum.value < 0f) 1f + dolum.value else 1f; val s = 1f + 0.04f * sag; scaleY = s }
+            .cagriDugmesi().shadow((18 + 16 * sag).dp, RoundedCornerShape(35.dp), ambientColor = CevapRengi, spotColor = CevapRengi)
+            .clip(RoundedCornerShape(35.dp)).background(CevapRengi))
+        Row(Modifier.fillMaxSize()) {
+            listOf(false, true).forEach { cevap ->
+                val ad = stringResource(if (cevap) R.string.cevapla else R.string.reddet)
+                val renk = if (cevap) CevapMetni else if (dolum.value < 0f) Color(0xFF2A0E12) else RetRengi
+                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(35.dp)).basinca(0.96f, { sec(cevap) }, ad),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Ikon(Simge.TELEFON, renk, 22.dp, dolu = true,
+                        modifier = Modifier.graphicsLayer { rotationZ = if (cevap) -14f * sag else 135f + 20f * sol })
+                    Text(ad, style = yazi(16.sp, 800, renk), modifier = Modifier.padding(start = 9.dp))
+                }
             }
         }
     }
@@ -710,66 +802,125 @@ private fun Kapsul(cevapla: () -> Unit, reddet: () -> Unit) {
 
 /**
  * Çember (mockup 80): ortadaki beyaz düğme bir yöne sürüklenir; sağ cevapla, sol reddet, yukarı mesaj, aşağı hatırlat.
- * Hedeflere doğrudan dokunmak da olur.
+ * Hedefe yaklaşınca düğme ona doğru çekilir (mıknatıs), renk alır ve bırakınca hedefe oturur. Hedeflere dokunmak da olur.
  */
 @Composable
 private fun Cember(esikTitret: () -> Unit, cevapla: () -> Unit, reddet: () -> Unit, mesaj: (() -> Unit)?, hatirlat: () -> Unit) {
     val yogunluk = LocalDensity.current
-    val enCok = with(yogunluk) { 74.dp.toPx() }
-    val esik = with(yogunluk) { 58.dp.toPx() }
+    val enCok = with(yogunluk) { 76.dp.toPx() }
+    val esik = with(yogunluk) { 50.dp.toPx() }
+    val hedefUzaklik = with(yogunluk) { 91.dp.toPx() }
+    val ham = remember { mutableStateOf(Offset.Zero) }
     val konum = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val kapsam = rememberCoroutineScope()
+    var bitti by remember { mutableStateOf(false) }
     val aciklama = stringResource(R.string.cember_ipucu)
-    fun hedef(o: Offset): (() -> Unit)? = when {
-        abs(o.x) >= abs(o.y) && abs(o.x) >= esik -> if (o.x > 0) cevapla else reddet
-        abs(o.y) > abs(o.x) && abs(o.y) >= esik -> if (o.y < 0) mesaj else hatirlat
-        else -> null
+    // 0 sağ (cevapla), 1 sol (reddet), 2 yukarı (mesaj), 3 aşağı (hatırlat); -1 hiçbiri.
+    fun yon(o: Offset): Int = when {
+        kotlin.math.abs(o.x) >= kotlin.math.abs(o.y) && kotlin.math.abs(o.x) >= esik -> if (o.x > 0) 0 else 1
+        kotlin.math.abs(o.y) > kotlin.math.abs(o.x) && kotlin.math.abs(o.y) >= esik -> if (o.y < 0) (if (mesaj != null) 2 else -1) else 3
+        else -> -1
+    }
+    fun merkez(y: Int) = when (y) { 0 -> Offset(hedefUzaklik, 0f); 1 -> Offset(-hedefUzaklik, 0f)
+        2 -> Offset(0f, -hedefUzaklik); 3 -> Offset(0f, hedefUzaklik); else -> Offset.Zero }
+    fun eylem(y: Int): (() -> Unit)? = when (y) { 0 -> cevapla; 1 -> reddet; 2 -> mesaj; 3 -> hatirlat; else -> null }
+    val renkler = listOf(CevapRengi, RetRengi, Color.White, Color.White)
+    val secili = yon(konum.value)
+    val ilerleme = (konum.value.getDistance() / esik).coerceIn(0f, 1f)
+    val dugmeRengi = if (secili >= 0) lerp(Color.White, renkler[secili], 0.85f) else Color.White
+    val dalga = rememberInfiniteTransition(label = "cember").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "dalga")
+    fun birak() {
+        val y = yon(konum.value)
+        val e = eylem(y)
+        if (e != null) {
+            if (y <= 1) bitti = true
+            kapsam.launch {
+                konum.animateTo(merkez(y), tween(150, easing = Yay))
+                e()
+                if (y >= 2) konum.animateTo(Offset.Zero, spring(dampingRatio = 0.6f, stiffness = 380f))
+            }
+        } else kapsam.launch { konum.animateTo(Offset.Zero, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+        ham.value = Offset.Zero
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)), modifier = Modifier.padding(bottom = 10.dp))
+        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)),
+            modifier = Modifier.padding(bottom = 10.dp).graphicsLayer { alpha = 1f - ilerleme })
         Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(184.dp).videoCami(CircleShape).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                 .drawBehind {
                     drawCircle(Color.White.copy(alpha = 0.22f), size.minDimension / 2 - 14.dp.toPx(),
                         style = Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
                             floatArrayOf(6.dp.toPx(), 6.dp.toPx()))))
+                    // Merkezden düğmeye uzanan renkli iz.
+                    val o = konum.value
+                    if (o != Offset.Zero) {
+                        val m = Offset(size.width / 2, size.height / 2)
+                        val r = if (secili >= 0) renkler[secili] else Color.White
+                        drawLine(Brush.linearGradient(listOf(r.copy(alpha = 0f), r.copy(alpha = 0.55f * ilerleme)), m, m + o),
+                            m, m + o, 10.dp.toPx(), StrokeCap.Round)
+                    }
                 })
-            val yakin = hedef(konum.value)
-            if (mesaj != null) CamDaire(54.dp, Simge.MESAJ, Color.White, 0f, stringResource(R.string.mesaj), mesaj,
-                Modifier.align(Alignment.TopCenter).graphicsLayer { val s = if (yakin === mesaj) 1.15f else 1f; scaleX = s; scaleY = s })
-            CamDaire(54.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet,
-                Modifier.align(Alignment.CenterStart).graphicsLayer { val s = if (yakin === reddet) 1.15f else 1f; scaleX = s; scaleY = s },
-                RetZemini.copy(alpha = 0.45f))
-            CamDaire(54.dp, Simge.TELEFON, CevapRengi, 0f, stringResource(R.string.cevapla), cevapla,
-                Modifier.align(Alignment.CenterEnd).graphicsLayer { val s = if (yakin === cevapla) 1.15f else 1f; scaleX = s; scaleY = s },
-                CevapRengi.copy(alpha = 0.30f))
-            CamDaire(54.dp, Simge.SAAT, Color.White, 0f, stringResource(R.string.hatirlat), hatirlat,
-                Modifier.align(Alignment.BottomCenter).graphicsLayer { val s = if (yakin === hatirlat) 1.15f else 1f; scaleX = s; scaleY = s })
+            val hedefler = listOfNotNull(
+                Triple(0, Alignment.CenterEnd, Triple(Simge.TELEFON, CevapRengi, 0f)),
+                Triple(1, Alignment.CenterStart, Triple(Simge.TELEFON, RetRengi, 135f)),
+                if (mesaj != null) Triple(2, Alignment.TopCenter, Triple(Simge.MESAJ, Color.White, 0f)) else null,
+                Triple(3, Alignment.BottomCenter, Triple(Simge.SAAT, Color.White, 0f)),
+            )
+            hedefler.forEach { (y, hiza, gorunum) ->
+                val (simge, renk, donus) = gorunum
+                val buyu by androidx.compose.animation.core.animateFloatAsState(if (secili == y) 1.2f else if (secili >= 0) 0.9f else 1f,
+                    spring(dampingRatio = 0.6f, stiffness = 500f), label = "hedef$y")
+                val ad = stringResource(when (y) { 0 -> R.string.cevapla; 1 -> R.string.reddet; 2 -> R.string.mesaj; else -> R.string.hatirlat })
+                CamDaire(54.dp, simge, renk, donus, ad, { eylem(y)?.invoke() },
+                    Modifier.align(hiza).graphicsLayer { scaleX = buyu; scaleY = buyu; alpha = if (secili >= 0 && secili != y) 0.55f else 1f },
+                    when (y) { 0 -> CevapRengi.copy(alpha = if (secili == 0) 0.55f else 0.30f); 1 -> RetZemini.copy(alpha = if (secili == 1) 0.8f else 0.45f); else -> null })
+            }
             Box(Modifier.size(74.dp)
-                .graphicsLayer { translationX = konum.value.x; translationY = konum.value.y }
-                .shadow(18.dp, CircleShape).clip(CircleShape).background(Color.White)
+                .graphicsLayer {
+                    translationX = konum.value.x; translationY = konum.value.y
+                    // Boşta hafif nefes; sürüklerken hedefe göre biraz küçülür.
+                    val nefes = if (konum.value == Offset.Zero && !bitti) 1f + 0.035f * sin(dalga.value * 2f * PI.toFloat()) else 1f
+                    val s = nefes * (1f - 0.08f * ilerleme)
+                    scaleX = s; scaleY = s
+                }
+                .drawBehind {
+                    if (konum.value == Offset.Zero && !bitti) {
+                        val p = dalga.value
+                        drawCircle(Color.White.copy(alpha = 0.22f * (1f - p)), size.minDimension / 2 * (1f + 0.45f * p),
+                            style = Stroke(2.dp.toPx()))
+                    }
+                }
+                .shadow((18 + 14 * ilerleme).dp, CircleShape, ambientColor = dugmeRengi, spotColor = dugmeRengi)
+                .clip(CircleShape).background(dugmeRengi)
                 .border(8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragEnd = {
-                            val h = hedef(konum.value)
-                            if (h != null) h() else kapsam.launch { konum.animateTo(Offset.Zero, spring(dampingRatio = 0.76f, stiffness = 420f)) }
-                            if (h === mesaj || h === hatirlat) kapsam.launch { konum.animateTo(Offset.Zero) }
-                        },
-                        onDragCancel = { kapsam.launch { konum.animateTo(Offset.Zero) } },
+                        onDragStart = { ham.value = konum.value },
+                        onDragEnd = { birak() },
+                        onDragCancel = { kapsam.launch { konum.animateTo(Offset.Zero) }; ham.value = Offset.Zero },
                         onDrag = { c, d ->
                             c.consume()
-                            val once = hedef(konum.value)
-                            var yeni = konum.value + d
-                            if (yeni.getDistance() > enCok) yeni = yeni * (enCok / yeni.getDistance())
-                            kapsam.launch { konum.snapTo(yeni) }
-                            val sonra = hedef(yeni)
-                            if (sonra != null && sonra !== once) esikTitret()
+                            if (bitti) return@detectDragGestures
+                            val once = yon(konum.value)
+                            var h = ham.value + d
+                            if (h.getDistance() > enCok * 1.3f) h = h * (enCok * 1.3f / h.getDistance())
+                            ham.value = h
+                            // Mıknatıs: eşik geçilince düğme hedefin eksenine çekilir.
+                            val y = yon(h)
+                            val gercek = if (y >= 0) {
+                                val eksen = if (y <= 1) Offset(h.x, h.y * 0.35f) else Offset(h.x * 0.35f, h.y)
+                                if (eksen.getDistance() > enCok) eksen * (enCok / eksen.getDistance()) else eksen
+                            } else if (h.getDistance() > enCok) h * (enCok / h.getDistance()) else h
+                            kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { konum.snapTo(gercek) }
+                            if (y >= 0 && y != once) esikTitret()
                         })
                 }
                 .semantics { contentDescription = aciklama; onClick { cevapla(); true } },
                 contentAlignment = Alignment.Center) {
-                Ikon(Simge.TELEFON, Color(0xFF0B1220), 28.dp, dolu = true)
+                val ikon = when (secili) { 1 -> Simge.TELEFON; 2 -> Simge.MESAJ; 3 -> Simge.SAAT; else -> Simge.TELEFON }
+                Ikon(ikon, Color(0xFF0B1220), 28.dp, dolu = ikon == Simge.TELEFON,
+                    modifier = Modifier.graphicsLayer { rotationZ = if (secili == 1) 135f else if (secili == 0) -14f else 0f })
             }
         }
     }
