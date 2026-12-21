@@ -61,6 +61,13 @@ internal class SesCikisiDenetimi {
         durum = durum.copy(bekleyen = null, hata = true)
     }
 
+    /** Otomatik hoparlör neden uygulanmıyor (olay kaydı için); engel yoksa null. */
+    fun otomatikEngeli(): String? = when {
+        elleSecildi -> "elle seçildi"
+        bekleyen != null -> "istek sürüyor"
+        else -> null
+    }
+
     fun otomatikHedef(uzak: Boolean): SesCikisi? {
         if (elleSecildi || bekleyen != null) return null
         val etkinTur = durum.etkin?.tur

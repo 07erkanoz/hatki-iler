@@ -88,6 +88,9 @@ internal class AndroidGorusmeSesi(private val servis: InCallService, private val
 
     fun elleSec(kimlik: String) = sec(kimlik, elle = true)
 
+    val otomatikEngeli get() = denetim.otomatikEngeli()
+    val etkinTur get() = denetim.durum.etkin?.tur
+
     fun otomatikSec(uzak: Boolean) {
         denetim.otomatikHedef(uzak)?.let { sec(it.kimlik, elle = false) }
     }
