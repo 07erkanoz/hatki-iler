@@ -299,6 +299,28 @@ open class KapakEkranlariTest {
         }
     }
 
+    /** Sürüklerken (parmak kalkmadan): Çember'de düğme cevapla hedefine çekilmiş, Yukarı kaydır'da eşik geçilmiş. */
+    @Test fun gelenCevapCemberSurukle() = suruklerken(GelenCevaplama.CEMBER, "Ortadaki düğmeyi bir yöne sürükle",
+        androidx.compose.ui.geometry.Offset(150f, 30f), "cember")
+    @Test fun gelenCevapYukariSurukle() = suruklerken(GelenCevaplama.YUKARI, "Cevaplamak için yukarı kaydır",
+        androidx.compose.ui.geometry.Offset(0f, -190f), "yukari")
+
+    private fun suruklerken(stil: GelenCevaplama, etiket: String, yol: androidx.compose.ui.geometry.Offset, ad: String) {
+        gorunumuHazirla()
+        kural.mainClock.autoAdvance = false
+        kural.setContent {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE, cevaplama = stil)
+        }
+        kural.mainClock.advanceTimeBy(1500)
+        kural.onNode(androidx.compose.ui.test.hasContentDescription(etiket) and androidx.compose.ui.test.hasClickAction())
+            .performTouchInput {
+                down(center)
+                repeat(10) { moveBy(yol / 10f); advanceEventTime(16) }
+            }
+        kural.mainClock.advanceTimeBy(600)
+        kural.onRoot().captureRoboImage("build/ekranlar/$on-gelen-cevap-$ad-surukle.png")
+    }
+
     @Test fun gelenCevapKaydiriciTema() {
         gorunumuHazirla()
         kural.cek("$on-gelen-cevap-kaydirici-tema") {
