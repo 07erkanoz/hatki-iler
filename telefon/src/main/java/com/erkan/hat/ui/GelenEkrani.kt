@@ -143,7 +143,7 @@ fun GelenEkrani(
      */
     giden: (@Composable (Boolean) -> Unit)? = null,
 ) {
-    val renk = if (arka == GelenArka.IZ) HatIzi.renk(numara) else Renk.kisi(ad)
+    val renk = if (arka == GelenArka.IZ) HatIzi.renk(numara) else isikRengi(Renk.kisi(ad))
     val yogunluk = LocalDensity.current
     val dokunma = LocalHapticFeedback.current
     val gorunum = LocalView.current
@@ -285,7 +285,7 @@ fun GelenEkrani(
         }
 
         // Kapak ekranına geçince tema yine bütün ekrana göre çizilir.
-        LaunchedEffect(genis) { if (!genis) { odak = null; odakMerkez = null } }
+        LaunchedEffect(genis) { if (!genis) odak = null }
         val ustSatir: @Composable () -> Unit = {
             Row(
                 Modifier.padding(top = 12.dp, start = 20.dp, end = 20.dp).fillMaxWidth(),
@@ -333,12 +333,13 @@ fun GelenEkrani(
                         val avatarBoyut = minOf(if (sadeAvatar) 120.dp else 148.dp, gorselBoyut * 0.60f)
                         Box(
                             Modifier.size(gorselBoyut)
-                                .then(if (genis) Modifier.onGloballyPositioned { c ->
+                                // Temanın çizimi (yörünge, hat çizgisi, ışık) her ekranda avatarın tam ortasına oturur.
+                                .onGloballyPositioned { c ->
                                     ekranKoord?.takeIf { it.isAttached }?.let { e ->
                                         val m = e.localBoundingBoxOf(c).center
                                         if (odakMerkez != m) odakMerkez = m
                                     }
-                                } else Modifier)
+                                }
                                 .graphicsLayer {
                                     translationX = dx.value * 0.12f
                                     val s = 1f + 0.04f * min(1f, abs(dx.value) / ESIK)
@@ -957,9 +958,13 @@ internal fun Nabiz(renk: Color, hareketli: Boolean) {
         .animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "a") else null
     Canvas(Modifier.fillMaxSize()) {
         val k = size.minDimension
-        for (i in 0..1) {
-            val p = ((a?.value ?: 0.24f) + i * 0.5f) % 1f
-            drawCircle(renk.copy(alpha = 0.26f * (1f - p)), radius = k * (0.28f + 0.21f * p), style = Stroke(1.5.dp.toPx()))
+        drawCircle(yumusakIsik(renk.copy(alpha = 0.22f), center, k * 0.5f), k * 0.5f)
+        // Üç halka: hızlı çıkar, dışa doğru yavaşlayıp incelerek söner.
+        for (i in 0..2) {
+            val p = ((a?.value ?: 0.24f) + i / 3f) % 1f
+            val yol = 1f - (1f - p) * (1f - p)
+            drawCircle(renk.copy(alpha = 0.40f * (1f - p) * yumusat(p * 6f)), radius = k * (0.29f + 0.205f * yol),
+                style = Stroke((2.2f - 1.4f * p).dp.toPx()))
         }
         drawCircle(Renk.Nane.copy(alpha = 0.5f), radius = k * 0.31f, style = Stroke(1.5.dp.toPx()))
     }
@@ -1095,7 +1100,7 @@ private fun Kaydirici(
                 startX = yarim, endX = topuzX), Offset(min(yarim, topuzX), 0f), Size(abs(dx), size.height))
             val parilti = 64.dp.toPx()
             val merkez = Offset(topuzX, size.height / 2)
-            drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.45f * k), Color.Transparent), merkez, parilti),
+            drawCircle(yumusakIsik(isik.copy(alpha = 0.5f * k), merkez, parilti),
                 radius = parilti, center = merkez)
         })
         UcDugme(Modifier.align(Alignment.CenterStart).padding(start = 10.dp), RetRengi, RetRengi,
@@ -1189,25 +1194,19 @@ private fun AfisAnimasyonu(tema: GelenArka, renk: Color, hareketli: Boolean, mod
                     val bas = withFrameMillis { it }
                     while (true) withFrameMillis { t = (it - bas) / 1000f }
                 }
+                val cizgi = remember { HatCizgisi() }
                 Canvas(Modifier.fillMaxWidth().height(160.dp).align(Alignment.TopCenter).offset(y = merkezY - 80.dp)) {
                     val orta = size.height / 2
+                    // Açık renkli görselde de okunsun diye çizginin arkasında yumuşak koyu şerit.
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color.Black.copy(alpha = 0.22f), 1f to Color.Transparent))
                     val zil = if (hareketli) 0.35f + 0.65f * sin(t * PI.toFloat() * 1.6f).let { it * it } else 0.7f
                     if (tema == GelenArka.IZ) {
                         val o = HatIzi.ozellik(numara)
                         val izYolu = HatIzi.yol(o, 0f, size.width, orta, orta * 0.62f * zil, t = if (hareketli) t else 0f)
-                        drawPath(izYolu, Color.Black.copy(alpha = 0.25f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
-                        drawPath(izYolu, HatIzi.renk(numara), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                        isiltiliYol(izYolu, HatIzi.renk(numara), 2.4.dp.toPx())
                         return@Canvas
                     }
-                    val yol = androidx.compose.ui.graphics.Path()
-                    for (i in 0..220) {
-                        val u = i / 220f
-                        val d = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
-                        val y = orta + sin(PI.toFloat() * u) * zil * d * orta * 0.62f
-                        if (i == 0) yol.moveTo(0f, y) else yol.lineTo(size.width * u, y)
-                    }
-                    drawPath(yol, Color.Black.copy(alpha = 0.25f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(yol, Renk.Nane, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                    cizgi.ciz(this, 0f, size.width, orta, orta, zil, t, Renk.Nane, kalinlik = 2.4.dp.toPx())
                 }
             }
             else -> Unit

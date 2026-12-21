@@ -148,7 +148,7 @@ internal fun GorusmeEkrani(
     /** Testler için: kişinin afişi yerine bu resim (giden aramanın afişli ekranı). */
     afisOrnek: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
-    val renk = Renk.kisi(ad)
+    val renk = isikRengi(Renk.kisi(ad))
     val isik = when (Gorunum.isima) { Isima.KISI -> renk; Isima.TEMA -> Renk.Nane; Isima.YOK -> null }
     // Ayarlar: düğme biçimi (yuvarlak / köşeli), avatar boyu ve ışıma.
     val sekil = if (Gorunum.yuvarlak) CircleShape else RoundedCornerShape(16.dp)
@@ -192,6 +192,8 @@ internal fun GorusmeEkrani(
         else -> Renk.Nane
     }, tween(500), label = "cizgi")
     val genlik = remember { Animatable(0f) }
+    // Numara çevrilirken çizgide soldan sağa bir ışık ilerler; açılınca çizgi tema renginde konuşmaya başlar.
+    val hatCizgisi = remember { HatCizgisi() }
     val zaman = remember { mutableFloatStateOf(0f) }
     val akiyor = gorunur && !tuslar && cagriHareketli()
     // Temaların kendi hareketi: Ayarlar'da animasyon kapalıysa ya da sistemde animasyonlar kapalıysa durur.
@@ -263,7 +265,7 @@ internal fun GorusmeEkrani(
         // Fotoğraflı kişi: ekranın üst yarısında bulanık fotoğraf, aşağı doğru zemine karışır. Geniş düzen kendi zeminini çizer.
         val foto = kisiFotosu(ad, numara)
         // Saydam arka planda (duvar kâğıdı / Mica) zemin zaten görünür; bulanık kişi fotoğrafı ve ışık çizilmez.
-        if (yeniTema && !ciftBolme) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.fillMaxSize())
+        if (yeniTema && !ciftBolme) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.fillMaxSize(), isikli = isik != null)
         else if (ciftBolme || Gorunum.saydam || videoVar) Unit
         else if (foto != null) {
             androidx.compose.foundation.Image(foto, null,
@@ -275,8 +277,8 @@ internal fun GorusmeEkrani(
         // Fotoğraf yoksa kişinin renginden sağ üst köşeye düşen yumuşak ışık.
         else if (isik != null) Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width * 0.86f, 150.dp.toPx())
-            val r = 260.dp.toPx()
-            drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
+            val r = 300.dp.toPx()
+            drawCircle(yumusakIsik(isik.copy(alpha = 0.19f), c, r), r, c)
         }
 
         val etiketSatiri: @Composable () -> Unit = {
@@ -329,22 +331,9 @@ internal fun GorusmeEkrani(
 
         val dalgaVeSure: @Composable () -> Unit = {
             Canvas(Modifier.fillMaxWidth().height(if (masaustu) 72.dp else 120.dp)) {
-                val orta = size.height / 2
-                val g = genlik.value
                 val t = zaman.floatValue
-                drawLine(cizgiRengi.copy(alpha = 0.14f), Offset(0f, orta), Offset(size.width, orta), 1.dp.toPx())
-                val yol = Path()
-                val adim = 240
-                for (i in 0..adim) {
-                    val x = size.width * i / adim
-                    val u = i / adim.toFloat()
-                    val zarf = sin(PI.toFloat() * u)
-                    val dalga = sin(u * 42f + t * 6.2f) * sin(u * 9.4f - t * 1.7f + 1f) + 0.39f * sin(u * 126f + t * 11f)
-                    val y = orta + zarf * g * dalga * orta * 0.62f
-                    if (i == 0) yol.moveTo(x, y) else yol.lineTo(x, y)
-                }
-                drawPath(yol, cizgiRengi.copy(alpha = 0.18f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(yol, cizgiRengi, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                hatCizgisi.ciz(this, 0f, size.width, size.height / 2, size.height / 2, genlik.value, t, cizgiRengi,
+                    vuru = if (!baglandi && akiyor) (t / 1.7f) % 1f else null, vuruRengi = Renk.Nane)
             }
             Column(Modifier.padding(start = 22.dp, end = 24.dp, top = 2.dp)) {
                 if (beklemede) Text(stringResource(R.string.beklemede).uppercase(java.util.Locale.forLanguageTag("tr")),
@@ -474,7 +463,7 @@ internal fun GorusmeEkrani(
             }
             Row(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().sutunGecisi(katlanma, -1).clipToBounds()) {
-                    if (yeniTema) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.matchParentSize())
+                    if (yeniTema) GorusmeTemaZemini(tema, isik ?: renk, numara, gecen, baglandi, temaAkiyor, Modifier.matchParentSize(), isikli = isik != null, genis = true)
                     else if (Gorunum.saydam || videoVar) Unit
                     else if (foto != null) {
                         androidx.compose.foundation.Image(foto, null,
@@ -492,9 +481,12 @@ internal fun GorusmeEkrani(
                         val c1 = Offset(size.width * (0.5f + 0.18f * sin(a1)), size.height * (0.34f + 0.06f * sin(a1 * 2f)))
                         val c2 = Offset(size.width * (0.5f - 0.2f * sin(a1 + 1.4f)), size.height * (0.72f + 0.05f * sin(a1 + 0.6f)))
                         val r = size.minDimension * 0.62f
-                        drawCircle(Brush.radialGradient(listOf(isik.copy(alpha = 0.20f), Color.Transparent), c1, r), r, c1)
-                        drawCircle(Brush.radialGradient(listOf(Renk.Nane.copy(alpha = 0.08f), Color.Transparent), c2, r * 0.8f), r * 0.8f, c2)
+                        drawCircle(yumusakIsik(isik.copy(alpha = 0.22f), c1, r), r, c1)
+                        drawCircle(yumusakIsik(Renk.Nane.copy(alpha = 0.10f), c2, r * 0.8f), r * 0.8f, c2)
                     }
+                    // Zemin sağ yarıya karışarak biter; ışık sütun sınırında düz kesilmez.
+                    if (!Gorunum.saydam && !videoVar && (isik != null || yeniTema || foto != null)) Box(Modifier.matchParentSize().background(
+                        Brush.horizontalGradient(0.72f to Renk.Zemin.copy(alpha = 0f), 0.86f to Renk.Zemin.copy(alpha = 0.5f), 1f to Renk.Zemin)))
                     val bolmeBoyu = maxHeight
                     val alcak = bolmeBoyu < 560.dp
                     val kartli = kira != null || folio != null || folioSecim
@@ -563,22 +555,9 @@ internal fun GorusmeEkrani(
                         if (numaraBicimi(numara) != ad) Text(numaraBicimi(numara), style = yazi(15.sp, 500, Renk.Metin2, 0.3.sp),
                             modifier = Modifier.padding(top = 6.dp).yuksel(210))
                         if (kira == null && folio == null && !folioSecim) Canvas(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (alcak) 64.dp else 96.dp).yuksel(260)) {
-                            val orta = size.height / 2
-                            val g = genlik.value
                             val t = zaman.floatValue
-                            drawLine(cizgiRengi.copy(alpha = 0.14f), Offset(0f, orta), Offset(size.width, orta), 1.dp.toPx())
-                            val yol = Path()
-                            val adim = 220
-                            for (i in 0..adim) {
-                                val x = size.width * i / adim
-                                val u = i / adim.toFloat()
-                                val zarf = sin(PI.toFloat() * u)
-                                val dalga = sin(u * 36f + t * 6.2f) * sin(u * 8.4f - t * 1.7f + 1f) + 0.39f * sin(u * 110f + t * 11f)
-                                val y = orta + zarf * g * dalga * orta * 0.66f
-                                if (i == 0) yol.moveTo(x, y) else yol.lineTo(x, y)
-                            }
-                            drawPath(yol, cizgiRengi.copy(alpha = 0.18f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
-                            drawPath(yol, cizgiRengi, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                            hatCizgisi.ciz(this, 0f, size.width, size.height / 2, size.height / 2, genlik.value, t, cizgiRengi,
+                                vuru = if (!baglandi && akiyor) (t / 1.7f) % 1f else null, vuruRengi = Renk.Nane)
                         }
                         if (beklemede) Text(stringResource(R.string.beklemede).uppercase(java.util.Locale.forLanguageTag("tr")),
                             style = yazi(12.sp, 700, Renk.Sari, 1.8.sp), modifier = Modifier.padding(top = 6.dp))
@@ -828,7 +807,13 @@ internal fun GorusmeEkrani(
             }
         }
 
-        // Görüşme sırasında gelen 2. çağrı: mevcut görüşmeyi gizlemeden üstte cam kart olarak açılır.
+        // Görüşme sırasında gelen 2. çağrı: üstte kart olarak açılır. Kartın kısmen örttüğü ad ve numara perdeyle söner,
+        // kartın altından yarım satırlar taşmaz; süre ve düğmeler görünür kalır.
+        AnimatedVisibility(bekleyenGelen != null && !ciftBolme, enter = fadeIn(tween(gecisMs / 2)), exit = fadeOut(tween(gecisMs / 2))) {
+            val perde = if (Gorunum.saydam || videoVar) Color.Black.copy(alpha = 0.72f) else Renk.Zemin
+            Box(Modifier.fillMaxWidth().height(300.dp).background(Brush.verticalGradient(
+                0f to perde, 0.62f to perde, 0.8f to perde.copy(alpha = perde.alpha * 0.45f), 1f to perde.copy(alpha = 0f))))
+        }
         AnimatedVisibility(
             visible = bekleyenGelen != null,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 14.dp, end = 14.dp),
@@ -877,7 +862,7 @@ internal fun BekleyenGelenKarti(
     Column(
         Modifier.widthIn(max = 460.dp).fillMaxWidth()
             .shadow(20.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(sekil).background(Renk.Yuzey2.copy(alpha = 0.96f))
+            .clip(sekil).background(yuzerKartZemini(Renk.KartOpak))
             .border(1.dp, Renk.Nane.copy(alpha = 0.40f), sekil)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

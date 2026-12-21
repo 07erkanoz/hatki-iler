@@ -64,6 +64,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
@@ -80,9 +87,26 @@ internal val LocalAfisTonu = staticCompositionLocalOf<Color?> { null }
 /** Temanın vurgu rengi: kenar ışığı ve küçük halka bu renkte çizilir. */
 internal fun temaVurgusu(tema: GelenArka, renk: Color): Color = when (tema) {
     GelenArka.HALKA, GelenArka.HAT -> Renk.Nane
-    GelenArka.YORUNGE -> Color(0xFF849BCF)
-    GelenArka.ISIK -> Color(0xFF7FC4BB)
     else -> renk
+}
+
+/** Kenar ışığı bu kadar küçük çizilip büyütülür: geçiş pürüzsüz olur, her karede tek resim çizilir. */
+private const val KENAR_KUCULTME = 8f
+
+private fun kenarIsikResmi(en: Float, boy: Float, renk: Color, derinlik: Float, kose: Float): ImageBitmap {
+    val w = (en / KENAR_KUCULTME).toInt().coerceAtLeast(1)
+    val h = (boy / KENAR_KUCULTME).toInt().coerceAtLeast(1)
+    val pikseller = IntArray(w * h)
+    val r = kose.coerceAtMost(minOf(en, boy) / 2)
+    for (y in 0 until h) for (x in 0 until w) {
+        // Yuvarlak köşeli dikdörtgenin kenarına uzaklık; köşede de yuvarlak döner.
+        val qx = abs((x + 0.5f) / w * en - en / 2) - (en / 2 - r)
+        val qy = abs((y + 0.5f) / h * boy - boy / 2) - (boy / 2 - r)
+        val uzak = r - hypot(qx.coerceAtLeast(0f), qy.coerceAtLeast(0f)) - minOf(maxOf(qx, qy), 0f)
+        val k = (1f - uzak / derinlik).coerceIn(0f, 1f)
+        pikseller[y * w + x] = renk.copy(alpha = 0.5f * k * k).toArgb()
+    }
+    return Bitmap.createBitmap(pikseller, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** Ekranın kenarı boyunca, zil ritmiyle nefes alan ışık. Ortası boştur; yüz açık kalır. */
@@ -92,19 +116,12 @@ internal fun KenarIsigi(renk: Color, hareketli: Boolean, modifier: Modifier = Mo
         .animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "nefes")
     else null
     Box(modifier.drawWithCache {
-        val kalin = 40.dp.toPx()
-        val ust = Brush.verticalGradient(listOf(renk.copy(alpha = 0.42f), Color.Transparent), 0f, kalin)
-        val alt = Brush.verticalGradient(listOf(Color.Transparent, renk.copy(alpha = 0.42f)), size.height - kalin, size.height)
-        val sol = Brush.horizontalGradient(listOf(renk.copy(alpha = 0.42f), Color.Transparent), 0f, kalin)
-        val sag = Brush.horizontalGradient(listOf(Color.Transparent, renk.copy(alpha = 0.42f)), size.width - kalin, size.width)
         val cizgi = 2.dp.toPx()
         val kose = CornerRadius(26.dp.toPx())
+        val isik = kenarIsikResmi(size.width, size.height, renk, 46.dp.toPx(), 64.dp.toPx())
         onDrawBehind {
             val p = nefes?.value ?: 0.85f
-            drawRect(ust, size = Size(size.width, kalin), alpha = p)
-            drawRect(alt, Offset(0f, size.height - kalin), Size(size.width, kalin), alpha = p)
-            drawRect(sol, size = Size(kalin, size.height), alpha = p)
-            drawRect(sag, Offset(size.width - kalin, 0f), Size(kalin, size.height), alpha = p)
+            drawImage(isik, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = p, filterQuality = FilterQuality.Medium)
             drawRoundRect(renk.copy(alpha = 0.85f * p), Offset(cizgi / 2, cizgi / 2),
                 Size(size.width - cizgi, size.height - cizgi), kose, style = Stroke(cizgi))
         }
@@ -137,7 +154,7 @@ internal fun CalmaCizgisi(hareketli: Boolean, modifier: Modifier = Modifier) {
             val parca = size.width * 0.4f
             onDrawBehind {
                 val x = size.width * (ilerleme?.value ?: 0.2f)
-                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Renk.Nane), x, x + parca), Offset(x, 0f), Size(parca, size.height))
+                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.75f to Renk.Nane, 1f to Color.Transparent, startX = x, endX = x + parca), Offset(x, 0f), Size(parca, size.height))
             }
         })
 }
@@ -173,7 +190,10 @@ private fun DonenYay(renk: Color, hareketli: Boolean) {
         drawCircle(renk.copy(alpha = 0.22f), r, style = Stroke(1.5.dp.toPx()))
         rotate(donus?.value ?: 40f) {
             drawCircle(Brush.sweepGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to renk), r,
-                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                style = Stroke(3.dp.toPx()))
+            // Yayın ucu: kesik bitmez, parlak bir noktayla biter.
+            drawCircle(renk.copy(alpha = 0.3f), 4.5.dp.toPx(), Offset(center.x + r, center.y))
+            drawCircle(renk, 2.4.dp.toPx(), Offset(center.x + r, center.y))
         }
     }
 }

@@ -71,6 +71,7 @@ import com.erkan.hat.ui.basinca
 import com.erkan.hat.ui.numaraBicimi
 import com.erkan.hat.ui.sure
 import com.erkan.hat.ui.yazi
+import com.erkan.hat.ui.isiltiliYol
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import androidx.compose.foundation.combinedClickable
@@ -79,6 +80,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.animation.core.animateFloat
 import com.erkan.hat.ui.GelenArka
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -197,6 +200,7 @@ internal class YuzerCagri(
                         // genişlik değişse de yapıştığı kenar yerinde kalır, ekran dışına taşıp geri itilmez.
                         surukle = { dx, dy ->
                             val p = duzen ?: return@YuzerGorusmeHapi
+                            yapisma?.cancel()
                             val sagda = p.gravity and Gravity.END == Gravity.END
                             p.x += if (sagda) -dx.roundToInt() else dx.roundToInt()
                             p.y = (p.y + dy.roundToInt()).coerceAtLeast(48)
@@ -209,8 +213,11 @@ internal class YuzerCagri(
                                 else ctx.resources.displayMetrics.widthPixels
                             val sagda = p.gravity and Gravity.END == Gravity.END
                             val sol = if (sagda) ekranEn - p.x - width else p.x
-                            val bosluk = (16 * ctx.resources.displayMetrics.density).roundToInt()
-                            p.gravity = Gravity.TOP or (if (sol + width / 2 < ekranEn / 2) Gravity.START else Gravity.END)
+                            val bosluk = ((20 - HAP_PAYI) * ctx.resources.displayMetrics.density).roundToInt()
+                            val yeniSag = sol + width / 2 >= ekranEn / 2
+                            p.gravity = Gravity.TOP or (if (yeniSag) Gravity.END else Gravity.START)
+                            val ilkX = if (yeniSag) ekranEn - sol - width else sol
+                            val ilkY = p.y
                             p.x = bosluk
                             // Güvenli alana sığdır ve bu ekran (kapak / iç) için hatırla.
                             val ekranBoy = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.height()
@@ -218,7 +225,7 @@ internal class YuzerCagri(
                             p.y = p.y.coerceIn(durumCubuguYuksekligi(), (ekranBoy - height - 48 * ctx.resources.displayMetrics.density).roundToInt()
                                 .coerceAtLeast(durumCubuguYuksekligi()))
                             hapKonumunuYaz(p.gravity, p.x, p.y)
-                            runCatching { wm.updateViewLayout(this, p) }
+                            kenaraKaydir(this, p, ilkX, ilkY)
                         },
                         gizle = { kimlik ->
                             gizlenenGorusmeKimlik = kimlik
@@ -264,6 +271,31 @@ internal class YuzerCagri(
         }
     }
 
+    private var yapisma: android.animation.ValueAnimator? = null
+
+    /** Hap bırakılınca kenara zıplamaz, kayarak yerleşir; [p]'deki konum hedeftir. */
+    private fun kenaraKaydir(v: ComposeView, p: WindowManager.LayoutParams, ilkX: Int, ilkY: Int) {
+        yapisma?.cancel()
+        val hedefX = p.x
+        val hedefY = p.y
+        if (!com.erkan.hat.ui.cagriHareketli() || (ilkX == hedefX && ilkY == hedefY)) {
+            runCatching { wm.updateViewLayout(v, p) }
+            return
+        }
+        yapisma = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260
+            interpolator = android.view.animation.DecelerateInterpolator(1.8f)
+            addUpdateListener {
+                if (pencere !== v) { cancel(); return@addUpdateListener }
+                val o = it.animatedValue as Float
+                p.x = (ilkX + (hedefX - ilkX) * o).roundToInt()
+                p.y = (ilkY + (hedefY - ilkY) * o).roundToInt()
+                runCatching { wm.updateViewLayout(v, p) }
+            }
+            start()
+        }
+    }
+
     /** Kapak ve iç ekran ayrı: o anki ekran genişliğine göre anahtar. */
     private fun hapAnahtari(): String {
         val enDp = ctx.resources.configuration.screenWidthDp
@@ -294,6 +326,8 @@ internal class YuzerCagri(
     }
 
     fun kapat() {
+        yapisma?.cancel()
+        yapisma = null
         pencere?.let { runCatching { wm.removeViewImmediate(it) } }
         sahip?.bitir()
         pencere = null
@@ -348,7 +382,7 @@ private val CevapYesil = Color(0xFF16A34A)
  * açar. Seçili gelen arama temasının animasyonu avatarın çevresinde küçültülmüş olarak oynar.
  */
 @Composable
-private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
+internal fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     val arama by Telefon.arama.collectAsStateWithLifecycle()
     val kimlik = arama.kimlik ?: return
     if (arama.hal != AramaHali.CALIYOR) return
@@ -361,7 +395,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
         ?: arama.numara.ifBlank { stringResource(R.string.bilinmeyen) }
     val p = kartRenkleri(androidx.compose.foundation.isSystemInDarkTheme())
     val tema = remember(arama.numara) { Afisler.gelenAfisi(arama.numara)?.tema } ?: Gorunum.gelenArka
-    val renk = if (tema == GelenArka.IZ) com.erkan.hat.ui.HatIzi.renk(arama.numara) else Renk.kisi(ad)
+    val renk = if (tema == GelenArka.IZ) com.erkan.hat.ui.HatIzi.renk(arama.numara) else com.erkan.hat.ui.isikRengi(Renk.kisi(ad))
     val hareketli = Gorunum.gelenHareket
     var kucuk by remember(kimlik) { mutableStateOf(false) }
     var yanitlar by remember(kimlik) { mutableStateOf(false) }
@@ -377,11 +411,12 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
         YuzerCagri.gelenKartiCizildi = true
     }
     val surukleme = remember { androidx.compose.animation.core.Animatable(0f) }
-    var zaman by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // Yalnız çizimde okunur: kart her karede yeniden kurulmaz.
+    val zaman = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(hareketli) {
         if (!hareketli) return@LaunchedEffect
         val bas = androidx.compose.runtime.withFrameMillis { it }
-        while (true) androidx.compose.runtime.withFrameMillis { zaman = (it - bas) / 1000f }
+        while (true) androidx.compose.runtime.withFrameMillis { zaman.floatValue = (it - bas) / 1000f }
     }
     // Görüşme sürerken gelen ikinci arama: kimle konuşulduğu ve Beklet / Kapat ve cevapla seçenekleri.
     val surenGorusme by Telefon.gorusme.collectAsStateWithLifecycle()
@@ -407,7 +442,7 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                 onVerticalDrag = { degisim, d ->
                     degisim.consume()
                     val yeni = surukleme.value + if (d < 0 || surukleme.value < 0) d else d * 0.25f
-                    kapsam.launch { surukleme.snapTo(yeni) }
+                    kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { surukleme.snapTo(yeni) }
                 },
                 onDragEnd = {
                     val dy = surukleme.value
@@ -434,21 +469,20 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
                         .clip(sekil).background(com.erkan.hat.ui.yuzerKartZemini(p.zemin)).border(1.dp, p.kenar, sekil)
                         .drawBehind {
                             // Kartın içinde kişinin (ya da temanın) renginden hafif bir ışık; Yörünge ve Işık'ta kayar.
-                            val tc = temaRengi(tema, renk)
+                            val tc = renk
                             val kayan = tema == GelenArka.YORUNGE || tema == GelenArka.ISIK
-                            val evre = (zaman / 6f) * 2f * PI.toFloat()
+                            val evre = if (kayan) (zaman.floatValue / 6f) * 2f * PI.toFloat() else 0f
                             val merkez = if (kayan) Offset(size.width * (0.5f + 0.35f * sin(evre)), size.height * 0.4f)
                                 else Offset(42.dp.toPx(), 46.dp.toPx())
                             val r = size.width * (if (kayan) 0.6f else 0.55f)
-                            drawCircle(Brush.radialGradient(listOf(tc.copy(alpha = if (p.koyu) 0.24f else 0.13f), Color.Transparent),
-                                merkez, r), r, merkez)
+                            drawCircle(com.erkan.hat.ui.yumusakIsik(tc.copy(alpha = if (p.koyu) 0.26f else 0.14f), merkez, r), r, merkez)
                         }
                         .clickable { tamEkranAc(kimlik) }
                         .padding(start = 15.dp, end = 10.dp, top = 15.dp, bottom = 10.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                            TemaHalkasi(tema, renk, zaman, Modifier.requiredSize(86.dp))
+                            TemaHalkasi(tema, renk, arama.numara, { zaman.floatValue }, Modifier.requiredSize(86.dp))
                             Avatar(ad, 48.dp, numara = arama.numara)
                         }
                         Column(Modifier.weight(1f)) {
@@ -545,16 +579,12 @@ private fun YuzerGelenKarti(tamEkranAc: (String) -> Unit) {
     }
 }
 
-private fun temaRengi(tema: GelenArka, kisi: Color) = when (tema) {
-    GelenArka.YORUNGE -> Color(0xFF849BCF)
-    GelenArka.ISIK -> Color(0xFF548F88)
-    else -> kisi
-}
-
 /** Gelen arama temasının avatar çevresindeki küçük hali (tam ekrandaki süre ve değerlerle). */
 @Composable
-private fun TemaHalkasi(tema: GelenArka, renk: Color, t: Float, modifier: Modifier) {
+private fun TemaHalkasi(tema: GelenArka, renk: Color, numara: String, zaman: () -> Float, modifier: Modifier) {
+    val cizgi = remember { com.erkan.hat.ui.HatCizgisi() }
     androidx.compose.foundation.Canvas(modifier) {
+        val t = zaman()
         val m = center
         val avR = 24.dp.toPx()
         when (tema) {
@@ -580,14 +610,36 @@ private fun TemaHalkasi(tema: GelenArka, renk: Color, t: Float, modifier: Modifi
                 drawCircle(renk.copy(alpha = 0.55f * (1f - q)), avR + 4.dp.toPx() + 13.dp.toPx() * q, m,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
             }
-            GelenArka.YORUNGE, GelenArka.ISIK, GelenArka.HAT, GelenArka.IZ -> {
-                val tc = temaRengi(tema, renk)
+            // Yörünge: kuyruklu ışık avatarın çevresinde döner.
+            GelenArka.YORUNGE -> {
+                val tc = renk
+                val parlak = androidx.compose.ui.graphics.lerp(tc, Color.White, 0.35f)
                 val r = avR + 10.dp.toPx()
-                drawCircle(tc.copy(alpha = 0.4f), r, m, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                val o = (t / 3f % 1f) * 2f * PI.toFloat()
+                drawCircle(tc.copy(alpha = 0.35f), r, m, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                val tur = t / 3f % 1f
+                rotate(tur * 360f, m) {
+                    drawCircle(Brush.sweepGradient(0f to Color.Transparent, 0.5f to Color.Transparent, 1f to parlak, center = m), r, m,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx()))
+                }
+                val o = tur * 2f * PI.toFloat()
                 val n = Offset(m.x + kotlin.math.cos(o) * r, m.y + sin(o) * r)
-                drawCircle(Renk.Nane.copy(alpha = 0.35f), 6.dp.toPx(), n)
-                drawCircle(Renk.Nane, 3.dp.toPx(), n)
+                drawCircle(com.erkan.hat.ui.yumusakIsik(tc.copy(alpha = 0.7f), n, 9.dp.toPx()), 9.dp.toPx(), n)
+                drawCircle(parlak, 2.8.dp.toPx(), n)
+            }
+            // Işık: avatarın arkasında nefes alan hale.
+            GelenArka.ISIK -> {
+                val tc = renk
+                val r = avR + 18.dp.toPx() + 2.dp.toPx() * sin(t * 2f)
+                drawCircle(com.erkan.hat.ui.yumusakIsik(androidx.compose.ui.graphics.lerp(tc, Color.White, 0.2f)
+                    .copy(alpha = 0.75f + 0.2f * sin(t * 2f)), m, r), r, m)
+            }
+            // Hat ve Hat izi: tam ekrandaki çizgi avatarın iki yanından zil gibi atarak geçer.
+            GelenArka.HAT, GelenArka.IZ -> {
+                val en = size.width - 9.dp.toPx() // ada değmeden biter
+                val zil = 0.45f + 0.55f * sin(t * PI.toFloat() * 1.6f).let { it * it }
+                if (tema == GelenArka.HAT) cizgi.ciz(this, 0f, en, m.y, 26.dp.toPx(), zil, t, Renk.Nane, kalinlik = 1.6.dp.toPx())
+                else isiltiliYol(com.erkan.hat.ui.HatIzi.yol(com.erkan.hat.ui.HatIzi.ozellik(numara), 0f, en, m.y,
+                    20.dp.toPx() * zil, adim = 60, t = t), renk, 1.6.dp.toPx())
             }
         }
     }
@@ -642,7 +694,7 @@ private fun GelenHap(ad: String, numara: String, p: KartRenkleri, ac: () -> Unit
 }
 
 @Composable
-private fun YuzerGorusmeHapi(
+internal fun YuzerGorusmeHapi(
     surukle: (Float, Float) -> Unit,
     kenaraYapis: () -> Unit,
     gizle: (String?) -> Unit,
@@ -673,10 +725,12 @@ private fun YuzerGorusmeHapi(
     val sekil = RoundedCornerShape(28.dp)
 
     Box(
-        Modifier.padding(4.dp)
-            .shadow(18.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
+        // Gölge pencerenin içinde kalır: pay gölgeden küçükken pencere sınırında düz kesiliyordu.
+        Modifier.padding(HAP_PAYI.dp)
+            .shadow(9.dp, sekil, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(sekil)
-            .background(Renk.Yuzey2.copy(alpha = 0.95f))
+            // Mica / bulanık arka planda hap da duvar kâğıdının tonunu taşır (gelen arama kartı gibi).
+            .background(com.erkan.hat.ui.yuzerKartZemini(Renk.KartOpak))
             .border(1.dp, vurgu.copy(alpha = 0.48f), sekil)
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -701,7 +755,7 @@ private fun YuzerGorusmeHapi(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Avatar(ad, 34.dp, numara = arama.numara)
+                    HapAvatari(ad, arama, vurgu)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             SabitNokta(vurgu)
@@ -725,7 +779,7 @@ private fun YuzerGorusmeHapi(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Avatar(ad, 34.dp, numara = arama.numara)
+                        HapAvatari(ad, arama, vurgu)
                         Column(Modifier.widthIn(min = 90.dp, max = 140.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(ad, style = yazi(13.sp, 800, Renk.Metin), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -785,6 +839,26 @@ private fun YuzerGorusmeHapi(
             }
         }
     }
+}
+
+/** Hap penceresinin gölge payı (dp). */
+private const val HAP_PAYI = 12
+
+/** Hapın avatarı: çevresinde durum renginde ince halka; numara çevrilirken halkada ışık döner (bağlanınca durur). */
+@Composable
+private fun HapAvatari(ad: String, arama: Arama, vurgu: Color) {
+    val donus = if (arama.hal != AramaHali.GORUSMEDE && com.erkan.hat.ui.cagriHareketli())
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "hap").animateFloat(0f, 360f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(1500, easing = androidx.compose.animation.core.LinearEasing)), label = "d") else null
+    Box(Modifier.size(40.dp).drawBehind {
+        val kalem = 1.8.dp.toPx()
+        val r = size.minDimension / 2 - kalem / 2
+        val cizgi = androidx.compose.ui.graphics.drawscope.Stroke(kalem)
+        drawCircle(vurgu.copy(alpha = if (donus != null) 0.22f else 0.6f), r, style = cizgi)
+        if (donus != null) rotate(donus.value) {
+            drawCircle(Brush.sweepGradient(0f to Color.Transparent, 0.45f to Color.Transparent, 1f to vurgu), r, style = cizgi)
+        }
+    }, contentAlignment = Alignment.Center) { Avatar(ad, 33.dp, numara = arama.numara) }
 }
 
 @Composable
