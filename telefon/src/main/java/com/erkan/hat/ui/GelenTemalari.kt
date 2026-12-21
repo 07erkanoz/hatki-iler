@@ -52,6 +52,10 @@ enum class GelenCevaplama(@param:StringRes val ad: Int) {
     KAYDIRICI(R.string.cevap_kaydirici),
     YUVARLAK(R.string.cevap_dugme),
     GENIS(R.string.cevap_genis),
+    /** Yeni stiller sona eklenir: kayıtlı sıra numaraları korunur (mockup 80). */
+    YUKARI(R.string.cevap_yukari),
+    KAPSUL(R.string.cevap_kapsul),
+    CEMBER(R.string.cevap_cember),
 }
 
 /** Önizlemelerde (numara yokken) çizilen örnek iz. */

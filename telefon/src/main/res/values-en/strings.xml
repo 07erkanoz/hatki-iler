@@ -225,6 +225,11 @@
     <string name="cevap_kaydirici">Slider</string>
     <string name="cevap_dugme">Round buttons</string>
     <string name="cevap_genis">Wide buttons</string>
+    <string name="cevap_yukari">Swipe up</string>
+    <string name="cevap_kapsul">Capsule</string>
+    <string name="cevap_cember">Dial</string>
+    <string name="yukari_kaydir_ipucu">Swipe up to answer</string>
+    <string name="cember_ipucu">Drag the center button in a direction</string>
     <string name="secim_akan_yazi">Scrolling text</string>
     <string name="acik">On</string>
     <string name="kapali">Off</string>
@@ -921,6 +926,14 @@
     <string name="foto_kamera">Take photo</string>
     <string name="foto_galeri">Choose from gallery</string>
     <string name="foto_kaldir">Remove photo</string>
+    <string name="foto_buyut">Enlarge photo</string>
+    <string name="foto_indir">Download</string>
+    <string name="foto_degistir">Change</string>
+    <string name="foto_ekle">Add photo</string>
+    <string name="foto_indirildi">Photo saved to gallery (Pictures/Hat)</string>
+    <string name="foto_indirilemedi">Couldn\'t save the photo</string>
+    <string name="foto_degisti">Contact photo updated</string>
+    <string name="foto_degismedi">Couldn\'t change the photo</string>
     <string name="kirp_baslik">Crop photo</string>
     <string name="kirp_dondur">Rotate</string>
     <string name="kirp_sigdir">Fit</string>

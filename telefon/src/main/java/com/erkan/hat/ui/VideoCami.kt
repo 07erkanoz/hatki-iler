@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -36,8 +37,11 @@ import kotlin.math.roundToInt
  * Gelen aramada video oynarken düğmelerin "buzlu cam" zemini. Videodan saniyede ~15 küçük kare alınır; düğme kendi
  * altına düşen parçayı bulanık çizer. Video hazır olana kadar kapak resmi ([yedek], ekranı kırparak dolduran) kullanılır.
  */
-/** [ton]: camın rengi; koyu, içinde temanın renginden hafif bir ton. */
-internal class VideoCami(val yedek: ImageBitmap?, val ton: Color) {
+/**
+ * [ton]: camın rengi; koyu, içinde temanın renginden hafif bir ton. [arka]: videosuz temada zeminin çizildiği katman;
+ * düğme kendi altına düşen parçasını bulanık çizer (Mica gibi). Katman canlıdır: tema hareket ettikçe cam da değişir.
+ */
+internal class VideoCami(val yedek: ImageBitmap?, val ton: Color, val arka: androidx.compose.ui.graphics.layer.GraphicsLayer? = null) {
     internal var kare: Bitmap? = null
     internal val surum = mutableIntStateOf(0)
     internal var ekran: LayoutCoordinates? = null
@@ -96,6 +100,15 @@ internal fun Modifier.videoCami(sekil: Shape, ton: Color? = null): Modifier = co
                 sol = (cam.yedek.width - ekran.size.width * olcek) / 2f
                 ust = (cam.yedek.height - ekran.size.height * olcek) / 2f
             } else { kaynak = null; olcek = 1f; sol = 0f; ust = 0f }
+            val arka = cam.arka
+            if (kaynak == null && arka != null) {
+                val bulanik = 18.dp.toPx()
+                katman.renderEffect = BlurEffect(bulanik, bulanik, TileMode.Clamp)
+                katman.record(IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1))) {
+                    translate(-r.left, -r.top) { drawLayer(arka) }
+                }
+                drawLayer(katman)
+            }
             if (kaynak != null) {
                 val x = (sol + r.left * olcek).roundToInt().coerceIn(0, kaynak.width - 1)
                 val y = (ust + r.top * olcek).roundToInt().coerceIn(0, kaynak.height - 1)

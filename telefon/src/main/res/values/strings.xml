@@ -227,6 +227,11 @@
     <string name="cevap_kaydirici">Kaydırıcı</string>
     <string name="cevap_dugme">Yuvarlak düğmeler</string>
     <string name="cevap_genis">Geniş düğmeler</string>
+    <string name="cevap_yukari">Yukarı kaydır</string>
+    <string name="cevap_kapsul">Kapsül</string>
+    <string name="cevap_cember">Çember</string>
+    <string name="yukari_kaydir_ipucu">Cevaplamak için yukarı kaydır</string>
+    <string name="cember_ipucu">Ortadaki düğmeyi bir yöne sürükle</string>
     <string name="secim_akan_yazi">Akan yazı</string>
     <string name="acik">Açık</string>
     <string name="kapali">Kapalı</string>
@@ -923,6 +928,14 @@
     <string name="foto_kamera">Kamerayla çek</string>
     <string name="foto_galeri">Galeriden seç</string>
     <string name="foto_kaldir">Fotoğrafı kaldır</string>
+    <string name="foto_buyut">Fotoğrafı büyüt</string>
+    <string name="foto_indir">İndir</string>
+    <string name="foto_degistir">Değiştir</string>
+    <string name="foto_ekle">Fotoğraf ekle</string>
+    <string name="foto_indirildi">Fotoğraf galeriye kaydedildi (Resimler/Hat)</string>
+    <string name="foto_indirilemedi">Fotoğraf kaydedilemedi</string>
+    <string name="foto_degisti">Kişinin fotoğrafı güncellendi</string>
+    <string name="foto_degismedi">Fotoğraf değiştirilemedi</string>
     <string name="kirp_baslik">Fotoğrafı kırp</string>
     <string name="kirp_dondur">Döndür</string>
     <string name="kirp_sigdir">Sığdır</string>

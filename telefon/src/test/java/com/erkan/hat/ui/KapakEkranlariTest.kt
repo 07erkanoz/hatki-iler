@@ -272,6 +272,41 @@ open class KapakEkranlariTest {
         return b.asImageBitmap()
     }
 
+    // Mockup 80: yeni cevaplama stilleri, cam her zeminde (genel video ve videosuz tema).
+    @Test fun gelenCevapYukariGenel() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-cevap-yukari-genel") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE,
+                cevaplama = GelenCevaplama.YUKARI, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenCevapKapsulGenel() {
+        gorunumuHazirla()
+        val ornek = genelOrnek()
+        kural.cek("$on-gelen-cevap-kapsul-genel") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.ISIK,
+                cevaplama = GelenCevaplama.KAPSUL, genelOrnek = ornek)
+        }
+    }
+
+    @Test fun gelenCevapCemberTema() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-cevap-cember-tema") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.ISIK,
+                cevaplama = GelenCevaplama.CEMBER)
+        }
+    }
+
+    @Test fun gelenCevapKaydiriciTema() {
+        gorunumuHazirla()
+        kural.cek("$on-gelen-cevap-kaydirici-tema") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE,
+                cevaplama = GelenCevaplama.KAYDIRICI)
+        }
+    }
+
     @Test fun gelenGenelHalka() {
         gorunumuHazirla()
         val ornek = genelOrnek()

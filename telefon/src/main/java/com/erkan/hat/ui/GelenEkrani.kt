@@ -15,6 +15,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +61,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.shadow
@@ -217,31 +222,40 @@ fun GelenEkrani(
     val yuzOdakli = stil != null && genis && com.erkan.hat.Afisler.yuzuOneAl
 
     // Video oynarken (ya da testte örnek kapakla) ve kişiye özel resim/slayt afişinde düğmeler buzlu cam olur.
-    val cam = remember(video, foto, genelOrnek, renk, afisTonu, stil) {
-        if (video != null || genelOrnek != null || (stil != null && foto != null))
+    // Düğmelerin camı her zeminde: video ya da afiş varsa onun görüntüsünden, videosuz temada temanın kendi çiziminden
+    // (arkaKatman) bulanık. Genel videonun kapağı da afiş sayılır; video oynamasa da (kilit, pil) cam kalır.
+    val arkaKatman = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val cam = remember(video, foto, genelOrnek, renk, afisTonu, afis) {
+        if (video != null || genelOrnek != null || (afis != null && foto != null))
             VideoCami(foto, lerp(Color(0xFF0B0F15), afisTonu ?: renk, if (afisTonu != null) 0.30f else 0.16f).copy(alpha = 0.62f))
-        else null
+        else VideoCami(null, lerp(Color(0xFF0B0F15), renk, 0.18f).copy(alpha = if (Build.VERSION.SDK_INT >= 31) 0.42f else 0.74f),
+            arka = arkaKatman)
     }
     androidx.compose.runtime.DisposableEffect(ortak, cam) {
         ortak?.cam = cam
         onDispose { if (ortak?.cam === cam) ortak?.cam = null }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalVideoCami provides cam, LocalAfisTonu provides afisTonu) {
-    Box(Modifier.fillMaxSize().onGloballyPositioned { ekranKoord = it; cam?.ekran = it }.background(if (ortak == null) Renk.Sayfa else Color.Transparent).then(
+    Box(Modifier.fillMaxSize().onGloballyPositioned { ekranKoord = it; cam.ekran = it }.background(if (ortak == null) Renk.Sayfa else Color.Transparent).then(
         if (surukluyor || dx.isRunning) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
     )) {
         if (ortak == null) {
-            GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
-                if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez,
-                camliKarartma = stil != null && cam != null, iz = numara)
+            Box(Modifier.fillMaxSize().then(if (cam.arka != null) Modifier.drawWithContent {
+                arkaKatman.record { this@drawWithContent.drawContent() }
+                drawLayer(arkaKatman)
+            } else Modifier)) {
+                GelenTemaZemini(arka, renk, hareketli && arka != GelenArka.HALKA && arka != GelenArka.SADE,
+                    if (yuzOdakli) null else foto, Modifier.fillMaxSize(), odak = odak, odakMerkez = odakMerkez,
+                    camliKarartma = stil != null, iz = numara)
+            }
             if (yuzOdakli && foto != null) {
                 // Video yalnız sol tarafta oynar; düğmelerin camı ekranı dolduran kapak resminden alınır.
                 YuzOdakliAfis(foto, video, afis?.baslangicMs ?: 0, Modifier.fillMaxSize())
-                AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
+                AfisKarartmasi(Modifier.fillMaxSize(), cam = true)
             } else if (video != null) AfisVideosu(video, Modifier.fillMaxSize(), baslangicMs = afis?.baslangicMs ?: 0, cam = cam)
-        } else if (yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
-        if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true, cam = cam != null)
-        else if (video != null && !yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = cam != null)
+        } else if (yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = true)
+        if (genelMi && foto != null) AfisKarartmasi(Modifier.fillMaxSize(), orta = true, cam = true)
+        else if (video != null && !yuzOdakli) AfisKarartmasi(Modifier.fillMaxSize(), cam = true)
         // Atmosfer "Afiş ve videoda da": afişin ya da videonun üstüne yalnız saatin ışığı (video ayrı katmanda oynar).
         if (ortak == null && foto != null && Gorunum.atmosfer && Gorunum.atmosferAfis) AtmosferIsigi(Modifier.fillMaxSize())
         // Afişin üstünde de seçili temanın animasyonu oynar (fotoğraf temanın kendi çizimini örter). Genel videoda
@@ -434,8 +448,23 @@ fun GelenEkrani(
                     Cip(Simge.SAAT, stringResource(R.string.hatirlat), Renk.Metin) { if (sonuc == 0) { hatirlat(); bitir(-1) } }
                 }
                 Spacer(Modifier.height(14.dp))
+                val esikTitret: () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= 34) gorunum.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+                    else dokunma.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
                 if (cevaplama == GelenCevaplama.GENIS) {
                     GenisDugmeler(cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
+                } else if (cevaplama == GelenCevaplama.YUKARI) {
+                    YukariKaydir(hareketli, sessiz, sessizDegistir, esikTitret,
+                        cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
+                } else if (cevaplama == GelenCevaplama.KAPSUL) {
+                    Kapsul(cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
+                } else if (cevaplama == GelenCevaplama.CEMBER) {
+                    Cember(esikTitret, cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) },
+                        mesaj = if (mesaj == null) null else ({
+                            if (sonuc == 0) { if (mesajlaReddet != null) hizliYanitAcik = true else { mesaj(); bitir(-1) } }
+                        }),
+                        hatirlat = { if (sonuc == 0) { hatirlat(); bitir(-1) } })
                 } else if (cevaplama == GelenCevaplama.YUVARLAK) {
                     IkiDugme(hareketli, cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
                 } else {
@@ -587,6 +616,160 @@ private fun GenisDugmeler(cevapla: () -> Unit, reddet: () -> Unit) {
                 .basinca(0.96f, if (cevap) cevapla else reddet, ad), contentAlignment = Alignment.Center) {
                 Ikon(Simge.TELEFON, onRenk, 29.dp, dolu = true,
                     modifier = Modifier.graphicsLayer { rotationZ = if (cevap) 0f else 135f })
+            }
+        }
+    }
+}
+
+/** Cam zeminli yuvarlak düğme (yeni cevaplama stillerinde reddet, sessiz, mesaj, hatırlat). */
+@Composable
+private fun CamDaire(boyut: androidx.compose.ui.unit.Dp, simge: String, renk: Color, donus: Float, etiket: String,
+                     tikla: () -> Unit, modifier: Modifier = Modifier, zemin: Color? = null) {
+    Box(modifier.size(boyut).videoCami(CircleShape, zemin).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+        .basinca(0.92f, tikla, etiket), contentAlignment = Alignment.Center) {
+        Ikon(simge, renk, boyut * 0.4f, dolu = simge == Simge.TELEFON, modifier = Modifier.graphicsLayer { rotationZ = donus })
+    }
+}
+
+/** Yukarı kaydır (mockup 80): cam rayda yeşil düğme yukarı itilince cevaplar; solda reddet, sağda sessize al. */
+@Composable
+private fun YukariKaydir(hareketli: Boolean, sessiz: Boolean, sessizDegistir: () -> Unit, esikTitret: () -> Unit,
+                         cevapla: () -> Unit, reddet: () -> Unit) {
+    val yogunluk = LocalDensity.current
+    val enCok = with(yogunluk) { 104.dp.toPx() }
+    val esik = with(yogunluk) { 84.dp.toPx() }
+    val dy = remember { Animatable(0f) }
+    val kapsam = rememberCoroutineScope()
+    val ipucu = if (hareketli) rememberInfiniteTransition(label = "yukari")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2200)), label = "ipucu") else null
+    val aciklama = stringResource(R.string.yukari_kaydir_ipucu)
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)), modifier = Modifier.padding(bottom = 10.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom) {
+            CamDaire(62.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet,
+                Modifier.padding(bottom = 50.dp), RetZemini.copy(alpha = 0.45f))
+            Box(Modifier.width(92.dp).height(196.dp).videoCami(RoundedCornerShape(46.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(46.dp))) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(76.dp)
+                    .graphicsLayer {
+                        val i = ipucu?.value ?: 0f
+                        val zipla = if (dy.value == 0f && i < 0.3f) sin(i / 0.3f * PI.toFloat()) * 10.dp.toPx() else 0f
+                        translationY = dy.value - zipla
+                    }
+                    .cagriDugmesi()
+                    .shadow(22.dp, CircleShape, ambientColor = CevapRengi, spotColor = CevapRengi).clip(CircleShape)
+                    .background(CevapRengi)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (-dy.value >= esik) cevapla()
+                                else kapsam.launch { dy.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 420f)) }
+                            },
+                            onDragCancel = { kapsam.launch { dy.animateTo(0f) } },
+                            onVerticalDrag = { c, d ->
+                                c.consume()
+                                val once = -dy.value >= esik
+                                val yeni = (dy.value + d).coerceIn(-enCok, 0f)
+                                kapsam.launch { dy.snapTo(yeni) }
+                                if (!once && -yeni >= esik) esikTitret()
+                            })
+                    }
+                    .semantics { contentDescription = aciklama; onClick { cevapla(); true } },
+                    contentAlignment = Alignment.Center) {
+                    Ikon(Simge.TELEFON, CevapMetni, 30.dp, dolu = true)
+                }
+            }
+            CamDaire(62.dp, Simge.SESSIZ, if (sessiz) Renk.Sari else Color.White,
+                0f, stringResource(if (sessiz) R.string.sessiz else R.string.sessize_al), sessizDegistir, Modifier.padding(bottom = 50.dp))
+        }
+    }
+}
+
+/** Kapsül (mockup 80): tek cam kapsülün solu reddet, sağı dolu yeşil cevapla. */
+@Composable
+private fun Kapsul(cevapla: () -> Unit, reddet: () -> Unit) {
+    val sekil = RoundedCornerShape(42.dp)
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp).fillMaxWidth().height(84.dp)
+        .videoCami(sekil).border(1.dp, Color.White.copy(alpha = 0.18f), sekil).padding(7.dp)) {
+        listOf(false, true).forEach { cevap ->
+            val ad = stringResource(if (cevap) R.string.cevapla else R.string.reddet)
+            val ic = RoundedCornerShape(35.dp)
+            Row(Modifier.weight(1f).fillMaxHeight()
+                .then(if (cevap) Modifier.cagriDugmesi().shadow(18.dp, ic, ambientColor = CevapRengi, spotColor = CevapRengi)
+                    .clip(ic).background(CevapRengi) else Modifier.clip(ic))
+                .basinca(0.96f, if (cevap) cevapla else reddet, ad),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Ikon(Simge.TELEFON, if (cevap) CevapMetni else RetRengi, 22.dp, dolu = true,
+                    modifier = Modifier.graphicsLayer { rotationZ = if (cevap) 0f else 135f })
+                Text(ad, style = yazi(16.sp, 800, if (cevap) CevapMetni else RetRengi), modifier = Modifier.padding(start = 9.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Çember (mockup 80): ortadaki beyaz düğme bir yöne sürüklenir; sağ cevapla, sol reddet, yukarı mesaj, aşağı hatırlat.
+ * Hedeflere doğrudan dokunmak da olur.
+ */
+@Composable
+private fun Cember(esikTitret: () -> Unit, cevapla: () -> Unit, reddet: () -> Unit, mesaj: (() -> Unit)?, hatirlat: () -> Unit) {
+    val yogunluk = LocalDensity.current
+    val enCok = with(yogunluk) { 74.dp.toPx() }
+    val esik = with(yogunluk) { 58.dp.toPx() }
+    val konum = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val kapsam = rememberCoroutineScope()
+    val aciklama = stringResource(R.string.cember_ipucu)
+    fun hedef(o: Offset): (() -> Unit)? = when {
+        abs(o.x) >= abs(o.y) && abs(o.x) >= esik -> if (o.x > 0) cevapla else reddet
+        abs(o.y) > abs(o.x) && abs(o.y) >= esik -> if (o.y < 0) mesaj else hatirlat
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(aciklama, style = yazi(12.5.sp, 650, Color.White.copy(alpha = 0.82f)), modifier = Modifier.padding(bottom = 10.dp))
+        Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(184.dp).videoCami(CircleShape).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                .drawBehind {
+                    drawCircle(Color.White.copy(alpha = 0.22f), size.minDimension / 2 - 14.dp.toPx(),
+                        style = Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(6.dp.toPx(), 6.dp.toPx()))))
+                })
+            val yakin = hedef(konum.value)
+            if (mesaj != null) CamDaire(54.dp, Simge.MESAJ, Color.White, 0f, stringResource(R.string.mesaj), mesaj,
+                Modifier.align(Alignment.TopCenter).graphicsLayer { val s = if (yakin === mesaj) 1.15f else 1f; scaleX = s; scaleY = s })
+            CamDaire(54.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet,
+                Modifier.align(Alignment.CenterStart).graphicsLayer { val s = if (yakin === reddet) 1.15f else 1f; scaleX = s; scaleY = s },
+                RetZemini.copy(alpha = 0.45f))
+            CamDaire(54.dp, Simge.TELEFON, CevapRengi, 0f, stringResource(R.string.cevapla), cevapla,
+                Modifier.align(Alignment.CenterEnd).graphicsLayer { val s = if (yakin === cevapla) 1.15f else 1f; scaleX = s; scaleY = s },
+                CevapRengi.copy(alpha = 0.30f))
+            CamDaire(54.dp, Simge.SAAT, Color.White, 0f, stringResource(R.string.hatirlat), hatirlat,
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { val s = if (yakin === hatirlat) 1.15f else 1f; scaleX = s; scaleY = s })
+            Box(Modifier.size(74.dp)
+                .graphicsLayer { translationX = konum.value.x; translationY = konum.value.y }
+                .shadow(18.dp, CircleShape).clip(CircleShape).background(Color.White)
+                .border(8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragEnd = {
+                            val h = hedef(konum.value)
+                            if (h != null) h() else kapsam.launch { konum.animateTo(Offset.Zero, spring(dampingRatio = 0.76f, stiffness = 420f)) }
+                            if (h === mesaj || h === hatirlat) kapsam.launch { konum.animateTo(Offset.Zero) }
+                        },
+                        onDragCancel = { kapsam.launch { konum.animateTo(Offset.Zero) } },
+                        onDrag = { c, d ->
+                            c.consume()
+                            val once = hedef(konum.value)
+                            var yeni = konum.value + d
+                            if (yeni.getDistance() > enCok) yeni = yeni * (enCok / yeni.getDistance())
+                            kapsam.launch { konum.snapTo(yeni) }
+                            val sonra = hedef(yeni)
+                            if (sonra != null && sonra !== once) esikTitret()
+                        })
+                }
+                .semantics { contentDescription = aciklama; onClick { cevapla(); true } },
+                contentAlignment = Alignment.Center) {
+                Ikon(Simge.TELEFON, Color(0xFF0B1220), 28.dp, dolu = true)
             }
         }
     }
