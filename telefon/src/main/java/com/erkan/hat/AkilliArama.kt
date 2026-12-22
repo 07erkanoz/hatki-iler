@@ -32,7 +32,7 @@ class AkilliArama(metin: String) {
 
     val bos: Boolean get() = parcalar.isEmpty()
 
-    /** Ad için puan: 0 tam baştan, 1 kelime başları, 2 baş harfler, 3 içinde geçiyor, 5 yazım hatasıyla, 6 uzak benzerlik. */
+    /** Ad için puan: 0 tam baştan, 1 kelime başları, 2 baş harfler, 3 içinde geçiyor, 5 yazım hatasıyla ya da kısaltma, 6 uzak benzerlik. */
     fun adPuani(ad: String): Int? {
         if (parcalar.isEmpty() || !harfli) return null
         val a = hazirla(ad)
@@ -45,7 +45,7 @@ class AkilliArama(metin: String) {
         if (bitisik.length >= 3 && a.bitisik.startsWith(bitisik)) return 1
         if (parcalar.all { p -> a.kelimeler.any { p in it } }) return 3
         if (bitisik.length >= 4 && bitisik in a.bitisik) return 3
-        if (parcalar.all { p -> a.kelimeler.any { p in it || benzer(p, it) } }) return 5
+        if (parcalar.all { p -> a.kelimeler.any { p in it || benzer(p, it) || sessizler(p, it) } }) return 5
         if (bitisik.length >= 5 && benzer(bitisik, a.bitisik)) return 5
         if (parcalar.all { p -> a.kelimeler.any { p in it || benzer(p, it) ||
                 (p.length >= 7 && benzer(p, it, 2)) || sessizler(p, it) } }) return 6

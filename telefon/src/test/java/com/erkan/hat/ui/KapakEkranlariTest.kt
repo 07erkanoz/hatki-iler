@@ -1,5 +1,8 @@
 package com.erkan.hat.ui
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -69,6 +72,22 @@ open class KapakEkranlariTest {
         kural.cek("$on-tuslar-cok") {
             androidx.compose.animation.AnimatedVisibility(true) { TuslarEkrani(rehber, "29", {}, {}, {}, {}) }
         }
+    }
+
+    /** Rehberde yazarak arama: en iyi eşleşme üstte, harf başlığı yok; kısaltma da bulunur. */
+    @Test fun rehberArarken() {
+        gorunumuHazirla()
+        val rehber = listOf(com.erkan.hat.Kisi("Hsyn Usta", "05410000001", 101)) + Ornek.rehber
+        kural.setContent { RehberEkrani(rehber, {}, {}) }
+        kural.waitForIdle()
+        kural.onNode(androidx.compose.ui.test.hasText(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(com.erkan.hat.R.string.ara_ipucu))).performClick()
+        kural.waitForIdle()
+        kural.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("HSYN")
+        kural.waitForIdle()
+        kural.onNodeWithText("Hsyn Usta").assertExists()
+        kural.onNodeWithText("Hüseyin Ali Akça Batuhan Kiracı").assertExists()
+        kural.onNodeWithText("Murat Altınel").assertDoesNotExist()
+        kural.onRoot().captureRoboImage("build/ekranlar/$on-rehber-ararken.png")
     }
 
     /** Aramada: eşleşen kişiler, açık süzgeç uyarısı ve geçmiş sonucu. */

@@ -92,11 +92,13 @@ class AkilliAramaTest {
     @Test
     fun uzakBenzerlikYalnizDahaIyisiYoksa() {
         assertEquals(6, p("muhamed", "Muhammet Ak"))
-        assertEquals(6, p("hsyn", "Hüseyin"))
+        assertEquals(5, p("hsyn", "Hüseyin"))
         assertNull(p("hsyn", "Hasan"))
         val rehber = listOf(Kisi("Hüseyin Ak", "1", 1), Kisi("HSYN Ltd", "2", 2))
-        assertEquals(listOf("HSYN Ltd"), AkilliArama.kisileriSirala("hsyn", rehber, emptyMap()).map { it.ad })
-        assertEquals(listOf("Hüseyin Ak"), AkilliArama.kisileriSirala("hsyn", rehber.take(1), emptyMap()).map { it.ad })
+        assertEquals(listOf("HSYN Ltd", "Hüseyin Ak"), AkilliArama.kisileriSirala("hsyn", rehber, emptyMap()).map { it.ad })
+        val benzer = listOf(Kisi("Muhammet Ak", "1", 1), Kisi("Muhamed Can", "2", 2))
+        assertEquals(listOf("Muhamed Can"), AkilliArama.kisileriSirala("muhamed", benzer, emptyMap()).map { it.ad })
+        assertEquals(listOf("Muhammet Ak"), AkilliArama.kisileriSirala("muhamed", benzer.take(1), emptyMap()).map { it.ad })
     }
 
     @Test
