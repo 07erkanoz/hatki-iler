@@ -90,6 +90,27 @@ fun HatSatiri(hazir: Boolean) {
     }
 }
 
+/** Boş arama kutusunun sağındaki mikrofon: söylenen ad ya da numara kutuya yazılır. Ses tanıma yoksa çizilmez, false döner. */
+@Composable
+private fun SesliAramaDugmesi(soylendi: (String) -> Unit): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val taniniyor = remember(ctx) { com.erkan.hat.SesliArama.varMi(ctx) }
+    if (!taniniyor || androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) return false
+    val pencere = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { sonuc ->
+        com.erkan.hat.SesliArama.sec(com.erkan.hat.SesliArama.sonuclar(sonuc.data), Telefon.rehber.value, Telefon.kisiEkleri.value)?.let(soylendi)
+    }
+    val dil = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
+    val istek = stringResource(R.string.ara_ipucu)
+    Box(Modifier.size(40.dp).clip(CircleShape).basinca(0.9f, { runCatching { pencere.launch(com.erkan.hat.SesliArama.niyet(dil, istek)) } },
+        stringResource(R.string.sesli_ara)), contentAlignment = Alignment.Center) { Ikon(Simge.MIKROFON, Renk.Nane, 20.dp, kalinlik = 2.2f) }
+    return true
+}
+
+/** Arama kutularının klavyesi: kişi adları sözlükteki sözcüklere çevrilmesin diye otomatik düzeltme kapalı. */
+internal val AramaKlavyesi = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
+    autoCorrectEnabled = false, imeAction = ImeAction.Search)
+
 /**
  * Arama kutusu. Kendiliğinden odak almaz (açılışta klavye çıkmasın): yalnız dokununca yazılabilir olur.
  * Uygulama arka plana gidince [AramaTemizligi] artar ve kutu boşaltılır; doluyken sağda temizleme düğmesi durur.
@@ -130,7 +151,7 @@ fun AramaKutusu(deger: String, degis: (String) -> Unit, modifier: Modifier = Mod
             if (deger.isEmpty()) Text(stringResource(R.string.ara_ipucu), style = yazi(15.sp, 500, Renk.Soluk))
             BasicTextField(deger, degis, singleLine = true, textStyle = yazi(15.sp, 500, Renk.Metin),
                 cursorBrush = SolidColor(Renk.Nane),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardOptions = AramaKlavyesi,
                 keyboardActions = KeyboardActions(onSearch = { odakYoneticisi.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(odak)
                     .focusProperties { canFocus = etkin }
@@ -143,7 +164,7 @@ fun AramaKutusu(deger: String, degis: (String) -> Unit, modifier: Modifier = Mod
             Modifier.size(40.dp).clip(CircleShape).clickable { degis(""); etkin = false; odakYoneticisi.clearFocus() },
             contentAlignment = Alignment.Center
         ) { Ikon(Simge.KAPAT, Renk.Soluk, 18.dp, kalinlik = 2.4f) }
-        else Spacer(Modifier.width(10.dp))
+        else if (!SesliAramaDugmesi { soz -> gorulenTemizlik = AramaTemizligi.intValue; degis(soz) }) Spacer(Modifier.width(10.dp))
     }
 }
 
@@ -298,10 +319,12 @@ fun AramalarEkrani(
             }
     }
     val sikliklar = remember(rehber, gecmis) { com.erkan.hat.AkilliArama.sikliklar(rehber, gecmis) }
-    val kisiOnerileri = remember(sorgu, rehber, sikliklar) {
-        if (!araniyor) emptyList() else com.erkan.hat.AkilliArama.kisileriSirala(sorgu, rehber, sikliklar)
-            .distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }.take(6)
+    val ekler by Telefon.kisiEkleri.collectAsStateWithLifecycle()
+    val kisiEslesmeleri = remember(sorgu, rehber, sikliklar, ekler) {
+        if (!araniyor) emptyList() else com.erkan.hat.AkilliArama.kisileriSirala(sorgu, rehber, sikliklar, ekler)
     }
+    var tumKisiler by remember(sorgu) { mutableStateOf(false) }
+    val kisiOnerileri = if (tumKisiler) kisiEslesmeleri else kisiEslesmeleri.take(6)
 
     val (baslikSolma, kucukBaslik) = liste.baslikDurumu()
     Box(Modifier.fillMaxSize()) {
@@ -336,9 +359,15 @@ fun AramalarEkrani(
                     Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili())
+                        Text(listOfNotNull(numaraBicimi(k.numara), ekler[k.kisiId]).joinToString(" · "), style = gorunum.ayrintiStili(),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+            if (kisiEslesmeleri.size > kisiOnerileri.size) item(key = "kisi-devam") {
+                Text(stringResource(R.string.arama_kisi_daha, kisiEslesmeleri.size - kisiOnerileri.size), style = yazi(14.sp, 700, Renk.Nane),
+                    modifier = Modifier.fillMaxWidth().clickable { tumKisiler = true }.heightIn(min = 48.dp)
+                        .padding(horizontal = 22.dp, vertical = 14.dp))
             }
         }
         item {
@@ -388,6 +417,12 @@ fun AramalarEkrani(
             gruplar.isEmpty() && araniyor -> R.string.gecmis_sonuc_yok
             gruplar.isEmpty() -> R.string.gecmis_bos
             else -> null
+        }
+        // Açık kalmış süzgeç aramada sonuçları gizlemesin: ne olduğu yazılır, bir dokunuşla bütün geçmişte aranır.
+        if (araniyor && gecmisIzni && (sadeceCevapsiz || simFiltre != null || gunFiltre != 0)) item(key = "suzgec-acik") {
+            Text(stringResource(R.string.arama_suzgec_acik), style = yazi(14.sp, 700, Renk.Nane),
+                modifier = Modifier.fillMaxWidth().clickable { filtreDegistir(false); simFiltre = null; gunFiltre = 0 }
+                    .heightIn(min = 48.dp).padding(horizontal = 22.dp, vertical = 14.dp))
         }
         if (durum != null) item(key = "gecmis-durum") {
             Text(stringResource(durum), style = yazi(14.sp, 600, Renk.Soluk2),

@@ -397,10 +397,10 @@ internal fun EslestirmeOnayi(m: Eslesmemis, k: RehberKisisi, kapat: () -> Unit, 
 private fun RehberdeAra(kisiler: List<RehberKisisi>, kapat: () -> Unit, sec: (RehberKisisi) -> Unit) {
     var sorgu by remember { mutableStateOf("") }
     val bulunan = remember(sorgu, kisiler) {
-        val s = FolioEslestirme.katla(sorgu)
-        if (s.isBlank()) emptyList() else kisiler.filter { k ->
-            FolioEslestirme.katla(k.ad).contains(s) || k.numaralar.any { numaraAnahtari(it.numara).contains(s.filter(Char::isDigit).ifEmpty { "-" }) }
-        }.sortedBy { it.ad }.take(40)
+        val a = com.erkan.hat.AkilliArama(sorgu)
+        if (a.bos) emptyList() else kisiler.mapNotNull { k ->
+            (k.numaralar.mapNotNull { a.puan(k.ad, it.numara) }.minOrNull() ?: a.adPuani(k.ad))?.let { k to it }
+        }.sortedWith(compareBy({ it.second }, { it.first.ad })).map { it.first }.take(40)
     }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = kapat,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -411,7 +411,7 @@ private fun RehberdeAra(kisiler: List<RehberKisisi>, kapat: () -> Unit, sec: (Re
                 Ikon(Simge.ARA, Renk.Soluk, 18.dp)
                 Box(Modifier.weight(1f).padding(start = 10.dp)) {
                     if (sorgu.isEmpty()) Text(stringResource(R.string.folio_eslestir_ara_ipucu), style = yazi(15.sp, 500, Renk.Soluk))
-                    BasicTextField(sorgu, { sorgu = it }, singleLine = true, textStyle = yazi(15.sp, 500, Renk.Metin),
+                    BasicTextField(sorgu, { sorgu = it }, singleLine = true, textStyle = yazi(15.sp, 500, Renk.Metin), keyboardOptions = AramaKlavyesi,
                         cursorBrush = SolidColor(Renk.Nane), modifier = Modifier.fillMaxWidth())
                 }
             }

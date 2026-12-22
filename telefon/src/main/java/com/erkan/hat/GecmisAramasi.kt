@@ -5,24 +5,36 @@ internal data class GecmisSayfasi(val kayitlar: List<Kayit>, val devam: GecmisKo
 
 internal fun Kayit.konum(): GecmisKonumu? = kimlik?.let { GecmisKonumu(zaman, it) }
 
-internal class GecmisEslesmesi(metin: String, rehber: List<Kisi>) {
+/** [adlar]: rehber dışındaki adlar (numara anahtarı → Kira kiracısı ya da Folio müvekkili); listede görünen ad aranabilsin. */
+internal class GecmisEslesmesi(metin: String, rehber: List<Kisi>, private val adlar: Map<String, String> = emptyMap(),
+                               ekler: Map<Long, String> = emptyMap()) {
     private val akilli = AkilliArama(metin)
-    private val parcalar = sade(metin.trim()).split(Regex("\\s+")).filter(String::isNotEmpty)
     private val numara = metin.filter { it in '0'..'9' || it == '*' || it == '#' }
         .takeUnless { metin.any(Char::isLetter) }.orEmpty()
-    private val adaGore = parcalar.any { it.any(Char::isLetter) }
-    private val rehberNumaralari = if (adaGore) rehber.asSequence()
-        .filter { adEslesir(it.ad) }.map { numaraAnahtari(it.numara) }.filter(String::isNotEmpty).toSet()
-    else emptySet()
+    private val adaGore = !akilli.bos && metin.any(Char::isLetter)
+    private val rehberNumaralari: Set<String>
+    /** Yakın eşleşen kişi varken uzak benzerlikler geçmişte de gösterilmez. */
+    private val esik: Int
+
+    init {
+        val puanlar = if (adaGore) rehber.mapNotNull { k -> akilli.puan(k.ad, k.numara, ekler[k.kisiId])?.let { k to it } } else emptyList()
+        esik = if (puanlar.any { it.second < AkilliArama.UZAK }) AkilliArama.UZAK - 1 else AkilliArama.UZAK
+        rehberNumaralari = puanlar.asSequence().filter { it.second <= esik }.map { numaraAnahtari(it.first.numara) }
+            .filter(String::isNotEmpty).toSet()
+    }
 
     val bos get() = !adaGore && numara.isEmpty()
 
-    private fun adEslesir(ad: String): Boolean = akilli.adPuani(ad) != null
+    private fun adEslesir(ad: String, no: String): Boolean = ad.isNotBlank() && akilli.puan(ad, no).let { it != null && it <= esik }
 
-    fun eslesir(kayit: Kayit): Boolean =
-        (numara.isNotEmpty() && (kayit.numara.filter { it in '0'..'9' || it == '*' || it == '#' }.contains(numara) ||
-            akilli.numaraPuani(kayit.numara) != null)) ||
-            (adaGore && (adEslesir(kayit.ad) || numaraAnahtari(kayit.numara) in rehberNumaralari))
+    fun eslesir(kayit: Kayit): Boolean {
+        if (numara.isNotEmpty() && (kayit.numara.filter { it in '0'..'9' || it == '*' || it == '#' }.contains(numara) ||
+                akilli.numaraPuani(kayit.numara) != null)) return true
+        if (!adaGore) return false
+        val anahtar = numaraAnahtari(kayit.numara)
+        return adEslesir(kayit.ad, kayit.numara) || anahtar in rehberNumaralari ||
+            adlar[anahtar]?.let { adEslesir(it, kayit.numara) } == true
+    }
 }
 
 /** Sağlayıcıdan yeni -> eski, tarih ve kimlik sırasıyla alınan dilimleri arar. */

@@ -167,6 +167,30 @@ object Telefon {
         yenileyiPlanla(gecmisYenileme)
     }
 
+    private val _kisiEkleri = MutableStateFlow<Map<Long, String>>(emptyMap())
+    /** Kişi kimliği → şirket, unvan, takma ad: aramada ada ek olarak bakılır. */
+    val kisiEkleri: StateFlow<Map<Long, String>> = _kisiEkleri
+
+    private fun kisiEkleriniOku(c: Context) {
+        val m = HashMap<Long, LinkedHashSet<String>>()
+        val tamam = runCatching {
+            c.contentResolver.query(ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.CONTACT_ID, ContactsContract.Data.DATA1, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA4),
+                ContactsContract.Data.MIMETYPE + " IN (?, ?)",
+                arrayOf(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE),
+                null)?.use { k ->
+                while (k.moveToNext()) {
+                    val l = m.getOrPut(k.getLong(0)) { LinkedHashSet() }
+                    k.getString(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { l += it }
+                    // DATA4 yalnız kuruluş satırında unvandır.
+                    if (k.getString(2) == ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
+                        k.getString(3)?.trim()?.takeIf { it.isNotEmpty() }?.let { l += it }
+                }
+            } != null
+        }.getOrDefault(false)
+        if (tamam) _kisiEkleri.value = m.filterValues { it.isNotEmpty() }.mapValues { it.value.joinToString(" · ") }
+    }
+
     private fun rehberOkuYerel() {
         val c = ctx ?: return
         if (!izin(Manifest.permission.READ_CONTACTS)) {
@@ -174,8 +198,10 @@ object Telefon {
                 _rehber.value = emptyList()
                 Foto.unut()
             }
+            _kisiEkleri.value = emptyMap()
             return
         }
+        kisiEkleriniOku(c)
         val l = ArrayList<Kisi>()
         runCatching {
             c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -283,6 +309,10 @@ object Telefon {
 
     internal fun gecmisIzniVar() = izin(Manifest.permission.READ_CALL_LOG)
 
+    /** Listede rehber adı yerine görünen adlar: Folio müvekkili ve Kira kiracısı. */
+    private fun baskaAdlar(): Map<String, String> =
+        FolioBaglantisi.adlar.value.mapValues { it.value.ad } + KiraTakip.adlar.value.mapValues { it.value.ad }
+
     internal suspend fun gecmisAra(
         metin: String, rehber: List<Kisi>, sadeceCevapsiz: Boolean, konum: GecmisKonumu?,
     ): GecmisSayfasi = withContext(Dispatchers.IO) {
@@ -292,7 +322,7 @@ object Telefon {
             try {
                 val c = ctx ?: error("Telefon başlatılmadı")
                 if (!gecmisIzniVar()) throw SecurityException("Çağrı geçmişi izni yok")
-                val sonuc = gecmisSayfasiAra(GecmisEslesmesi(metin, rehber), konum, dilimBoyutu = 240, sayfaBoyutu = 40) {
+                val sonuc = gecmisSayfasiAra(GecmisEslesmesi(metin, rehber, baskaAdlar(), _kisiEkleri.value), konum, dilimBoyutu = 240, sayfaBoyutu = 40) {
                     iptal.throwIfCanceled()
                     gecmisDilimOku(c, 240, it, sadeceCevapsiz, iptal)
                 }

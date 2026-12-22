@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erkan.hat.Kisi
 import com.erkan.hat.R
 import kotlinx.coroutines.launch
@@ -75,16 +76,20 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
     seciliNumara: String? = null) {
     val gorunum = Gorunum.liste(ListeTuru.REHBER)
     var sorgu by rememberSaveable { mutableStateOf("") }
-    val siralı = remember(rehber) {
+    val tumSirali = remember(rehber) {
         val k = Collator.getInstance(TR).apply { strength = Collator.PRIMARY }
-        // Aynı kişinin birden çok numarası tek satır; ilk numara açılır.
-        rehber.distinctBy { if (it.kisiId > 0) "id${it.kisiId}" else it.ad + it.numara }
-            .sortedWith { a, b -> k.compare(a.ad, b.ad) }
+        rehber.sortedWith { a, b -> k.compare(a.ad, b.ad) }
     }
-    // Akıllı arama: en iyi eşleşen ve en çok aranan kişi öne; harf grupları ilk eşleşme sırasıyla gelir.
+    // Aynı kişinin birden çok numarası tek satır; ilk numara açılır. Aramada bütün numaralarına bakılır.
+    val siralı = remember(tumSirali) { tumSirali.distinctBy { com.erkan.hat.AkilliArama.satirAnahtari(it) } }
+    val ekler by com.erkan.hat.Telefon.kisiEkleri.collectAsStateWithLifecycle()
+    val araniyor = sorgu.isNotBlank()
+    // Akıllı arama: en iyi eşleşen ve en çok aranan kişi öne, harf başlıkları olmadan tek liste.
     val sikliklar = remember(rehber) { com.erkan.hat.AkilliArama.sikliklar(rehber, com.erkan.hat.Telefon.gecmis.value) }
-    val suzulmus = remember(siralı, sorgu, sikliklar) { com.erkan.hat.AkilliArama.kisileriSirala(sorgu, siralı, sikliklar) }
-    val gruplar = remember(suzulmus) { suzulmus.groupBy { basHarf(it.ad) } }
+    val suzulmus = remember(siralı, sorgu, sikliklar, ekler) {
+        if (!araniyor) siralı else com.erkan.hat.AkilliArama.kisileriSirala(sorgu, tumSirali, sikliklar, ekler) }
+    val gruplar = remember(suzulmus) {
+        if (araniyor) (if (suzulmus.isEmpty()) emptyMap() else mapOf("" to suzulmus)) else suzulmus.groupBy { basHarf(it.ad) } }
     // Her harfin listedeki satır sırası (harf dizininden atlamak için).
     val baslar = remember(gruplar) {
         var i = 1 // 0: üst bilgi
@@ -111,11 +116,13 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
                         AramaKutusu(sorgu, { sorgu = it }, Modifier.padding(top = 4.dp, start = 6.dp, end = 0.dp).yuksel(60))
                         if (rehber.isEmpty()) Text(stringResource(R.string.rehber_bos), style = yazi(14.sp, 500, Renk.Soluk),
                             modifier = Modifier.padding(top = 30.dp, start = 6.dp))
+                        else if (araniyor && suzulmus.isEmpty()) Text(stringResource(R.string.rehber_sonuc_yok),
+                            style = yazi(14.sp, 600, Renk.Soluk2), modifier = Modifier.padding(top = 30.dp, start = 6.dp))
                     }
                 }
             }
             gruplar.forEach { (harf, kisiler) ->
-                stickyHeader(key = "h$harf") {
+                if (harf.isNotEmpty()) stickyHeader(key = "h$harf") {
                     // Üste yapışan harf, küçük başlık çubuğunun altında kalmasın diye çubuk kadar aşağıdan başlar.
                     val yapisik = kucukBaslik && harf == aktifHarf
                     Text(harf, style = yazi(13.sp, 800, Renk.Nane, 1.sp),
@@ -124,7 +131,8 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
                     RehberSatiri(k, gorunum, { kisiAc(k.numara) }, { ara(k.numara) },
-                        secili = seciliNumara != null && com.erkan.hat.ayniNumara(k.numara, seciliNumara))
+                        secili = seciliNumara != null && com.erkan.hat.ayniNumara(k.numara, seciliNumara),
+                        ek = if (araniyor) ekler[k.kisiId] else null)
                 }
             }
         }
@@ -173,7 +181,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit, secili: Boolean = false) {
+private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: () -> Unit, secili: Boolean = false, ek: String? = null) {
     // Uzun basınca: Ara, WhatsApp'tan mesaj, numarayı kopyala, paylaş.
     var menu by remember { mutableStateOf(false) }
     val dokunma = LocalHapticFeedback.current
@@ -188,7 +196,7 @@ private fun RehberSatiri(k: Kisi, gorunum: ListeGorunumu, ac: () -> Unit, ara: (
         Avatar(k.ad, gorunum.avatarBoyutu, numara = k.numara)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(k.ad, style = gorunum.adStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(numaraBicimi(k.numara), style = gorunum.ayrintiStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(numaraBicimi(k.numara), ek).joinToString(" · "), style = gorunum.ayrintiStili(), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier.size(48.dp).basinca(0.9f, ara, stringResource(R.string.ara)),

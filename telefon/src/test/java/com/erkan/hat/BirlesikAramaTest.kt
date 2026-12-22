@@ -29,6 +29,10 @@ class BirlesikAramaTest {
         assertEquals(1, birlesikAra("254", rehber, t9, gecmis).count { numaraAnahtari(it.numara) == "5322541190" })
     }
 
+    @Test fun ulkeKoduVeBastakiSifirFarkEtmez() {
+        for (q in listOf("+90532254", "0532254", "532254")) assertEquals(q, listOf("Ali Kaya"), birlesikAra(q, rehber, t9, emptyList()).map { it.ad })
+    }
+
     @Test fun ulkeKodu() {
         assertEquals("GB", UlkeKodu.bul("+44 20 7946 0958")?.iso)
         assertEquals("AZ", UlkeKodu.bul("00994 12 345 67 89")?.iso)

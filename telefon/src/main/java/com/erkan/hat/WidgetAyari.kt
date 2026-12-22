@@ -224,11 +224,8 @@ private fun WidgetDuzenleyici(ilk: WidgetAyari, sonAramalar: Boolean, kaydet: (W
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth())
                 }
                 val tr = java.util.Locale.forLanguageTag("tr")
-                val q = arama.trim().lowercase(tr)
-                val kisiler = rehber.distinctBy { if (it.kisiId > 0) it.kisiId.toString() else it.numara }
+                val kisiler = AkilliArama.kisileriSirala(arama, rehber.sortedBy { it.ad.lowercase(tr) }, emptyMap(), Telefon.kisiEkleri.value)
                     .filter { k -> a.secilenler.none { ayniNumara(it, k.numara) } }
-                    .filter { q.isEmpty() || it.ad.lowercase(tr).contains(q) || it.numara.filter(Char::isDigit).contains(q.filter(Char::isDigit).ifEmpty { "\u0000" }) }
-                    .sortedBy { it.ad.lowercase(tr) }
                 items(kisiler, key = { "${it.kisiId}-${it.numara}" }) { k ->
                     val dolu = a.secilenler.size >= 12
                     Row(Modifier.fillMaxWidth().clickable(enabled = !dolu) {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -74,8 +75,7 @@ private val t9Harf: Map<Char, Char> = buildMap { harfler.forEach { (d, l) -> if 
 
 /** Adın her sözcüğünün (ve bütününün) tuş karşılığı; Türkçe harfler sade() ile Latin'e iner. */
 private fun t9(ad: String): List<String> {
-    val s = com.erkan.hat.sade(ad)
-    val kelimeler = s.split(' ', '-', '.').filter { it.isNotBlank() }.map { w -> w.mapNotNull { t9Harf[it] ?: it.takeIf { c -> c.isDigit() } }.joinToString("") }
+    val kelimeler = com.erkan.hat.AkilliArama.hazirla(ad).kelimeler.map { w -> w.mapNotNull { t9Harf[it] ?: it.takeIf { c -> c.isDigit() } }.joinToString("") }
     return kelimeler + kelimeler.joinToString("")
 }
 
@@ -146,39 +146,43 @@ fun AnimatedVisibilityScope.TuslarEkrani(rehber: List<Kisi>, ilk: String, geri: 
                 verticalArrangement = if (masaustu) Arrangement.Center else Arrangement.Top,
             ) {
                 Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Renk.Cizgi))
-                eslesenler.forEach { k ->
-                    Row(
-                        Modifier.padding(horizontal = 18.dp, vertical = 2.dp).fillMaxWidth().clip(Yuvarlak16)
-                            .basinca(0.98f, { kisiAc(k.numara) }, k.ad).padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Avatar(if (k.kayitsiz) "#" else k.ad, 36.dp, yaziBoyutu = 13.sp, kalinlik = 800, numara = k.numara)
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(if (k.kayitsiz) numaraBicimi(k.numara) else k.ad, style = yazi(15.sp, 700), maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                val rozet = when {
-                                    k.favori -> stringResource(R.string.rozet_favori)
-                                    k.kayitsiz -> stringResource(R.string.rozet_kayitsiz)
-                                    k.sik -> stringResource(R.string.rozet_sik)
-                                    else -> null
+                // Dört satır görünür; fazlası varsa beşincinin ucu görünür ve liste kayar.
+                val oneriKaydirma = androidx.compose.runtime.key(numara) { androidx.compose.foundation.rememberScrollState() }
+                Column(Modifier.fillMaxWidth().then(if (eslesenler.size > 4) Modifier.heightIn(max = 226.dp).verticalScroll(oneriKaydirma) else Modifier)) {
+                    eslesenler.forEach { k ->
+                        Row(
+                            Modifier.padding(horizontal = 18.dp, vertical = 2.dp).fillMaxWidth().clip(Yuvarlak16)
+                                .basinca(0.98f, { kisiAc(k.numara) }, k.ad).padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Avatar(if (k.kayitsiz) "#" else k.ad, 36.dp, yaziBoyutu = 13.sp, kalinlik = 800, numara = k.numara)
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (k.kayitsiz) numaraBicimi(k.numara) else k.ad, style = yazi(15.sp, 700), maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    val rozet = when {
+                                        k.favori -> stringResource(R.string.rozet_favori)
+                                        k.kayitsiz -> stringResource(R.string.rozet_kayitsiz)
+                                        k.sik -> stringResource(R.string.rozet_sik)
+                                        else -> null
+                                    }
+                                    if (rozet != null) Text(rozet, style = yazi(9.sp, 800, Renk.Soluk, 0.5.sp), maxLines = 1,
+                                        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Renk.Yuzey2).padding(horizontal = 5.dp, vertical = 1.dp))
                                 }
-                                if (rozet != null) Text(rozet, style = yazi(9.sp, 800, Renk.Soluk, 0.5.sp), maxLines = 1,
-                                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Renk.Yuzey2).padding(horizontal = 5.dp, vertical = 1.dp))
+                                val etiket = k.kisi?.tur?.takeIf { it != 0 }?.let {
+                                    android.provider.ContactsContract.CommonDataKinds.Phone.getTypeLabel(
+                                        androidx.compose.ui.platform.LocalContext.current.resources, it, "").toString()
+                                }
+                                Text(when {
+                                    k.kayitsiz -> stringResource(R.string.gecmisten_kez, k.sayi)
+                                    etiket != null && etiket.isNotBlank() -> etiket + " · " + numaraBicimi(k.numara)
+                                    else -> numaraBicimi(k.numara)
+                                }, style = yazi(12.sp, 600, Renk.Soluk), maxLines = 1)
                             }
-                            val etiket = k.kisi?.tur?.takeIf { it != 0 }?.let {
-                                android.provider.ContactsContract.CommonDataKinds.Phone.getTypeLabel(
-                                    androidx.compose.ui.platform.LocalContext.current.resources, it, "").toString()
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Yuzey2)
+                                .basinca(0.9f, { ara(k.numara) }, stringResource(R.string.ara)), contentAlignment = Alignment.Center) {
+                                Ikon(Simge.TELEFON, Renk.Nane, 16.dp, dolu = true)
                             }
-                            Text(when {
-                                k.kayitsiz -> stringResource(R.string.gecmisten_kez, k.sayi)
-                                etiket != null && etiket.isNotBlank() -> etiket + " · " + numaraBicimi(k.numara)
-                                else -> numaraBicimi(k.numara)
-                            }, style = yazi(12.sp, 600, Renk.Soluk), maxLines = 1)
-                        }
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Renk.Yuzey2)
-                            .basinca(0.9f, { ara(k.numara) }, stringResource(R.string.ara)), contentAlignment = Alignment.Center) {
-                            Ikon(Simge.TELEFON, Renk.Nane, 16.dp, dolu = true)
                         }
                     }
                 }
