@@ -83,6 +83,10 @@
     <string name="gecmis_izni_eksik">Allow call history access in Settings to see your calls.</string>
     <string name="gecmis_arama_hatasi">Could not read call history.</string>
     <string name="gecmis_araniyor">Searching call history…</string>
+    <string name="sesli_ara">Search by voice</string>
+    <string name="rehber_sonuc_yok">No matching contacts.</string>
+    <string name="arama_kisi_daha">Show %1$d more</string>
+    <string name="arama_suzgec_acik">A filter is on, only filtered calls were searched. Search all</string>
     <string name="gecmis_sonuc_yok">No matches in call history.</string>
     <string name="gecmis_tekrar_dene">Try again</string>
     <string name="gecmis_daha_eski">Show older results</string>

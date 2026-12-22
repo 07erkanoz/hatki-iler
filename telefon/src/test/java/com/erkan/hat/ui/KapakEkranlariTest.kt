@@ -27,7 +27,7 @@ open class KapakEkranlariTest {
     @get:Rule val kural = createComposeRule()
     open val on = "kapak"
 
-    @Test fun aramalarDuz() { gorunumuHazirla(); aramalar("aramalar-duz") }
+    @Test fun aramalarDuz() { gorunumuHazirla(); sesTanimaVar(); aramalar("aramalar-duz") }
     @Test fun aramalarMica() { gorunumuHazirla(ArkaPlan.MICA); aramalar("aramalar-mica") }
 
     private fun aramalar(ad: String) = kural.cek("$on-$ad") {
@@ -49,7 +49,36 @@ open class KapakEkranlariTest {
         kural.onRoot().captureRoboImage("build/ekranlar/$on-aramalar-mica-kaydirilmis.png")
     }
 
-    @Test fun rehber() { gorunumuHazirla(); kural.cek("$on-rehber") { RehberEkrani(Ornek.rehber, {}, {}) } }
+    @Test fun rehber() { gorunumuHazirla(); sesTanimaVar(); kural.cek("$on-rehber") { RehberEkrani(Ornek.rehber, {}, {}) } }
+
+    /** Arama kutusundaki mikrofon yalnız telefonda ses tanıma varsa görünür. */
+    private fun sesTanimaVar() {
+        val pm = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>().packageManager
+        val ad = android.content.ComponentName("ornek.ses", "ornek.ses.Tanima")
+        org.robolectric.Shadows.shadowOf(pm).apply {
+            addActivityIfNotPresent(ad)
+            addIntentFilterForActivity(ad, android.content.IntentFilter(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .apply { addCategory(android.content.Intent.CATEGORY_DEFAULT) })
+        }
+    }
+
+    /** Tuş takımında dörtten çok eşleşme: liste kayar, beşincinin ucu görünür. */
+    @Test fun tuslarCokEslesme() {
+        gorunumuHazirla()
+        val rehber = Ornek.rehber + (1..6).map { com.erkan.hat.Kisi("Ayşe Komşu $it", "0541000000$it", 100L + it) }
+        kural.cek("$on-tuslar-cok") {
+            androidx.compose.animation.AnimatedVisibility(true) { TuslarEkrani(rehber, "29", {}, {}, {}, {}) }
+        }
+    }
+
+    /** Aramada: eşleşen kişiler, açık süzgeç uyarısı ve geçmiş sonucu. */
+    @Test fun aramalarArarken() {
+        gorunumuHazirla()
+        kural.cek("$on-aramalar-ararken") {
+            AramalarEkrani(Ornek.gecmis, Ornek.rehber, hazir = true, eksikIzin = false, sadeceCevapsiz = true,
+                filtreDegistir = {}, arama = "A", aramaDegistir = {}, kisiAc = {}, ayarlarAc = {})
+        }
+    }
 
     /** Kaydet ekranı: kapakta tam sayfa; iç ekranda sağ bölme genişliğinde (52%). */
     @Test fun kisiKaydetMica() {

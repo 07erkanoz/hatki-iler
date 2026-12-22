@@ -85,6 +85,10 @@
     <string name="gecmis_izni_eksik">Arama geçmişini görmek için Ayarlar’dan izin ver.</string>
     <string name="gecmis_arama_hatasi">Arama geçmişi şu anda okunamadı.</string>
     <string name="gecmis_araniyor">Arama geçmişi taranıyor…</string>
+    <string name="sesli_ara">Sesle ara</string>
+    <string name="rehber_sonuc_yok">Rehberde eşleşen kişi bulunamadı.</string>
+    <string name="arama_kisi_daha">%1$d kişi daha göster</string>
+    <string name="arama_suzgec_acik">Süzgeç açık, yalnız süzülen aramalara bakıldı. Tümünde ara</string>
     <string name="gecmis_sonuc_yok">Arama geçmişinde eşleşme bulunamadı.</string>
     <string name="gecmis_tekrar_dene">Tekrar dene</string>
     <string name="gecmis_daha_eski">Daha eski sonuçları göster</string>

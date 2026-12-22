@@ -145,15 +145,32 @@ object Tercih {
 }
 
 /**
- * Aramada karşılaştırma için sadeleştirilmiş metin: büyük/küçük harf ve Türkçe harf farkı yok
- * ("ışık", "IŞIK", "isik" aynı). Aksanlar da atılır.
+ * Aramada karşılaştırma için sadeleştirilmiş metin: büyük/küçük harf ve Türkçe harf farkı yok ("ışık", "IŞIK", "isik"
+ * aynı), cihazın diline bağlı değil. Aksanlar ve görünmez karakterler atılır, süslü harfler (𝐀) düz harfe iner.
+ * Harf harf çalışır: binlerce adda her tuşta düzenli ifade ya da dil dönüşümü kullanılmaz.
  */
 fun sade(s: String): String {
-    val k = s.lowercase(java.util.Locale.forLanguageTag("tr"))
-    val b = StringBuilder(k.length)
-    for (c in java.text.Normalizer.normalize(k, java.text.Normalizer.Form.NFD)) {
-        if (Character.getType(c) == Character.NON_SPACING_MARK.toInt()) continue
-        b.append(when (c) { 'ı' -> 'i'; 'ş' -> 's'; 'ç' -> 'c'; 'ğ' -> 'g'; 'ö' -> 'o'; 'ü' -> 'u'; else -> c })
+    val t = if (s.any { it > '\u017F' }) java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD) else s
+    val b = StringBuilder(t.length)
+    for (c in t) when (c) {
+        in 'A'..'Z' -> b.append(c + 32)
+        in '\u0000'..'\u007F' -> b.append(c)
+        'ı', 'İ' -> b.append('i')
+        'ş', 'Ş' -> b.append('s')
+        'ç', 'Ç' -> b.append('c')
+        'ğ', 'Ğ' -> b.append('g')
+        'ö', 'Ö', 'ø', 'Ø' -> b.append('o')
+        'ü', 'Ü' -> b.append('u')
+        'ß' -> b.append("ss")
+        'æ', 'Æ' -> b.append("ae")
+        'ł', 'Ł' -> b.append('l')
+        'đ', 'Đ' -> b.append('d')
+        else -> when {
+            Character.getType(c).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.FORMAT.toInt() } -> Unit
+            c.isWhitespace() -> b.append(' ')
+            else -> for (d in java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD))
+                if (Character.getType(d) != Character.NON_SPACING_MARK.toInt()) b.append(d.lowercaseChar())
+        }
     }
     return b.toString()
 }

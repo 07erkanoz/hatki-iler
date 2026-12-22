@@ -61,4 +61,66 @@ class AkilliAramaTest {
         val r = GecmisEslesmesi("0532 123", emptyList())
         assertTrue(r.eslesir(Kayit("+905321234567", "", KayitTuru.GELEN, 1, 0, 1)))
     }
+
+    @Test
+    fun harfBuyuklukVeTurkceHarfFarkiYok() {
+        for ((q, ad) in listOf("IŞIL" to "Işıl Özkan", "ısıl" to "IŞIL ÖZKAN", "ISMAIL" to "İsmail Kaya", "İSMAİL" to "ismail kaya",
+            "ısmaıl" to "İSMAİL KAYA", "I\u0307smail" to "ismail", "ayse" to "AYŞE ÇELİK", "CAGRI" to "çağrı", "Ahmet" to "𝐀𝐡𝐦𝐞𝐭"))
+            assertEquals("$q → $ad", 0, p(q, ad))
+    }
+
+    @Test
+    fun boslukVeNoktalamaOnemsiz() {
+        assertEquals(1, p("ahmetyilmaz", "Ahmet Yılmaz"))
+        assertEquals(1, p("mehmet ali", "Mehmetali Can"))
+        assertEquals(0, p("av.mehmet", "Av. Mehmet Kaya"))
+        assertEquals(0, p("ali-can", "Ali Can"))
+        assertEquals(0, p("ahmet.", "Ahmet Yılmaz"))
+        assertEquals(0, p("oneil", "O'Neil"))
+        assertNull(p("...", "Ahmet"))
+    }
+
+    @Test
+    fun adVeNumaraBirlikte() {
+        val n = "+90 532 123 45 67"
+        assertEquals(0, p("ahmet 532", "Ahmet Yılmaz", n))
+        assertEquals(0, p("ahmet 0532", "Ahmet Yılmaz", n))
+        assertNull(p("ahmet 555", "Ahmet Yılmaz", n))
+        assertNull(p("ali 532", "Ahmet Yılmaz", n))
+    }
+
+    @Test
+    fun uzakBenzerlikYalnizDahaIyisiYoksa() {
+        assertEquals(6, p("muhamed", "Muhammet Ak"))
+        assertEquals(6, p("hsyn", "Hüseyin"))
+        assertNull(p("hsyn", "Hasan"))
+        val rehber = listOf(Kisi("Hüseyin Ak", "1", 1), Kisi("HSYN Ltd", "2", 2))
+        assertEquals(listOf("HSYN Ltd"), AkilliArama.kisileriSirala("hsyn", rehber, emptyMap()).map { it.ad })
+        assertEquals(listOf("Hüseyin Ak"), AkilliArama.kisileriSirala("hsyn", rehber.take(1), emptyMap()).map { it.ad })
+    }
+
+    @Test
+    fun kisininButunNumaralariVeSirketiAranir() {
+        val rehber = listOf(Kisi("Ali Kaya", "05321112233", 1), Kisi("Ali Kaya", "02129998877", 1), Kisi("Veli Ak", "05554443322", 2))
+        assertEquals(listOf("02129998877"), AkilliArama.kisileriSirala("0212 999", rehber, emptyMap()).map { it.numara })
+        assertEquals(1, AkilliArama.kisileriSirala("ali", rehber, emptyMap()).size)
+        assertEquals(listOf("Veli Ak"), AkilliArama.kisileriSirala("yıldız insaat", rehber, emptyMap(), mapOf(2L to "Yıldız İnşaat")).map { it.ad })
+    }
+
+    @Test
+    fun binlerceKisideHizli() {
+        val rehber = (1..5000).map { Kisi("Kişi Şükrü$it Öztürkoğlu", "0532${1000000 + it}", it.toLong()) }
+        AkilliArama.kisileriSirala("a", rehber, emptyMap())
+        val bas = System.nanoTime()
+        repeat(5) { AkilliArama.kisileriSirala("ozturkglu", rehber, emptyMap()) }
+        val ms = (System.nanoTime() - bas) / 5_000_000
+        assertTrue("$ms ms", ms < 200)
+    }
+
+    @Test
+    fun gecmisteKiraVeFolioAdiAranir() {
+        val e = GecmisEslesmesi("DEMIR", emptyList(), mapOf("5321234567" to "Hasan Demir"))
+        assertTrue(e.eslesir(Kayit("+905321234567", "", KayitTuru.GELEN, 1, 0, 1)))
+        assertTrue(!e.eslesir(Kayit("+905321234568", "", KayitTuru.GELEN, 1, 0, 2)))
+    }
 }

@@ -733,9 +733,10 @@ private fun VarOlanKisiSecimi(modifier: Modifier, geri: () -> Unit, sec: (com.er
     var sorgu by remember { mutableStateOf("") }
     val tekil = remember(rehber) {
         val k = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr")).apply { strength = java.text.Collator.PRIMARY }
-        rehber.filter { it.kisiId > 0 }.distinctBy { it.kisiId }.sortedWith { a, b -> k.compare(a.ad, b.ad) }
+        rehber.filter { it.kisiId > 0 }.sortedWith { a, b -> k.compare(a.ad, b.ad) }
     }
-    val liste = remember(tekil, sorgu) { com.erkan.hat.AkilliArama.kisileriSirala(sorgu, tekil, emptyMap()) }
+    val ekler by Telefon.kisiEkleri.collectAsState()
+    val liste = remember(tekil, sorgu, ekler) { com.erkan.hat.AkilliArama.kisileriSirala(sorgu, tekil, emptyMap(), ekler) }
     Column(modifier) {
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Renk.Kart).basinca(0.9f, geri, stringResource(R.string.geri)),
