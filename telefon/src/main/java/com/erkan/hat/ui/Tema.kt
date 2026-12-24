@@ -116,8 +116,22 @@ object Gorunum {
     private val _duvarRenkleri = mutableStateOf<List<Color>>(emptyList())
     /** Cihaz pencere bulanıklığını şu an destekliyor mu (Android 12+, güç tasarrufu ya da erişilebilirlik kapatabilir). */
     val bulaniklikDestekli = mutableStateOf(false)
-    /** Ana uygulama ekranı önde mi: saydam kartlar yalnız orada; arama ekranları opak kalır. */
+    /**
+     * Hat'ın bir ekranı (ana ekran ya da arama ekranı) görünür mü: saydam kartlar yalnız o zaman; hiçbiri açık değilken
+     * başka uygulamaların üstünde duran yüzer pencereler opak kalır. Ekranlar [sayfaGorunur] ile bildirir.
+     */
     val saydamSayfa = mutableStateOf(false)
+    private val gorunurSayfalar = HashSet<Any>()
+
+    /**
+     * Etkinlik onStart'ta true, onStop'ta false bildirir. onPause'da değil: Android son görüntüyü ekran kapanırken alır
+     * ve açılışta önce onu gösterir; o anda opağa dönülürse açılışta renkler değişir. Sayfalar ayrı ayrı tutulur, çünkü
+     * bir ekrandan diğerine geçerken yenisi eskisi durmadan başlar.
+     */
+    fun sayfaGorunur(sayfa: Any, gorunur: Boolean) {
+        if (gorunur) gorunurSayfalar += sayfa else gorunurSayfalar -= sayfa
+        saydamSayfa.value = gorunurSayfalar.isNotEmpty()
+    }
     private val rehberListesi = mutableStateOf(ListeGorunumu())
     private val aramalarListesi = mutableStateOf(ListeGorunumu())
 

@@ -128,7 +128,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        Gorunum.saydamSayfa.value = true
         ikondanCevapsizlariAc()
         // "Bu kaynaktan yüklemeye izin ver" açılıp dönüldüyse bekleyen güncelleme devam eder.
         Guncelleme.izinDonusu(this)
@@ -150,11 +149,6 @@ class MainActivity : ComponentActivity() {
         acilacakAramalar.value = true
     }
 
-    override fun onPause() {
-        Gorunum.saydamSayfa.value = false
-        super.onPause()
-    }
-
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= 31) runCatching { windowManager.removeCrossWindowBlurEnabledListener(bulaniklikDinleyici) }
         super.onDestroy()
@@ -162,11 +156,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Gorunum.sayfaGorunur(this, true)
         Guncelleme.gerekirseDenetle()
         Telefon.anaEkranGorunurlugu(true)
     }
 
     override fun onStop() {
+        // Yüzer pencereler aşağıdaki bildirimle açılabilir: önce saydamlık kalkar.
+        Gorunum.sayfaGorunur(this, false)
         Telefon.anaEkranGorunurlugu(false)
         // Hat arka plana geçince silinmeyi bekleyen kişi hemen silinir (uygulama kapatılsa da yarım kalmasın).
         if (!isChangingConfigurations) com.erkan.hat.ui.KisiSilme.uygula()

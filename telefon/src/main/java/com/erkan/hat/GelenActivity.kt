@@ -145,6 +145,9 @@ class GelenActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // Küçük pencere başka uygulamaların üstünde durur: opak. Pencere kapatılırken de gelir; o zaman ekran görünür değildir.
+        com.erkan.hat.ui.Gorunum.sayfaGorunur(this, !isInPictureInPictureMode &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
         katlanir.value = katlanir.value.copy(pipModu = isInPictureInPictureMode)
     }
 
@@ -155,18 +158,9 @@ class GelenActivity : ComponentActivity() {
 
     private val bulaniklikDinleyici = java.util.function.Consumer<Boolean> { com.erkan.hat.ui.Gorunum.bulaniklikDestekli.value = it }
 
-    override fun onResume() {
-        super.onResume()
-        com.erkan.hat.ui.Gorunum.saydamSayfa.value = true
-    }
-
-    override fun onPause() {
-        com.erkan.hat.ui.Gorunum.saydamSayfa.value = false
-        super.onPause()
-    }
-
     override fun onStart() {
         super.onStart()
+        com.erkan.hat.ui.Gorunum.sayfaGorunur(this, !isInPictureInPictureMode)
         Telefon.ekranGorunurlugu(true)
         if (yakinlik == null) return
         mentese?.let { sensorler?.registerListener(menteseDinleyicisi, it, SensorManager.SENSOR_DELAY_NORMAL) }
@@ -175,6 +169,8 @@ class GelenActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // Yüzer pencereler aşağıdaki bildirimle açılabilir: önce saydamlık kalkar.
+        com.erkan.hat.ui.Gorunum.sayfaGorunur(this, false)
         Telefon.ekranGorunurlugu(false)
         gorunur.value = false
         sensorler?.unregisterListener(menteseDinleyicisi)
