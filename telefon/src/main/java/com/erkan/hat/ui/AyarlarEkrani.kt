@@ -531,7 +531,6 @@ internal fun AyarlarEkrani(surum: String, onizlemeAcik: Boolean, kapat: (() -> U
                         modifier = Modifier.padding(bottom = 6.dp))
                     bolumListesi(secili)
                 }
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi3))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                     val ikiSutun = maxWidth >= 560.dp
                     key(secili) {
