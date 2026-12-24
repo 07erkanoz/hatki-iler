@@ -612,7 +612,6 @@ private fun Uygulama() {
                         com.erkan.hat.ui.GeriAlCubugu(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                             .padding(bottom = 88.dp + if (devamEden != null) 66.dp else 0.dp))
                     }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(Renk.Cizgi))
                     Box(Modifier.weight(0.52f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val secili = kisi
                         val kaydedilen = yeniKisi
