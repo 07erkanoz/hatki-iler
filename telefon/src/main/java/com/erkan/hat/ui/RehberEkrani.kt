@@ -126,7 +126,8 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
                     // Üste yapışan harf, küçük başlık çubuğunun altında kalmasın diye çubuk kadar aşağıdan başlar.
                     val yapisik = kucukBaslik && harf == aktifHarf
                     Text(harf, style = yazi(13.sp, 800, Renk.Nane, 1.sp),
-                        modifier = Modifier.fillMaxWidth().background(Renk.Cubuk)
+                        // Listede yerindeyken zemini yok (koyu şerit görünmesin); yalnız üste yapışınca çubuğun zeminini alır.
+                        modifier = Modifier.fillMaxWidth().then(if (yapisik) Modifier.cubukZemini() else Modifier)
                             .padding(start = 26.dp, top = if (yapisik) cubukBoyu + 10.dp else 14.dp, bottom = 6.dp))
                 }
                 items(kisiler, key = { "k${it.kisiId}-${it.numara}" }) { k ->
