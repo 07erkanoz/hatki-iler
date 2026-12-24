@@ -54,6 +54,23 @@ open class KapakEkranlariTest {
 
     @Test fun rehber() { gorunumuHazirla(); sesTanimaVar(); kural.cek("$on-rehber") { RehberEkrani(Ornek.rehber, {}, {}) } }
 
+    /** Harf başlığının arkasında koyu şerit olmamalı: yerindeyken zeminsiz, üste yapışınca Mica'nın parçası. */
+    @Test fun rehberMica() = rehberSaydam(ArkaPlan.MICA, "rehber-mica", kaydir = false)
+    @Test fun rehberMicaKaydirilmis() = rehberSaydam(ArkaPlan.MICA, "rehber-mica-kaydirilmis", kaydir = true)
+
+    private fun rehberSaydam(arka: ArkaPlan, ad: String, kaydir: Boolean) {
+        gorunumuHazirla(arka)
+        val rehber = Ornek.rehber + (1..9).map { com.erkan.hat.Kisi("Ayşe Komşu $it", "0541000000$it", 100L + it) }
+        kural.mainClock.autoAdvance = false
+        kural.setContent { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().arkaPlanZemini()) {
+            RehberEkrani(rehber, {}, {})
+        } }
+        kural.mainClock.advanceTimeBy(900)
+        if (kaydir) kural.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
+        kural.mainClock.advanceTimeBy(1500)
+        kural.onRoot().captureRoboImage("build/ekranlar/$on-$ad.png")
+    }
+
     /** Arama kutusundaki mikrofon yalnız telefonda ses tanıma varsa görünür. */
     private fun sesTanimaVar() {
         val pm = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>().packageManager
