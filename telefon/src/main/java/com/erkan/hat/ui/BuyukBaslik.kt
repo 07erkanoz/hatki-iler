@@ -109,7 +109,6 @@ fun KucukBaslik(gorunur: Boolean, baslik: String, modifier: Modifier = Modifier,
                 Text(baslik, style = yazi(20.sp, 800, Renk.Metin, (-0.4).sp), maxLines = 1, modifier = Modifier.weight(1f))
                 sag?.invoke()
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Renk.Cizgi))
         }
     }
 }

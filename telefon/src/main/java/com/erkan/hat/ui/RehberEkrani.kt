@@ -102,7 +102,7 @@ fun RehberEkrani(rehber: List<Kisi>, kisiAc: (String) -> Unit, ara: (String) -> 
     val aktifHarf by remember(baslar) { androidx.compose.runtime.derivedStateOf {
         baslar.lastOrNull { it.second <= liste.firstVisibleItemIndex }?.first
     } }
-    val cubukBoyu = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 55.dp
+    val cubukBoyu = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 54.dp
     Box(Modifier.fillMaxSize().background(Renk.Sayfa)) {
         LazyColumn(state = liste, modifier = Modifier.fillMaxSize().then(
             if (liste.isScrollInProgress) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier
