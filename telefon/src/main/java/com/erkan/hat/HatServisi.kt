@@ -377,14 +377,28 @@ class HatServisi : InCallService() {
 
     internal fun bildirimTemasiniGuncelle() = bildir()
 
-    /** Çalan arama için kararı baştan verir; bildirim yeniden (gerekirse sesli) gönderilir. */
-    internal fun gelenKarariniYenile() {
-        ana.post {
-            HataKaydi.olay("arama ekranı kapandı, gelen arama kararı yenileniyor")
-            Telefon.gelenKarari = null
-            bildirilenCalanKimlik = null
-            runCatching { bildir() }
-        }
+    /**
+     * Çalarken arama ekranından çıkıldı. Kısa bekleme: Fold'da ekran değişirken ya da cevap/ret işlenirken ekran bir an
+     * görünmez olabilir; o zaman karar değişmez.
+     */
+    internal fun ekrandanCikildi() {
+        ana.removeCallbacks(cikisDenetimi)
+        ana.postDelayed(cikisDenetimi, CIKIS_BEKLEME_MS)
+    }
+
+    private val cikisDenetimi = Runnable {
+        val calan = Telefon.arama.value
+        val kimlik = calan.kimlik ?: return@Runnable
+        if (calan.hal != AramaHali.CALIYOR) return@Runnable
+        var ortam = gelenOrtami()
+        if (kimlik == yuzerBasarisizKimlik) ortam = ortam.copy(ustteIzni = false)
+        val yol = ekrandanCikinca(ortam, getSystemService(PowerManager::class.java).isInteractive) ?: return@Runnable
+        HataKaydi.olay("çalarken arama ekranından çıkıldı, yeni yol=$yol")
+        acilanGelenKimlik = null
+        Telefon.gelenKarari = kimlik to yol
+        // Bildirim yeniden, gerekirse sesli kanaldan gönderilir.
+        bildirilenCalanKimlik = null
+        runCatching { bildir() }
     }
 
     /**
@@ -401,3 +415,6 @@ class HatServisi : InCallService() {
 
 /** Ekran açma isteğinden sonra ekranın görünmesi için beklenen süre. */
 private const val ACILIS_BEKLEME_MS = 1500L
+
+/** Arama ekranı görünmez olunca yüzer karta geçmeden önce beklenen süre. */
+private const val CIKIS_BEKLEME_MS = 350L

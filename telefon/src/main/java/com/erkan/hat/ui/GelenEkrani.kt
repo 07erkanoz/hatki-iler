@@ -430,6 +430,8 @@ fun GelenEkrani(
             }
 
         }
+        val hareketliGezinme = remember { runCatching {
+            android.provider.Settings.Secure.getInt(gorunum.context.contentResolver, "navigation_mode", 0) == 2 }.getOrDefault(false) }
         val altKontroller: @Composable () -> Unit = {
             if (giden != null) Box(Modifier.widthIn(max = 500.dp).fillMaxWidth()) { giden(genis) }
             else Column(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
@@ -496,6 +498,8 @@ fun GelenEkrani(
                         cevapla = { if (sonuc == 0) bitir(1) }, reddet = { if (sonuc == 0) bitir(-1) })
                     Spacer(Modifier.height(16.dp))
                 }
+                // Telefon hareketle gezinmedeyse ekranın en altı "ana ekrana dön" bölgesidir: düğmeler ondan uzak durur.
+                if (hareketliGezinme) Spacer(Modifier.height(if (cevaplama == GelenCevaplama.YUKARI) 36.dp else 14.dp))
             }
         }
         val katlanma = katlanmaGecisi(genis)
@@ -665,7 +669,31 @@ private fun YukariKaydir(hareketli: Boolean, sessiz: Boolean, sessizDegistir: ()
             }
             CamDaire(62.dp, Simge.TELEFON, RetRengi, 135f, stringResource(R.string.reddet), reddet, yanSaydam,
                 RetZemini.copy(alpha = 0.45f))
-            Box(Modifier.width(92.dp).height(196.dp).videoCami(RoundedCornerShape(46.dp))) {
+            // Kaydırma rayın her yerinden başlar: düğmeyi tam tutturmak gerekmez.
+            Box(Modifier.width(92.dp).height(196.dp).videoCami(RoundedCornerShape(46.dp))
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.stop() } },
+                        onDragEnd = {
+                            if (cek.value >= esik) {
+                                bitti = true
+                                // Eylem hareketi beklemez: ekran o sırada değişirse (Fold) cevap kaybolmasın.
+                                kapsam.launch { cek.git(enCok, hareketli, tween(140, easing = Yay)) }
+                                cevapla()
+                            } else kapsam.launch { cek.git(0f, hareketli, spring(dampingRatio = 0.55f, stiffness = 380f)) }
+                        },
+                        onDragCancel = { kapsam.launch { cek.git(0f, hareketli, spring(dampingRatio = 0.55f, stiffness = 380f)) } },
+                        onVerticalDrag = { c, d ->
+                            c.consume()
+                            if (bitti) return@detectVerticalDragGestures
+                            val once = cek.value >= esik
+                            // Eşikten sonra direnç: düğme rayın ucuna yaklaştıkça yavaşlar.
+                            val adim = -d * (if (cek.value > esik) 0.35f else 1f)
+                            val yeni = (cek.value + adim).coerceIn(0f, enCok)
+                            kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.snapTo(yeni) }
+                            if (!once && yeni >= esik) esikTitret()
+                        })
+                }) {
                 // Oklar ve iz ayrı katmanda: her karede yalnız onlar çizilir, camın bulanıklığı yeniden kaydedilmez.
                 Box(Modifier.matchParentSize().graphicsLayer {}.drawBehind {
                     val ilerleme = ilerleme()
@@ -710,29 +738,6 @@ private fun YukariKaydir(hareketli: Boolean, sessiz: Boolean, sessizDegistir: ()
                         ambientShadowColor = CevapRengi; spotShadowColor = CevapRengi
                     }
                     .background(CevapRengi)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.stop() } },
-                            onDragEnd = {
-                                if (cek.value >= esik) {
-                                    bitti = true
-                                    // Eylem hareketi beklemez: ekran o sırada değişirse (Fold) cevap kaybolmasın.
-                                    kapsam.launch { cek.git(enCok, hareketli, tween(140, easing = Yay)) }
-                                    cevapla()
-                                } else kapsam.launch { cek.git(0f, hareketli, spring(dampingRatio = 0.55f, stiffness = 380f)) }
-                            },
-                            onDragCancel = { kapsam.launch { cek.git(0f, hareketli, spring(dampingRatio = 0.55f, stiffness = 380f)) } },
-                            onVerticalDrag = { c, d ->
-                                c.consume()
-                                if (bitti) return@detectVerticalDragGestures
-                                val once = cek.value >= esik
-                                // Eşikten sonra direnç: düğme rayın ucuna yaklaştıkça yavaşlar.
-                                val adim = -d * (if (cek.value > esik) 0.35f else 1f)
-                                val yeni = (cek.value + adim).coerceIn(0f, enCok)
-                                kapsam.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { cek.snapTo(yeni) }
-                                if (!once && yeni >= esik) esikTitret()
-                            })
-                    }
                     .semantics { contentDescription = aciklama; onClick { cevapla(); true } },
                     contentAlignment = Alignment.Center) {
                     Ikon(Simge.TELEFON, CevapMetni, 30.dp, dolu = true,
