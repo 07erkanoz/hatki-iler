@@ -79,6 +79,19 @@ class GelenGosterimTest {
         assertEquals(GelenYolu.SISTEM_BILDIRIMI, ekranAcilamadiysa(GelenOrtami(false, false, true, false)))
     }
 
+    @Test fun calarkenEkrandanCikincaKartGelir() {
+        // Ana ekran hareketi ya da geri: ekran nasıl açılmış olursa olsun yüzer kart, ekran yeniden açılmaz.
+        for (t in listOf(true, false)) for (ana in listOf(true, false)) for (hat in listOf(true, false))
+            assertEquals(GelenYolu.YUZER_KART, ekrandanCikinca(GelenOrtami(true, t, true, true, anaEkranda = ana, hatOnde = hat), true))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, ekrandanCikinca(GelenOrtami(true, true, false, true), true))
+        // Kilit ekranına dönülürse Android'in tam ekranı.
+        assertEquals(GelenYolu.SISTEM_TAM_EKRAN, ekrandanCikinca(GelenOrtami(false, true, true, true), true))
+        // Ekran kapandıysa ya da arama ekranı geri geldiyse karar değişmez.
+        assertEquals(null, ekrandanCikinca(GelenOrtami(false, true, true, true), false))
+        assertEquals(null, ekrandanCikinca(GelenOrtami(true, true, true, true, cagriEkraniAcik = true), true))
+        assertEquals(GelenYolu.SISTEM_BILDIRIMI, ekrandanCikinca(GelenOrtami(true, true, true, true, kuralSessiz = true), true))
+    }
+
     @Test fun ikiPencereAyniAndaCikmaz() {
         // Hat'ın ekranı ya da kartı varken sistemin bildirimi üstten düşmez; yalnız sistem yollarında düşer.
         assertTrue(bildirimSessiz(GelenYolu.EKRANI_AC))

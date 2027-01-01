@@ -61,6 +61,17 @@ internal fun ekranAcilamadiysa(o: GelenOrtami): GelenYolu = when {
     else -> GelenYolu.SISTEM_BILDIRIMI
 }
 
+/**
+ * Çalarken arama ekranından çıkıldı (ana ekran hareketi, geri, başka uygulama): arama yalnız bildirimde kalmasın.
+ * Ekran yeniden açılmaz (kullanıcı çıktı; Android de ana ekran hareketinden sonra birkaç saniye engeller), yüzer kart gelir.
+ * null: karar değişmez (ekran kapandıysa arama ekranı yerindedir, açılınca yine görünür).
+ */
+internal fun ekrandanCikinca(o: GelenOrtami, ekranAcik: Boolean): GelenYolu? = when {
+    o.cagriEkraniAcik || !ekranAcik -> null
+    o.kuralSessiz -> GelenYolu.SISTEM_BILDIRIMI
+    else -> ekranAcilamadiysa(o)
+}
+
 /** Hat kendi ekranını ya da kartını gösteriyorsa sistemin bildirimi üstten düşmez (sessiz kanalda, çekmecede durur). */
 internal fun bildirimSessiz(y: GelenYolu): Boolean = y == GelenYolu.EKRANDA || y == GelenYolu.EKRANI_AC || y == GelenYolu.YUZER_KART
 

@@ -347,6 +347,19 @@ open class KapakEkranlariTest {
         }
     }
 
+    /** Hareketle gezinmede düğmeler "ana ekrana dön" bölgesinden uzakta. */
+    @Test fun gelenCevapYukariHareketle() {
+        gorunumuHazirla()
+        android.provider.Settings.Secure.putInt(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver, "navigation_mode", 2)
+        kural.cek("$on-gelen-cevap-yukari-hareketle") {
+            GelenEkrani("AŞKIM", "05323979400", 3, false, {}, {}, {}, {}, {}, {}, {}, arka = GelenArka.YORUNGE, cevaplama = GelenCevaplama.YUKARI)
+        }
+        val kok = kural.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val dugme = kural.onNode(androidx.compose.ui.test.hasContentDescription("Cevaplamak için yukarı kaydır") and androidx.compose.ui.test.hasClickAction())
+            .fetchSemanticsNode().boundsInRoot.bottom
+        org.junit.Assert.assertTrue("${kok - dugme}", kok - dugme >= 56 * 2) // xhdpi: 2 px/dp
+    }
+
     @Test fun gelenCevapKapsulGenel() {
         gorunumuHazirla()
         val ornek = genelOrnek()
